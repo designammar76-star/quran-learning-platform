@@ -1,0 +1,27 @@
+{
+  "name": "quran-learning-platform",
+  "version": "0.1.2",
+  "private": true,
+  "description": "Arabic Quran learning platform - engineering baseline",
+  "workspaces": [
+    "apps/mobile",
+    "apps/api",
+    "packages/contracts"
+  ],
+  "scripts": {
+    "dev:mobile": "npm --workspace apps/mobile run start",
+    "dev:api": "npm --workspace apps/api run start:dev",
+    "build:api": "npm --workspace apps/api run build",
+    "build:contracts": "npm --workspace packages/contracts run build",
+    "build": "npm run build:api && npm run build:contracts",
+    "typecheck": "npm --workspace apps/api run typecheck && npm --workspace apps/mobile run typecheck && npm --workspace packages/contracts run typecheck",
+    "validate": "node scripts/validate-foundation.mjs",
+    "check:security": "node scripts/check-release-safety.mjs",
+    "check": "npm run validate && npm run check:security && npm run typecheck",
+    "test": "node --test tests/*.test.mjs",
+    "smoke:api": "node scripts/smoke-api.mjs"
+  },
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  }
+}

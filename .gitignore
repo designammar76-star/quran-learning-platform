@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+.expo/
+.expo-shared/
+coverage/
+.env
+.env.*
+!.env.example
+apps/api/.env
+*.log
+.DS_Store
+android/
+ios/
+artifacts/
+*.tsbuildinfo
+npm-debug.log*

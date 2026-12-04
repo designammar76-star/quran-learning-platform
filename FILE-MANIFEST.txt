@@ -1,0 +1,46 @@
+Quran Learning Platform — File Manifest v0.1.2
+
+ROOT
+- README_AR.md: Arabic project guide, decisions, limitations, and Termux setup.
+- package.json: npm workspace orchestration, validation, testing, build, and API smoke-test commands.
+- package-lock.json: locked workspace dependency resolution (npm ci).
+- .env.example: root environment template; placeholders only.
+- .nvmrc: reference Node.js version.
+- .npmrc: enforces declared Node.js engine compatibility during npm installation.
+- BUILD-PROVENANCE.txt: local source snapshot provenance and verification limits for this handoff.
+
+APPS
+- apps/mobile: Expo SDK 58 / React Native / TypeScript starter with student and teacher route groups; student tabs include Home/Classrooms/Quran/Journey/Profile and teacher tabs include Home/Classrooms/Students/Tasks/Profile.
+- apps/api: NestJS 12 starter API, health endpoint, and feature module boundaries.
+- packages/contracts: shared TypeScript contracts foundation.
+
+DOCUMENTATION
+- docs/00-product: vision, PRD, MVP scope, decisions, open decisions, glossary.
+- docs/01-architecture: system overview, domain model, permission matrix, API contract, realtime events, security baseline, data lifecycle.
+- docs/02-policies: privacy, terms, child safety, community, recordings/retention, teacher verification, reporting, parental consent. All are drafts/requirements, not legal advice or publish-ready policies.
+- docs/03-scenarios: student, teacher, classroom/messaging, memorization, tasks/assessments, incident reporting, onboarding, room reconnection.
+- docs/04-design: design system and screen specifications.
+- docs/05-quality-ops: testing strategy, Termux runbook, release checklist, environment variables, backup/restore.
+- docs/06-implementation: staged roadmap, definition of done, v0.1.2 execution record, and SEI Engine v0.3.0 package-validation record.
+
+DATABASE / INFRA
+- infra/database/001_initial_schema.sql: initial PostgreSQL schema (not yet wired to API); message-media check constraints are aligned to media_asset_id.
+- infra/database/seeds/journey-stage-map.json: canonical 114-stage sequence.
+- infra/database/seeds/journey-stage-map.csv: spreadsheet-friendly equivalent.
+- infra/database/seeds/001_journey_stages.sql: SQL seed; requires approved quran_surahs metadata to be inserted first.
+- infra/docker-compose.yml: optional Docker development configuration for environments that support Docker.
+
+SCRIPTS
+- scripts/check-environment.sh: checks supported Node.js line and workspace files.
+- scripts/termux-install.sh: installs workspace dependencies and creates API env file.
+- scripts/validate-foundation.mjs: validates required files, JSON, stage map parity, and SQL media constraints.
+- scripts/check-release-safety.mjs: blocks local environment files and private signing material from source packages.
+- scripts/smoke-api.mjs: starts the built API and checks health, security headers, and CORS behavior.
+- tests/foundation.test.mjs: protects memorization, database-schema, ignored local environment handling, release-safety rejection, and Expo configuration invariants.
+- .github/workflows/quality.yml: locked Node.js CI checks, builds, smoke tests, and source artifact generation.
+
+IMPORTANT LIMITATIONS
+- This is a foundation package, not a production-ready service.
+- Authentication, database connectivity, real messaging, WebSockets, audio upload/playback, and final Quran text integration are not implemented.
+- Policy files require legal and child-safety review for each target jurisdiction.
+- The committed package-lock.json is authoritative. Use npm ci for reproducible installs; do not regenerate the lockfile unless dependency changes are intentional and reviewed.

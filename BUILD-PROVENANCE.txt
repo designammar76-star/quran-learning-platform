@@ -1,0 +1,16 @@
+artifact_version=0.1.2
+artifact_type=source-snapshot
+verification_state=PARTIALLY_VERIFIED
+source_archive=Quran-Learning-Platform-current-source.zip
+source_archive_sha256=07a382adcf37252a68bc9bab78823bc19085e98317fba3a37eb31ed746a830f9
+source_revision=uncommitted-workspace-derived-from-user-supplied-source-archive
+build_method=local-source-archive-packaging
+build_environment_node=v22.16.0
+build_environment_npm=10.9.2
+passed_checks=foundation-validation,release-safety,10-foundation-tests,javascript-syntax,workflow-yaml-parse,git-tracked-secret-fixture
+separate_sei_package_checks=5-validators-passed,14-unit-tests-passed
+blocked_checks=npm-ci,typescript-typecheck,api-and-contracts-build,api-smoke-test,expo-config-validation,github-actions-run
+blocker=available-node-runtime-22.16.0-is-below-project-minimum-22.22.3; outbound-DNS-unavailable-in-container; npm-ci-timed-out-before-completion
+ci_workflow=.github/workflows/quality.yml
+ci_status=not-executed; source-revision-not-yet-committed-to-github
+provenance_scope=local-preparation-record-only; GitHub Actions creates a separate per-run provenance record
