@@ -1,0 +1,83 @@
+name: Quality and verified source
+
+on:
+  workflow_dispatch:
+
+# Manual-only execution keeps Actions usage under explicit control.
+concurrency:
+  group: quran-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Validate, test, build, and package source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up canonical Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+          package-manager-cache: false
+
+      - name: Validate runtime and workspace layout
+        run: bash scripts/check-environment.sh
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Validate source, contracts, and release safety
+        run: npm run check
+
+      - name: Run regression suite
+        run: npm test
+
+      - name: Build API and shared contracts
+        run: npm run build
+
+      - name: Smoke-test the built API
+        run: npm run smoke:api
+
+      - name: Validate Expo app configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm --workspace apps/mobile exec -- expo config --type public --json > "$RUNNER_TEMP/expo-config.json"
+          node -e "const fs=require('node:fs'); const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); if(c.scheme!=='quranlearning'||!c.plugins.includes('expo-router')) process.exit(1); console.log('Expo configuration passed.');" "$RUNNER_TEMP/expo-config.json"
+
+      - name: Create verified source artifact and provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          SOURCE_COMMIT="$(git rev-parse HEAD)"
+          ARCHIVE="artifacts/Quran-Learning-Platform-v0.1.2-source.zip"
+          git archive --format=zip --prefix=Quran-Learning-Platform-v0.1.2/ "$SOURCE_COMMIT" > "$ARCHIVE"
+          sha256sum "$ARCHIVE" > artifacts/SHA256SUMS.txt
+          {
+            echo "source_commit=$SOURCE_COMMIT"
+            echo "node=$(node --version)"
+            echo "npm=$(npm --version)"
+            echo "workflow=$GITHUB_WORKFLOW"
+            echo "run_id=$GITHUB_RUN_ID"
+            echo "run_attempt=$GITHUB_RUN_ATTEMPT"
+          } > artifacts/BUILD-PROVENANCE.txt
+          unzip -t "$ARCHIVE"
+
+      - name: Upload verified artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: quran-learning-platform-v0.1.2-verified-source
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 6
