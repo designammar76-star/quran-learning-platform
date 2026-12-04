@@ -147,6 +147,14 @@ jobs:
           npm --workspace apps/mobile exec -- expo config --type public --json > "$RUNNER_TEMP/expo-config.json"
           node -e "const fs=require('node:fs'); const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); if(c.scheme!=='quranlearning'||!c.plugins.includes('expo-router')) process.exit(1); console.log('Expo configuration passed.');" "$RUNNER_TEMP/expo-config.json"
 
+      - name: Remove temporary import workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          git rm .github/workflows/import-v0.1.2.yml
+          git commit -m "chore(ci): remove one-time source import workflow"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
       - name: Create verified source artifact and provenance
         shell: bash
         run: |
