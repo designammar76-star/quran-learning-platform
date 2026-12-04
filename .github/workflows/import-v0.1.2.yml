@@ -1,0 +1,176 @@
+name: Import v0.1.2 source and verify
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-and-verify:
+    name: Import source and run engineering baseline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: true
+
+      - name: Validate and safely extract source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="Quran-Learning-Platform-v0.1.2-engineering-baseline.zip"
+          test -f "$ARCHIVE" || {
+            echo "::error::Upload $ARCHIVE to the repository root before running this workflow."
+            exit 1
+          }
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import shutil, stat, tempfile
+
+          archive = Path("Quran-Learning-Platform-v0.1.2-engineering-baseline.zip")
+          destination = Path(tempfile.mkdtemp(prefix="quran-source-import-"))
+          allowed_templates = {".env.example", ".env.sample", ".env.template"}
+          forbidden_extensions = {".pem", ".key", ".p12", ".pfx", ".jks", ".keystore"}
+          forbidden_names = {"id_rsa", "id_ed25519", "credentials.json", "service-account.json"}
+
+          with ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
+              entries = z.infolist()
+              if not entries:
+                  raise SystemExit("Source archive is empty.")
+
+              for info in entries:
+                  name = PurePosixPath(info.filename)
+                  if name.is_absolute() or ".." in name.parts or not name.parts:
+                      raise SystemExit(f"Unsafe archive path: {info.filename}")
+                  if name.parts[0] != "Quran-Learning-Platform":
+                      raise SystemExit(f"Unexpected top-level archive path: {info.filename}")
+                  mode = (info.external_attr >> 16) & 0o170000
+                  if mode == stat.S_IFLNK:
+                      raise SystemExit(f"Symbolic links are not allowed: {info.filename}")
+                  if len(name.parts) == 1:
+                      continue
+                  base = name.name.lower()
+                  if base == ".env" or (base.startswith(".env.") and base not in allowed_templates):
+                      raise SystemExit(f"Environment file is not allowed: {info.filename}")
+                  if base in forbidden_names or name.suffix.lower() in forbidden_extensions:
+                      raise SystemExit(f"Credential/signing material is not allowed: {info.filename}")
+                  if any(part in {".git", "node_modules", "dist", "build", "coverage"} for part in name.parts):
+                      raise SystemExit(f"Generated or dependency content is not allowed: {info.filename}")
+
+              for info in entries:
+                  name = PurePosixPath(info.filename)
+                  if len(name.parts) == 1:
+                      continue
+                  target = destination.joinpath(*name.parts[1:])
+                  if info.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                      continue
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with z.open(info) as source, target.open("wb") as output:
+                      shutil.copyfileobj(source, output)
+
+          project = destination
+          manifest = project / "package.json"
+          if not manifest.is_file():
+              raise SystemExit("package.json missing from source archive.")
+          import json
+          package = json.loads(manifest.read_text(encoding="utf-8"))
+          if package.get("version") != "0.1.2":
+              raise SystemExit(f"Unexpected project version: {package.get('version')}")
+
+          for child in project.iterdir():
+              target = Path.cwd() / child.name
+              if child.is_dir():
+                  if target.exists():
+                      shutil.copytree(child, target, dirs_exist_ok=True)
+                  else:
+                      shutil.copytree(child, target)
+              else:
+                  shutil.copy2(child, target)
+
+          print(f"Safely imported {len(entries)} archive entries.")
+          PY
+
+      - name: Remove uploaded archive and commit source
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm "Quran-Learning-Platform-v0.1.2-engineering-baseline.zip"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "::error::No source changes were imported."
+            exit 1
+          fi
+          git commit -m "chore(release): import Quran platform v0.1.2 engineering baseline"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Set up canonical Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+          package-manager-cache: false
+
+      - name: Validate runtime and workspace layout
+        run: bash scripts/check-environment.sh
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Validate source, contracts, and release safety
+        run: npm run check
+
+      - name: Run regression suite
+        run: npm test
+
+      - name: Build API and shared contracts
+        run: npm run build
+
+      - name: Smoke-test the built API
+        run: npm run smoke:api
+
+      - name: Validate Expo app configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm --workspace apps/mobile exec -- expo config --type public --json > "$RUNNER_TEMP/expo-config.json"
+          node -e "const fs=require('node:fs'); const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); if(c.scheme!=='quranlearning'||!c.plugins.includes('expo-router')) process.exit(1); console.log('Expo configuration passed.');" "$RUNNER_TEMP/expo-config.json"
+
+      - name: Create verified source artifact and provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          SOURCE_COMMIT="$(git rev-parse HEAD)"
+          ARCHIVE="artifacts/Quran-Learning-Platform-v0.1.2-source.zip"
+          git archive --format=zip --prefix=Quran-Learning-Platform-v0.1.2/ "$SOURCE_COMMIT" > "$ARCHIVE"
+          sha256sum "$ARCHIVE" > artifacts/SHA256SUMS.txt
+          {
+            echo "source_commit=$SOURCE_COMMIT"
+            echo "node=$(node --version)"
+            echo "npm=$(npm --version)"
+            echo "workflow=$GITHUB_WORKFLOW"
+            echo "run_id=$GITHUB_RUN_ID"
+            echo "run_attempt=$GITHUB_RUN_ATTEMPT"
+          } > artifacts/BUILD-PROVENANCE.txt
+          unzip -t "$ARCHIVE"
+
+      - name: Upload verified artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: quran-learning-platform-v0.1.2-verified-source
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 6
