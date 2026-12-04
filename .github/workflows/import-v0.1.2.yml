@@ -3,6 +3,11 @@ name: Import v0.1.2 source and verify
 on:
   workflow_dispatch:
 
+# Keep this one-time import manual and prevent duplicate concurrent runs.
+concurrency:
+  group: quran-v0.1.2-import-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
