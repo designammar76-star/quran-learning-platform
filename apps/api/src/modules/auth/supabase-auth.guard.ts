@@ -86,14 +86,24 @@ export class SupabaseAuthGuard implements CanActivate {
       throw new ServiceUnavailableException('Authentication provider is temporarily unavailable.');
     }
 
-    let user: SupabaseAuthUser;
+    const contentType = response.headers.get('content-type') ?? '';
+    if (!contentType.toLowerCase().includes('application/json')) {
+      throw new ServiceUnavailableException('Authentication provider returned an invalid response.');
+    }
+
+    let user: SupabaseAuthUser | null;
     try {
-      user = (await response.json()) as SupabaseAuthUser;
+      user = (await response.json()) as SupabaseAuthUser | null;
     } catch {
       throw new ServiceUnavailableException('Authentication provider returned an invalid response.');
     }
 
-    if (typeof user.id !== 'string' || !UUID_PATTERN.test(user.id)) {
+    if (
+      !user ||
+      typeof user !== 'object' ||
+      typeof user.id !== 'string' ||
+      !UUID_PATTERN.test(user.id)
+    ) {
       throw new UnauthorizedException('The access token has no valid subject.');
     }
 
