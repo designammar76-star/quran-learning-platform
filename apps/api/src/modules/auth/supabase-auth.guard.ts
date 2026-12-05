@@ -1,9 +1,9 @@
 import {
   CanActivate,
+  ExecutionContext,
   Injectable,
   ServiceUnavailableException,
   UnauthorizedException,
-  ExecutionContext,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from './public.decorator';
@@ -12,6 +12,9 @@ import type { AuthenticatedRequest } from './auth-context';
 interface SupabaseAuthUser {
   id?: unknown;
 }
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class SupabaseAuthGuard implements CanActivate {
@@ -28,7 +31,7 @@ export class SupabaseAuthGuard implements CanActivate {
     const authorization = request.headers.authorization ?? '';
     const bearerMatch = /^Bearer\s+([^\s]+)$/i.exec(authorization);
 
-    if (!bearerMatch) {
+    if (!bearerMatch || bearerMatch[1].length > 8192) {
       throw new UnauthorizedException('A valid access token is required.');
     }
 
@@ -47,7 +50,10 @@ export class SupabaseAuthGuard implements CanActivate {
         ['localhost', '127.0.0.1', '[::1]'].includes(baseUrl.hostname);
 
       if (
-        baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash ||
+        baseUrl.username ||
+        baseUrl.password ||
+        baseUrl.search ||
+        baseUrl.hash ||
         (baseUrl.protocol !== 'https:' && !localDevelopment)
       ) {
         throw new Error('Invalid Supabase URL configuration.');
@@ -61,6 +67,7 @@ export class SupabaseAuthGuard implements CanActivate {
     try {
       response = await fetch(authEndpoint, {
         method: 'GET',
+        redirect: 'error',
         headers: {
           apikey: publishableKey,
           Authorization: `Bearer ${bearerMatch[1]}`,
@@ -86,7 +93,7 @@ export class SupabaseAuthGuard implements CanActivate {
       throw new ServiceUnavailableException('Authentication provider returned an invalid response.');
     }
 
-    if (typeof user.id !== 'string' || user.id.length === 0) {
+    if (typeof user.id !== 'string' || !UUID_PATTERN.test(user.id)) {
       throw new UnauthorizedException('The access token has no valid subject.');
     }
 
