@@ -1,5 +1,13 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { SupabaseAuthGuard } from './supabase-auth.guard';
 
-// Feature boundary only. Add controllers/providers after its authorization rules and tests are specified.
-@Module({})
+@Module({
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: SupabaseAuthGuard,
+    },
+  ],
+})
 export class AuthModule {}
