@@ -1,6 +1,6 @@
 # Classroom access foundation
 
-Status: **IMPLEMENTED IN PR; CI verification pending**
+Status: **CI VERIFIED — GitHub Actions successful**
 Branch: \`feat/classroom-access-foundation\`
 Base: \`feat/platform-authorization-guard\`
 
@@ -36,4 +36,5 @@ Implemented API routes:
 - No teacher onboarding, document review, or approval process was introduced. Only an already approved teacher can manage classrooms.
 - Membership approval is not a substitute for a child-safety policy or human teacher verification.
 - Messaging, conversation membership, tasks, assessment attempts, file access, and object-level authorization for those features remain unimplemented.
-- This is CI/test-database verification only until the PR workflow completes; no production database or real Supabase tenant is connected.
+- CI verification is recorded on code commit `85f0537fc0a0ce8633174ef38363036fd2d513c4`: [GitHub Actions run 47887909860](https://github.com/designammar76-star/quran-learning-platform/actions/runs/47887909860) succeeded; PostgreSQL 17 migrations, regression/integration tests (**65 passed, 0 failed, 0 skipped**), API/contracts build, and API smoke test all passed.
+- Tests invoke the classroom domain service against ephemeral PostgreSQL. A real Supabase tenant, production/staging database, HTTP-level classroom E2E, and Android E2E have not been connected or tested.
