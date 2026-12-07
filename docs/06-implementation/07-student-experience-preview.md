@@ -1,6 +1,6 @@
 # معاينة تجربة الطالب — وضع التطوير فقط
 
-الحالة: **IMPLEMENTED IN SOURCE; CI VERIFICATION PENDING**
+الحالة: **IMPLEMENTED; CI VERIFIED — 49/49 tests passed; device inspection pending**
 الفرع: `feat/student-experience-preview`
 الأساس: `feat/platform-account-linking`
 
