@@ -3,6 +3,7 @@
 ## الحالة
 
 - الفرع: `feat/mobile-classroom-task-integration`
+- طلب المراجعة: [PR #11](https://github.com/designammar76-star/quran-learning-platform/pull/11) — Draft، غير مدمج.
 - الأساس: `feat/task-assignment-access-foundation`
 - النطاق: عميل API موحد، توجيه حساب الطالب/المعلم بعد تحقق الخادم، وشاشات الغرف والمهام.
 - حالة التحقق: ينتظر تشغيل GitHub Actions على رأس الفرع؛ لا يعد هذا التقرير إثباتاً لتجربة جهاز فعلي.
