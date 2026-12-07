@@ -1,11 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import { getSupabaseClient, isSupabaseConfigured } from '../../src/auth/supabase';
+import { createCodeExchangeOnce } from '../../src/auth/one-time-code-exchange';
 
 function firstValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
+
+// React Strict Mode may replay an effect during development. Share the exchange
+// promise by PKCE code so the same one-time code is never submitted twice.
+const exchangeAuthCodeOnce = createCodeExchangeOnce(async (code: string) => {
+  const { error } = await getSupabaseClient().auth.exchangeCodeForSession(code);
+  return { error };
+});
 
 export default function AuthCallbackScreen() {
   const params = useLocalSearchParams<{
@@ -17,7 +25,6 @@ export default function AuthCallbackScreen() {
   const router = useRouter();
   const [message, setMessage] = useState('جارٍ تأكيد رابط الدخول...');
   const [failed, setFailed] = useState(false);
-  const exchangeStarted = useRef(false);
 
   const code = firstValue(params.code);
   const flow = firstValue(params.flow);
@@ -25,9 +32,6 @@ export default function AuthCallbackScreen() {
     firstValue(params.error) || firstValue(params.error_description);
 
   useEffect(() => {
-    if (exchangeStarted.current) return;
-    exchangeStarted.current = true;
-
     let active = true;
 
     async function completeAuthCallback() {
@@ -48,7 +52,7 @@ export default function AuthCallbackScreen() {
       }
 
       try {
-        const { error } = await getSupabaseClient().auth.exchangeCodeForSession(code);
+        const { error } = await exchangeAuthCodeOnce(code);
         if (!active) return;
 
         if (error) {
