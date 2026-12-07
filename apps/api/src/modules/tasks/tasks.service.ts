@@ -202,7 +202,7 @@ export class TasksService {
           " WHERE gc.student_id = u.id AND gc.consent_status = 'verified'",
           ' AND gc.verified_at IS NOT NULL AND gc.revoked_at IS NULL)',
           'AND ($2::uuid[] IS NULL OR u.id = ANY($2::uuid[]))',
-          'ORDER BY u.id',
+          'ORDER BY u.id::text',
         ].join(' '),
         [classroomId, requestedStudentIds],
       );
@@ -505,15 +505,15 @@ export class TasksService {
         [assignment.id],
       );
       const attemptNumber = attemptRows[0]?.next_attempt ?? 1;
-      const inserted = await transaction.query<SubmissionRow>(
+      const inserted = await transaction.query<
+        { id: string; submitted_at: Date | string } & QueryResultRow
+      >(
         [
           'INSERT INTO task_submissions (assignment_id, attempt_number, submission_text)',
           'VALUES ($1::uuid, $2::int, $3)',
-          'RETURNING id::text AS id, assignment_id::text AS assignment_id,',
-          '$4::uuid::text AS student_id, $2::int AS attempt_number, submission_text,',
-          "status::text AS status, teacher_feedback, submitted_at, reviewed_at, ''::text AS student_name",
+          'RETURNING id::text AS id, submitted_at',
         ].join(' '),
-        [assignment.id, attemptNumber, submissionText, actor.id],
+        [assignment.id, attemptNumber, submissionText],
       );
       const submission = inserted[0];
       if (!submission) {
@@ -671,7 +671,7 @@ export class TasksService {
           'WHERE relation.student_id = student.id AND relation.teacher_id = $3::uuid',
           'AND relation.classroom_id = c.id AND relation.status = \'active\'',
           "AND related_classroom.status = 'active' AND related_classroom.owner_teacher_id = $3::uuid)",
-          'FOR UPDATE OF s, a',
+          'FOR UPDATE OF s, a, c, cm',
         ].join(' '),
         [taskId, submissionId, actor.id],
       );
