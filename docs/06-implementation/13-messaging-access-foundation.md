@@ -1,6 +1,6 @@
 # Messaging access foundation
 
-Status: **IMPLEMENTED IN PR; CI verification pending**
+Status: **CI VERIFIED — GitHub Actions successful**
 Branch: \`feat/messaging-access-foundation\`
 Base: \`feat/classroom-access-foundation\`
 
@@ -28,6 +28,19 @@ Implemented API routes:
 - Revoked consent, ended relationship, removed classroom membership, paused/closed classroom, or inactive account prevents subsequent access.
 - Text is never written to audit logs. Conversation creation is audited without message content.
 - Existing audio messages are represented as \`audio_unavailable\`; the response omits media asset IDs and storage keys.
+
+## Verification evidence
+
+GitHub Actions run [47892717740](https://github.com/designammar76-star/quran-learning-platform/actions/runs/47892717740) completed successfully on code commit `73feb487a5f6b3e9d5bb5982c1815cc31cd2dd93`.
+
+- Foundation validation and release-safety checks: passed.
+- TypeScript checks: passed.
+- PostgreSQL 17 migrations, including `004_messaging_access_indexes.sql`: passed.
+- Regression and integration tests: **66 passed, 0 failed, 0 skipped**.
+- API and shared contracts build: passed.
+- API smoke test: passed.
+
+This verifies the domain service against ephemeral PostgreSQL. It is not production or real-Supabase verification.
 
 ## Deliberate boundaries
 
