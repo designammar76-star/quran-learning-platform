@@ -24,7 +24,6 @@ export interface ClassroomListResponse {
 export interface ClassroomJoinRequest {
   userId: string;
   displayName: string;
-  ageBand: string;
   requestedAt: string | null;
 }
 
