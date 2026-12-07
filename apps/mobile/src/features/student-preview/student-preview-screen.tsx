@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -12,7 +12,6 @@ import {
   BookMarked,
   BookOpen,
   CalendarDays,
-  CheckCircle2,
   ChevronLeft,
   Clock3,
   Flame,
