@@ -1,10 +1,12 @@
+import { AppText as Text } from '../../src/theme/app-theme';
+import { mobileDesignTokens as tokens } from '../../src/theme/design-tokens';
+import { BookOpen } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -110,7 +112,10 @@ export default function StudentTasksScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>خطوتك التعليمية</Text>
+        <View style={styles.eyebrowRow}>
+          <BookOpen size={16} color={tokens.color.brand} strokeWidth={2.4} />
+          <Text style={styles.eyebrow}>خطوتك التعليمية</Text>
+        </View>
         <Text style={styles.title}>مهامي</Text>
         <Text style={styles.description}>
           اقرأ تعليمات كل مهمة، ثم أرسل إجابتك النصية. ستظهر ملاحظات معلمك هنا بعد المراجعة.
@@ -128,7 +133,7 @@ export default function StudentTasksScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color="#168B68" size="large" style={styles.loader} />
+        <ActivityIndicator color={tokens.color.brand} size="large" style={styles.loader} />
       ) : tasks.length === 0 ? (
         <View style={styles.emptyCard}>
           <Text style={styles.cardTitle}>لا توجد مهام حالياً</Text>
@@ -153,7 +158,7 @@ export default function StudentTasksScreen() {
             </Text>
           </Pressable>
           {openingTaskId === task.id ? (
-            <ActivityIndicator color="#168B68" />
+            <ActivityIndicator color={tokens.color.brand} />
           ) : null}
 
           {selectedTask?.id === task.id ? (
@@ -186,7 +191,7 @@ export default function StudentTasksScreen() {
                     value={submissionText}
                     onChangeText={setSubmissionText}
                     placeholder="اكتب إجابتك أو ملخص ما أنجزته..."
-                    placeholderTextColor="#929C96"
+                    placeholderTextColor={tokens.color.inputPlaceholder}
                     maxLength={4000}
                     multiline
                     style={styles.submissionInput}
@@ -200,7 +205,7 @@ export default function StudentTasksScreen() {
                     style={[styles.primaryButton, submitting && styles.disabledButton]}
                   >
                     {submitting
-                      ? <ActivityIndicator color="#FFFFFF" />
+                      ? <ActivityIndicator color={tokens.color.surface} />
                       : <Text style={styles.primaryButtonText}>إرسال المهمة للمعلم</Text>}
                   </Pressable>
                 </View>
@@ -222,37 +227,38 @@ export default function StudentTasksScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 20, paddingBottom: 36, gap: 16, backgroundColor: '#FFF8E9' },
+  eyebrowRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: tokens.space.sm },
+  container: { flexGrow: 1, padding: 20, paddingBottom: 36, gap: 16, backgroundColor: tokens.color.canvas },
   header: { gap: 7 },
-  eyebrow: { textAlign: 'right', color: '#168B68', fontWeight: '800', fontSize: 13 },
-  title: { textAlign: 'right', color: '#25352F', fontSize: 27, fontWeight: '900' },
-  description: { textAlign: 'right', color: '#77847D', fontSize: 14, lineHeight: 23 },
-  notice: { color: '#168B68', textAlign: 'right', fontWeight: '700', lineHeight: 22 },
-  error: { color: '#B5413B', textAlign: 'right', lineHeight: 22 },
+  eyebrow: { textAlign: 'right', color: tokens.color.brand, fontWeight: '800', fontSize: 13 },
+  title: { textAlign: 'right', color: tokens.color.text, fontSize: 27, fontWeight: '900' },
+  description: { textAlign: 'right', color: tokens.color.muted, fontSize: 14, lineHeight: 23 },
+  notice: { color: tokens.color.brand, textAlign: 'right', fontWeight: '700', lineHeight: 22 },
+  error: { color: tokens.color.error, textAlign: 'right', lineHeight: 22 },
   sectionHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
-  sectionTitle: { color: '#25352F', textAlign: 'right', fontSize: 17, fontWeight: '800' },
-  textButton: { padding: 8 },
-  textButtonLabel: { color: '#168B68', fontWeight: '800' },
+  sectionTitle: { color: tokens.color.text, textAlign: 'right', fontSize: 17, fontWeight: '800' },
+  textButton: { minHeight: tokens.touchTarget.universal, minWidth: tokens.touchTarget.universal, alignItems: 'center', justifyContent: 'center', padding: 8 },
+  textButtonLabel: { color: tokens.color.brand, fontWeight: '800' },
   loader: { marginTop: 25 },
-  emptyCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E8EDE8', borderRadius: 18, padding: 18, gap: 8 },
-  taskCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E8EDE8', borderRadius: 20, padding: 16, gap: 10 },
+  emptyCard: { backgroundColor: tokens.color.surface, borderWidth: 1, borderColor: tokens.color.border, borderRadius: 18, padding: 18, gap: 8 },
+  taskCard: { backgroundColor: tokens.color.surface, borderWidth: 1, borderColor: tokens.color.border, borderRadius: 20, padding: 16, gap: 10 },
   cardTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
-  type: { color: '#168B68', fontSize: 12, fontWeight: '800' },
-  status: { color: '#9B6A24', textAlign: 'right', fontSize: 12, fontWeight: '800' },
-  cardTitle: { color: '#25352F', textAlign: 'right', fontWeight: '800', fontSize: 16 },
-  body: { color: '#77847D', textAlign: 'right', fontSize: 13, lineHeight: 22 },
-  secondaryButton: { minHeight: 43, borderRadius: 12, borderWidth: 1, borderColor: '#BFDCCB', backgroundColor: '#F7FBF8', alignItems: 'center', justifyContent: 'center' },
-  secondaryButtonText: { color: '#168B68', fontWeight: '800', fontSize: 12 },
-  detailsPanel: { backgroundColor: '#F5F9F6', borderRadius: 15, padding: 13, gap: 11 },
-  meta: { color: '#8A958F', textAlign: 'right', fontSize: 11 },
-  latestSubmissionCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E5ECE7', borderRadius: 13, padding: 12, gap: 8 },
-  feedbackCard: { backgroundColor: '#FFF2D3', borderRadius: 11, padding: 12, gap: 6 },
-  feedbackLabel: { color: '#89601F', textAlign: 'right', fontWeight: '800', fontSize: 12 },
-  feedbackText: { color: '#755B20', textAlign: 'right', lineHeight: 22, fontSize: 13 },
+  type: { color: tokens.color.brand, fontSize: 12, fontWeight: '800' },
+  status: { color: tokens.color.status, textAlign: 'right', fontSize: 12, fontWeight: '800' },
+  cardTitle: { color: tokens.color.text, textAlign: 'right', fontWeight: '800', fontSize: 16 },
+  body: { color: tokens.color.muted, textAlign: 'right', fontSize: 13, lineHeight: 22 },
+  secondaryButton: { minHeight: tokens.touchTarget.universal, borderRadius: 12, borderWidth: 1, borderColor: tokens.color.brandBorder, backgroundColor: tokens.color.surfaceSoft, alignItems: 'center', justifyContent: 'center' },
+  secondaryButtonText: { color: tokens.color.brand, fontWeight: '800', fontSize: 12 },
+  detailsPanel: { backgroundColor: tokens.color.brandTint, borderRadius: 15, padding: 13, gap: 11 },
+  meta: { color: tokens.color.meta, textAlign: 'right', fontSize: 11 },
+  latestSubmissionCard: { backgroundColor: tokens.color.surface, borderWidth: 1, borderColor: tokens.color.borderSoft, borderRadius: 13, padding: 12, gap: 8 },
+  feedbackCard: { backgroundColor: tokens.color.warningSoft, borderRadius: 11, padding: 12, gap: 6 },
+  feedbackLabel: { color: tokens.color.warningDeep, textAlign: 'right', fontWeight: '800', fontSize: 12 },
+  feedbackText: { color: tokens.color.warningText, textAlign: 'right', lineHeight: 22, fontSize: 13 },
   submitPanel: { gap: 10 },
-  submissionInput: { minHeight: 125, borderRadius: 13, borderWidth: 1, borderColor: '#DCE9E0', backgroundColor: '#FFFFFF', color: '#25352F', padding: 12, fontSize: 14 },
-  primaryButton: { minHeight: 48, borderRadius: 13, backgroundColor: '#168B68', alignItems: 'center', justifyContent: 'center' },
-  primaryButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
-  helper: { color: '#77847D', textAlign: 'right', fontSize: 12, lineHeight: 21 },
+  submissionInput: { minHeight: 125, borderRadius: 13, borderWidth: 1, borderColor: tokens.color.fieldBorder, backgroundColor: tokens.color.surface, color: tokens.color.text, padding: 12, fontSize: 14 },
+  primaryButton: { minHeight: tokens.touchTarget.universal, borderRadius: 13, backgroundColor: tokens.color.brand, alignItems: 'center', justifyContent: 'center' },
+  primaryButtonText: { color: tokens.color.surface, fontWeight: '800', fontSize: 13 },
+  helper: { color: tokens.color.muted, textAlign: 'right', fontSize: 12, lineHeight: 21 },
   disabledButton: { opacity: 0.55 },
 });

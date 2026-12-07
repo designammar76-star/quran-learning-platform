@@ -1,10 +1,12 @@
+import { AppText as Text } from '../../src/theme/app-theme';
+import { mobileDesignTokens as tokens } from '../../src/theme/design-tokens';
+import { UsersRound } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -72,7 +74,10 @@ export default function StudentClassroomsScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>مساحة التعلم</Text>
+        <View style={styles.eyebrowRow}>
+          <UsersRound size={16} color={tokens.color.brand} strokeWidth={2.4} />
+          <Text style={styles.eyebrow}>مساحة التعلم</Text>
+        </View>
         <Text style={styles.title}>حلقاتي</Text>
         <Text style={styles.description}>
           تظهر هنا الحلقات التي وافق معلمك على عضويتك فيها. لطلب الانضمام، أدخل معرّف الحلقة الذي يشاركه معك المعلم.
@@ -85,7 +90,7 @@ export default function StudentClassroomsScreen() {
           value={classroomId}
           onChangeText={setClassroomId}
           placeholder="معرّف الحلقة"
-          placeholderTextColor="#929C96"
+          placeholderTextColor={tokens.color.inputPlaceholder}
           autoCapitalize="none"
           autoCorrect={false}
           accessibilityLabel="معرّف الحلقة"
@@ -99,7 +104,7 @@ export default function StudentClassroomsScreen() {
           style={[styles.primaryButton, submitting && styles.disabledButton]}
         >
           {submitting
-            ? <ActivityIndicator color="#FFFFFF" />
+            ? <ActivityIndicator color={tokens.color.surface} />
             : <Text style={styles.primaryButtonText}>إرسال طلب الانضمام</Text>}
         </Pressable>
       </View>
@@ -115,7 +120,7 @@ export default function StudentClassroomsScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color="#168B68" size="large" style={styles.loader} />
+        <ActivityIndicator color={tokens.color.brand} size="large" style={styles.loader} />
       ) : classrooms.length === 0 ? (
         <View style={styles.emptyCard}>
           <Text style={styles.emptyTitle}>لم تنضم إلى حلقة بعد</Text>
@@ -140,30 +145,31 @@ export default function StudentClassroomsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 20, paddingBottom: 36, gap: 16, backgroundColor: '#FFF8E9' },
+  eyebrowRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: tokens.space.sm },
+  container: { flexGrow: 1, padding: 20, paddingBottom: 36, gap: 16, backgroundColor: tokens.color.canvas },
   header: { gap: 7 },
-  eyebrow: { textAlign: 'right', color: '#168B68', fontWeight: '800', fontSize: 13 },
-  title: { textAlign: 'right', color: '#25352F', fontSize: 27, fontWeight: '900' },
-  description: { textAlign: 'right', color: '#77847D', fontSize: 14, lineHeight: 23 },
-  joinCard: { backgroundColor: '#E5F3EC', borderRadius: 22, padding: 17, gap: 12 },
-  sectionTitle: { textAlign: 'right', color: '#25352F', fontSize: 17, fontWeight: '800' },
-  input: { minHeight: 50, borderRadius: 13, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DCE9E0', paddingHorizontal: 13, color: '#25352F', fontSize: 14 },
-  primaryButton: { minHeight: 50, backgroundColor: '#168B68', borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  primaryButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+  eyebrow: { textAlign: 'right', color: tokens.color.brand, fontWeight: '800', fontSize: 13 },
+  title: { textAlign: 'right', color: tokens.color.text, fontSize: 27, fontWeight: '900' },
+  description: { textAlign: 'right', color: tokens.color.muted, fontSize: 14, lineHeight: 23 },
+  joinCard: { backgroundColor: tokens.color.brandSoft, borderRadius: 22, padding: 17, gap: 12 },
+  sectionTitle: { textAlign: 'right', color: tokens.color.text, fontSize: 17, fontWeight: '800' },
+  input: { minHeight: tokens.touchTarget.universal, borderRadius: 13, backgroundColor: tokens.color.surface, borderWidth: 1, borderColor: tokens.color.fieldBorder, paddingHorizontal: 13, color: tokens.color.text, fontSize: 14 },
+  primaryButton: { minHeight: tokens.touchTarget.universal, backgroundColor: tokens.color.brand, borderRadius: 14, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  primaryButtonText: { color: tokens.color.surface, fontWeight: '800', fontSize: 14 },
   disabledButton: { opacity: 0.55 },
-  notice: { textAlign: 'right', color: '#168B68', fontWeight: '700', lineHeight: 22 },
-  error: { textAlign: 'right', color: '#B5413B', lineHeight: 22 },
+  notice: { textAlign: 'right', color: tokens.color.brand, fontWeight: '700', lineHeight: 22 },
+  error: { textAlign: 'right', color: tokens.color.error, lineHeight: 22 },
   sectionHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
-  refreshButton: { paddingVertical: 7, paddingHorizontal: 12 },
-  refreshText: { color: '#168B68', fontWeight: '800' },
+  refreshButton: { minHeight: tokens.touchTarget.universal, minWidth: tokens.touchTarget.universal, alignItems: 'center', justifyContent: 'center', paddingVertical: 7, paddingHorizontal: 12 },
+  refreshText: { color: tokens.color.brand, fontWeight: '800' },
   loader: { marginTop: 25 },
-  emptyCard: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 18, borderColor: '#E8EDE8', borderWidth: 1, gap: 8 },
-  emptyTitle: { textAlign: 'right', color: '#25352F', fontWeight: '800', fontSize: 16 },
-  body: { textAlign: 'right', color: '#77847D', lineHeight: 22 },
-  classroomCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E8EDE8', borderRadius: 20, padding: 17, gap: 9 },
+  emptyCard: { backgroundColor: tokens.color.surface, borderRadius: 18, padding: 18, borderColor: tokens.color.border, borderWidth: 1, gap: 8 },
+  emptyTitle: { textAlign: 'right', color: tokens.color.text, fontWeight: '800', fontSize: 16 },
+  body: { textAlign: 'right', color: tokens.color.muted, lineHeight: 22 },
+  classroomCard: { backgroundColor: tokens.color.surface, borderWidth: 1, borderColor: tokens.color.border, borderRadius: 20, padding: 17, gap: 9 },
   cardTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
-  classroomType: { color: '#168B68', fontWeight: '800', fontSize: 12 },
-  activeDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#259B69' },
-  cardTitle: { color: '#25352F', textAlign: 'right', fontSize: 18, fontWeight: '800' },
-  meta: { color: '#8A958F', textAlign: 'right', fontSize: 12 },
+  classroomType: { color: tokens.color.brand, fontWeight: '800', fontSize: 12 },
+  activeDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: tokens.color.success },
+  cardTitle: { color: tokens.color.text, textAlign: 'right', fontSize: 18, fontWeight: '800' },
+  meta: { color: tokens.color.meta, textAlign: 'right', fontSize: 12 },
 });

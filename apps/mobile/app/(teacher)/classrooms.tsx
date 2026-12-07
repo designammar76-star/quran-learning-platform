@@ -1,3 +1,6 @@
+import { AppText as Text } from '../../src/theme/app-theme';
+import { mobileDesignTokens as tokens } from '../../src/theme/design-tokens';
+import { GraduationCap } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -5,7 +8,6 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
@@ -136,7 +138,10 @@ export default function TeacherClassroomsScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>إدارة التعليم</Text>
+        <View style={styles.eyebrowRow}>
+          <GraduationCap size={16} color={tokens.color.brand} strokeWidth={2.4} />
+          <Text style={styles.eyebrow}>إدارة التعليم</Text>
+        </View>
         <Text style={styles.title}>حلقاتي التعليمية</Text>
         <Text style={styles.description}>
           أنشئ حلقات جماعية أو فردية، ثم راجع طلبات الطلاب ووافق على العضويات من هنا.
@@ -158,7 +163,7 @@ export default function TeacherClassroomsScreen() {
             value={title}
             onChangeText={setTitle}
             placeholder="اسم الحلقة"
-            placeholderTextColor="#929C96"
+            placeholderTextColor={tokens.color.inputPlaceholder}
             style={styles.input}
             maxLength={120}
             textAlign="right"
@@ -167,7 +172,7 @@ export default function TeacherClassroomsScreen() {
             value={description}
             onChangeText={setDescription}
             placeholder="وصف مختصر (اختياري)"
-            placeholderTextColor="#929C96"
+            placeholderTextColor={tokens.color.inputPlaceholder}
             style={[styles.input, styles.multiline]}
             maxLength={500}
             multiline
@@ -196,7 +201,7 @@ export default function TeacherClassroomsScreen() {
             onPress={handleCreateClassroom}
             style={[styles.primaryButton, creating && styles.disabledButton]}
           >
-            {creating ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryButtonText}>إنشاء الحلقة</Text>}
+            {creating ? <ActivityIndicator color={tokens.color.surface} /> : <Text style={styles.primaryButtonText}>إنشاء الحلقة</Text>}
           </Pressable>
         </View>
       ) : null}
@@ -212,7 +217,7 @@ export default function TeacherClassroomsScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color="#168B68" size="large" style={styles.loader} />
+        <ActivityIndicator color={tokens.color.brand} size="large" style={styles.loader} />
       ) : classrooms.length === 0 ? (
         <View style={styles.emptyCard}>
           <Text style={styles.cardTitle}>لا توجد حلقات بعد</Text>
@@ -246,7 +251,7 @@ export default function TeacherClassroomsScreen() {
             <View style={styles.requestsPanel}>
               <Text style={styles.sectionTitle}>طلبات الانضمام</Text>
               {requestsLoading ? (
-                <ActivityIndicator color="#168B68" />
+                <ActivityIndicator color={tokens.color.brand} />
               ) : requests.length === 0 ? (
                 <Text style={styles.body}>لا توجد طلبات معلّقة لهذه الحلقة.</Text>
               ) : requests.map((request) => (
@@ -262,7 +267,7 @@ export default function TeacherClassroomsScreen() {
                     style={[styles.approveButton, approvingId === request.userId && styles.disabledButton]}
                   >
                     {approvingId === request.userId
-                      ? <ActivityIndicator color="#FFFFFF" size="small" />
+                      ? <ActivityIndicator color={tokens.color.surface} size="small" />
                       : <Text style={styles.approveText}>موافقة</Text>}
                   </Pressable>
                 </View>
@@ -276,47 +281,48 @@ export default function TeacherClassroomsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, padding: 20, paddingBottom: 36, gap: 16, backgroundColor: '#FFF8E9' },
+  eyebrowRow: { flexDirection: 'row-reverse', alignItems: 'center', gap: tokens.space.sm },
+  container: { flexGrow: 1, padding: 20, paddingBottom: 36, gap: 16, backgroundColor: tokens.color.canvas },
   header: { gap: 7 },
-  eyebrow: { textAlign: 'right', color: '#168B68', fontWeight: '800', fontSize: 13 },
-  title: { textAlign: 'right', color: '#25352F', fontSize: 27, fontWeight: '900' },
-  description: { textAlign: 'right', color: '#77847D', fontSize: 14, lineHeight: 23 },
-  primaryButton: { minHeight: 51, borderRadius: 15, backgroundColor: '#168B68', paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  formCard: { borderRadius: 20, backgroundColor: '#E5F3EC', padding: 16, gap: 12 },
-  sectionTitle: { color: '#25352F', textAlign: 'right', fontSize: 17, fontWeight: '800' },
-  input: { minHeight: 49, borderWidth: 1, borderColor: '#DCE9E0', borderRadius: 13, backgroundColor: '#FFFFFF', color: '#25352F', paddingHorizontal: 13, fontSize: 14 },
+  eyebrow: { textAlign: 'right', color: tokens.color.brand, fontWeight: '800', fontSize: 13 },
+  title: { textAlign: 'right', color: tokens.color.text, fontSize: 27, fontWeight: '900' },
+  description: { textAlign: 'right', color: tokens.color.muted, fontSize: 14, lineHeight: 23 },
+  primaryButton: { minHeight: tokens.touchTarget.universal, borderRadius: 15, backgroundColor: tokens.color.brand, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  primaryButtonText: { color: tokens.color.surface, fontSize: 14, fontWeight: '800' },
+  formCard: { borderRadius: 20, backgroundColor: tokens.color.brandSoft, padding: 16, gap: 12 },
+  sectionTitle: { color: tokens.color.text, textAlign: 'right', fontSize: 17, fontWeight: '800' },
+  input: { minHeight: tokens.touchTarget.universal, borderWidth: 1, borderColor: tokens.color.fieldBorder, borderRadius: 13, backgroundColor: tokens.color.surface, color: tokens.color.text, paddingHorizontal: 13, fontSize: 14 },
   multiline: { minHeight: 82, paddingTop: 12, textAlignVertical: 'top' },
   choiceRow: { flexDirection: 'row-reverse', gap: 10 },
-  choice: { flex: 1, minHeight: 44, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DCE9E0', borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  choiceActive: { backgroundColor: '#168B68', borderColor: '#168B68' },
-  choiceText: { color: '#52635A', fontWeight: '700' },
-  choiceTextActive: { color: '#FFFFFF' },
-  helper: { color: '#66776D', textAlign: 'right', fontSize: 12, lineHeight: 20 },
-  notice: { color: '#168B68', fontWeight: '700', textAlign: 'right', lineHeight: 22 },
-  error: { color: '#B5413B', textAlign: 'right', lineHeight: 22 },
+  choice: { flex: 1, minHeight: tokens.touchTarget.universal, backgroundColor: tokens.color.surface, borderWidth: 1, borderColor: tokens.color.fieldBorder, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  choiceActive: { backgroundColor: tokens.color.brand, borderColor: tokens.color.brand },
+  choiceText: { color: tokens.color.secondaryText, fontWeight: '700' },
+  choiceTextActive: { color: tokens.color.surface },
+  helper: { color: tokens.color.secondaryMuted, textAlign: 'right', fontSize: 12, lineHeight: 20 },
+  notice: { color: tokens.color.brand, fontWeight: '700', textAlign: 'right', lineHeight: 22 },
+  error: { color: tokens.color.error, textAlign: 'right', lineHeight: 22 },
   sectionHeader: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
-  textButton: { padding: 8 },
-  textButtonLabel: { color: '#168B68', fontWeight: '800' },
+  textButton: { minHeight: tokens.touchTarget.universal, minWidth: tokens.touchTarget.universal, alignItems: 'center', justifyContent: 'center', padding: 8 },
+  textButtonLabel: { color: tokens.color.brand, fontWeight: '800' },
   loader: { marginTop: 25 },
-  emptyCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E8EDE8', borderRadius: 18, padding: 18, gap: 8 },
-  body: { color: '#77847D', textAlign: 'right', lineHeight: 22, fontSize: 13 },
-  classroomCard: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E8EDE8', borderRadius: 20, padding: 16, gap: 10 },
+  emptyCard: { backgroundColor: tokens.color.surface, borderWidth: 1, borderColor: tokens.color.border, borderRadius: 18, padding: 18, gap: 8 },
+  body: { color: tokens.color.muted, textAlign: 'right', lineHeight: 22, fontSize: 13 },
+  classroomCard: { backgroundColor: tokens.color.surface, borderWidth: 1, borderColor: tokens.color.border, borderRadius: 20, padding: 16, gap: 10 },
   cardTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
-  type: { color: '#168B68', fontWeight: '800', fontSize: 12 },
-  status: { color: '#77847D', fontSize: 12 },
-  cardTitle: { color: '#25352F', textAlign: 'right', fontSize: 18, fontWeight: '800' },
+  type: { color: tokens.color.brand, fontWeight: '800', fontSize: 12 },
+  status: { color: tokens.color.muted, fontSize: 12 },
+  cardTitle: { color: tokens.color.text, textAlign: 'right', fontSize: 18, fontWeight: '800' },
   metrics: { flexDirection: 'row-reverse', justifyContent: 'space-between' },
-  metric: { color: '#52635A', fontSize: 12, fontWeight: '700' },
-  meta: { color: '#8A958F', textAlign: 'right', fontSize: 11 },
+  metric: { color: tokens.color.secondaryText, fontSize: 12, fontWeight: '700' },
+  meta: { color: tokens.color.meta, textAlign: 'right', fontSize: 11 },
   actionRow: { flexDirection: 'row-reverse', gap: 8 },
-  secondaryButton: { flex: 1, minHeight: 43, borderRadius: 12, borderWidth: 1, borderColor: '#BFDCCB', backgroundColor: '#F7FBF8', alignItems: 'center', justifyContent: 'center' },
-  secondaryButtonText: { color: '#168B68', fontWeight: '800', fontSize: 12 },
-  requestsPanel: { backgroundColor: '#F5F9F6', borderRadius: 15, padding: 13, gap: 12 },
-  requestRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#E5ECE7', paddingTop: 10, gap: 10 },
+  secondaryButton: { flex: 1, minHeight: tokens.touchTarget.universal, borderRadius: 12, borderWidth: 1, borderColor: tokens.color.brandBorder, backgroundColor: tokens.color.surfaceSoft, alignItems: 'center', justifyContent: 'center' },
+  secondaryButtonText: { color: tokens.color.brand, fontWeight: '800', fontSize: 12 },
+  requestsPanel: { backgroundColor: tokens.color.brandTint, borderRadius: 15, padding: 13, gap: 12 },
+  requestRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: tokens.color.borderSoft, paddingTop: 10, gap: 10 },
   requestInfo: { flex: 1, gap: 4 },
-  requestName: { color: '#25352F', textAlign: 'right', fontWeight: '800', fontSize: 14 },
-  approveButton: { minWidth: 82, minHeight: 39, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#168B68', paddingHorizontal: 12 },
-  approveText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12 },
+  requestName: { color: tokens.color.text, textAlign: 'right', fontWeight: '800', fontSize: 14 },
+  approveButton: { minWidth: 82, minHeight: tokens.touchTarget.universal, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: tokens.color.brand, paddingHorizontal: 12 },
+  approveText: { color: tokens.color.surface, fontWeight: '800', fontSize: 12 },
   disabledButton: { opacity: 0.55 },
 });
