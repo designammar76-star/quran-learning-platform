@@ -1,0 +1,76 @@
+name: Classroom access and PostgreSQL verification
+
+on:
+  push:
+    branches: [feat/classroom-access-foundation]
+    paths:
+      - ".github/workflows/classroom-access.yml"
+      - "apps/api/**"
+      - "infra/database/**"
+      - "docs/01-architecture/**"
+      - "docs/05-quality-ops/**"
+      - "docs/06-implementation/**"
+      - "tests/**"
+      - "package.json"
+      - "package-lock.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quran-classroom-access-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  classroom-access:
+    name: API checks and PostgreSQL classroom integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: quran_test
+          POSTGRES_USER: quran
+          POSTGRES_PASSWORD: quran_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quran -d quran_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://quran:quran_test_password@127.0.0.1:5432/quran_test
+      ACCOUNT_ONBOARDING_ENABLED: "true"
+      RUN_DATABASE_INTEGRATION_TESTS: "true"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up canonical Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+          package-manager-cache: false
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check foundation, release safety, and TypeScript
+        run: npm run check
+
+      - name: Apply versioned PostgreSQL migrations
+        run: npm run db:migrate
+
+      - name: Run regression and PostgreSQL integration tests
+        run: npm test
+
+      - name: Build API and shared contracts
+        run: npm run build
+
+      - name: Smoke-test the API
+        run: npm run smoke:api
