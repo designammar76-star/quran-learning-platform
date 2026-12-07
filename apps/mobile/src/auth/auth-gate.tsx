@@ -17,13 +17,15 @@ export function AuthGate({ children }: PropsWithChildren) {
   const segments = useSegments();
   const router = useRouter();
 
-  const routeKey = segments.join('/');
-  const inAuthGroup = segments[0] === '(auth)';
-  const isCallback =
-    segments[0] === 'auth' && segments[1] === 'callback';
-  const isPasswordUpdate =
-    inAuthGroup && segments[1] === 'update-password';
-  const inAccountArea = segments[0] === 'account';
+  // Treat the route as a path rather than indexing the generated tuple:
+  // Expo Router narrows useSegments() to a one-element tuple in some builds.
+  const routePath = segments.join('/');
+  const inAuthGroup =
+    routePath === '(auth)' || routePath.startsWith('(auth)/');
+  const isCallback = routePath === 'auth/callback';
+  const isPasswordUpdate = routePath === '(auth)/update-password';
+  const inAccountArea =
+    routePath === 'account' || routePath.startsWith('account/');
 
   useEffect(() => {
     if (status === 'loading' || isCallback || isPasswordUpdate) return;
@@ -38,7 +40,7 @@ export function AuthGate({ children }: PropsWithChildren) {
     }
   }, [
     status,
-    routeKey,
+    routePath,
     inAuthGroup,
     isCallback,
     isPasswordUpdate,
