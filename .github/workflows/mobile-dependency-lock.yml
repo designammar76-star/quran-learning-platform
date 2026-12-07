@@ -2,7 +2,8 @@ name: Resolve workspace dependencies and validate
 on:
   push:
     branches: [feat/mobile-supabase-auth, feat/platform-account-linking]
-    paths: [".github/workflows/mobile-dependency-lock.yml", "apps/mobile/package.json", "apps/mobile/tsconfig.json", "apps/api/package.json", "eas.json", "package-lock.json"]
+    paths: [".github/workflows/mobile-dependency-lock.yml", "apps/**", "eas.json"]
+  workflow_dispatch:
 permissions:
   contents: write
 concurrency:
@@ -51,7 +52,7 @@ jobs:
           set -euo pipefail
           if git diff --quiet -- package-lock.json; then echo "The committed lockfile is already current."; exit 0; fi
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package-lock.json
           git commit -m "chore(deps): refresh workspace lockfile"
           git push origin "HEAD:${GITHUB_REF_NAME}"
