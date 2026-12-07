@@ -1,4 +1,4 @@
-import { apiGet, ApiError } from './api-client';
+import { apiGet, ApiError, type ApiGetter } from './api-client';
 
 export type AccountReadiness =
   | 'pending_account'
@@ -73,9 +73,11 @@ function parseAccount(value: unknown): CurrentPlatformAccount | null {
   };
 }
 
-export async function fetchCurrentPlatformAccount(): Promise<PlatformAccountResult> {
+export async function fetchCurrentPlatformAccount(
+  get: ApiGetter = apiGet,
+): Promise<PlatformAccountResult> {
   try {
-    const account = parseAccount(await apiGet<unknown>('/me'));
+    const account = parseAccount(await get<unknown>('/me'));
     return account ? { state: 'linked', account } : { state: 'unavailable' };
   } catch (error) {
     if (!(error instanceof ApiError)) return { state: 'unavailable' };

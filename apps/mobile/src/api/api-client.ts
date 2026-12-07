@@ -1,5 +1,3 @@
-import { getSupabaseClient } from '../auth/supabase';
-
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
@@ -29,6 +27,27 @@ export interface ApiRequestOptions extends Omit<RequestInit, 'body' | 'headers'>
   timeoutMs?: number;
   retryOnUnauthorized?: boolean;
 }
+
+export interface ApiClientDependencies {
+  getAccessToken(forceRefresh?: boolean): Promise<string | null>;
+  apiBaseUrl(): string | undefined;
+  isDevelopment: boolean;
+  fetcher: typeof fetch;
+}
+
+export type ApiClientOverrides = Partial<ApiClientDependencies>;
+
+export interface ApiClient {
+  request<T>(path: string, options?: ApiRequestOptions): Promise<T>;
+  get<T>(path: string, query?: ApiRequestOptions['query']): Promise<T>;
+  post<T>(path: string, body?: unknown): Promise<T>;
+  delete<T>(path: string): Promise<T>;
+}
+
+export type ApiGetter = <T>(
+  path: string,
+  query?: ApiRequestOptions['query'],
+) => Promise<T>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -65,8 +84,7 @@ function isPrivateDevelopmentHost(hostname: string): boolean {
     (octets[0] === 169 && octets[1] === 254);
 }
 
-function resolveApiBaseUrl(): URL {
-  const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
+function resolveApiBaseUrl(configured: string | undefined, isDevelopment: boolean): URL {
   if (!configured || /YOUR_[A-Z0-9_]+/i.test(configured)) {
     throw new ApiError({
       code: 'API_NOT_CONFIGURED',
@@ -87,8 +105,8 @@ function resolveApiBaseUrl(): URL {
   }
 
   const isSecure = url.protocol === 'https:';
-  const isLocalDevelopment = typeof __DEV__ !== 'undefined' &&
-    __DEV__ &&
+  const isLocalDevelopment =
+    isDevelopment &&
     url.protocol === 'http:' &&
     isPrivateDevelopmentHost(url.hostname);
 
@@ -111,7 +129,12 @@ function resolveApiBaseUrl(): URL {
   return url;
 }
 
-async function getAccessToken(forceRefresh = false): Promise<string | null> {
+/**
+ * Load the native Supabase module only when a real API request needs a session.
+ * This keeps the API contract importable in Node-based tests and server tooling.
+ */
+async function getSupabaseAccessToken(forceRefresh = false): Promise<string | null> {
+  const { getSupabaseClient } = await import('../auth/supabase');
   const client = getSupabaseClient();
 
   if (forceRefresh) {
@@ -135,6 +158,7 @@ async function send(
   url: URL,
   options: ApiRequestOptions,
   accessToken: string,
+  fetcher: typeof fetch,
 ): Promise<Response> {
   const {
     body,
@@ -168,7 +192,7 @@ async function send(
   }
 
   try {
-    return await fetch(url.toString(), {
+    return await fetcher(url.toString(), {
       ...requestOptions,
       method: requestOptions.method ?? (body === undefined ? 'GET' : 'POST'),
       headers,
@@ -237,74 +261,99 @@ async function readResponse<T>(response: Response): Promise<T> {
   return payload as T;
 }
 
-export async function apiRequest<T>(
-  path: string,
-  options: ApiRequestOptions = {},
-): Promise<T> {
-  if (
-    !path.startsWith('/') ||
-    path.startsWith('//') ||
-    path.includes('://') ||
-    path.includes('..') ||
-    path.includes('\\')
-  ) {
-    throw new ApiError({
-      code: 'API_PATH_INVALID',
-      status: 0,
-      message: 'The API path is invalid.',
-    });
-  }
+function isDevelopmentBuild(): boolean {
+  return typeof __DEV__ !== 'undefined' && __DEV__;
+}
 
-  const baseUrl = resolveApiBaseUrl();
-  const url = new URL('/api/v1' + path, baseUrl);
-  for (const [key, value] of Object.entries(options.query ?? {})) {
-    if (value !== undefined && value !== null) {
-      url.searchParams.set(key, String(value));
+function defaultFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  return fetch(input, init);
+}
+
+export function createApiClient(overrides: ApiClientOverrides = {}): ApiClient {
+  const getAccessToken = overrides.getAccessToken ?? getSupabaseAccessToken;
+  const getApiBaseUrl = overrides.apiBaseUrl ??
+    (() => process.env.EXPO_PUBLIC_API_URL?.trim());
+  const isDevelopment = overrides.isDevelopment ?? isDevelopmentBuild();
+  const fetcher = overrides.fetcher ?? defaultFetch;
+
+  async function request<T>(
+    path: string,
+    options: ApiRequestOptions = {},
+  ): Promise<T> {
+    if (
+      !path.startsWith('/') ||
+      path.startsWith('//') ||
+      path.includes('://') ||
+      path.includes('..') ||
+      path.includes('\\')
+    ) {
+      throw new ApiError({
+        code: 'API_PATH_INVALID',
+        status: 0,
+        message: 'The API path is invalid.',
+      });
     }
-  }
 
-  let accessToken: string | null;
-  try {
-    accessToken = await getAccessToken();
-  } catch (error) {
-    if (error instanceof ApiError) throw error;
-    throw new ApiError({
-      code: 'AUTH_SESSION_UNAVAILABLE',
-      status: 401,
-      message: 'The authentication session could not be read.',
-    });
-  }
-
-  if (!accessToken) {
-    throw new ApiError({
-      code: 'SESSION_EXPIRED',
-      status: 401,
-      message: 'An authenticated Supabase session is required.',
-    });
-  }
-
-  let response = await send(url, options, accessToken);
-  if (response.status === 401 && options.retryOnUnauthorized !== false) {
-    const refreshedToken = await getAccessToken(true).catch(() => null);
-    if (refreshedToken) {
-      response = await send(url, options, refreshedToken);
+    const baseUrl = resolveApiBaseUrl(getApiBaseUrl(), isDevelopment);
+    const url = new URL('/api/v1' + path, baseUrl);
+    for (const [key, value] of Object.entries(options.query ?? {})) {
+      if (value !== undefined && value !== null) {
+        url.searchParams.set(key, String(value));
+      }
     }
+
+    let accessToken: string | null;
+    try {
+      accessToken = await getAccessToken();
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new ApiError({
+        code: 'AUTH_SESSION_UNAVAILABLE',
+        status: 401,
+        message: 'The authentication session could not be read.',
+      });
+    }
+
+    if (!accessToken) {
+      throw new ApiError({
+        code: 'SESSION_EXPIRED',
+        status: 401,
+        message: 'An authenticated Supabase session is required.',
+      });
+    }
+
+    let response = await send(url, options, accessToken, fetcher);
+    if (response.status === 401 && options.retryOnUnauthorized !== false) {
+      const refreshedToken = await getAccessToken(true).catch(() => null);
+      if (refreshedToken) {
+        response = await send(url, options, refreshedToken, fetcher);
+      }
+    }
+
+    return readResponse<T>(response);
   }
 
-  return readResponse<T>(response);
+  function get<T>(
+    path: string,
+    query?: ApiRequestOptions['query'],
+  ): Promise<T> {
+    return request<T>(path, { method: 'GET', query });
+  }
+
+  function post<T>(path: string, body?: unknown): Promise<T> {
+    return request<T>(path, { method: 'POST', body });
+  }
+
+  function remove<T>(path: string): Promise<T> {
+    return request<T>(path, { method: 'DELETE' });
+  }
+
+  return { request, get, post, delete: remove };
 }
 
-export function apiGet<T>(
-  path: string,
-  query?: ApiRequestOptions['query'],
-): Promise<T> {
-  return apiRequest<T>(path, { method: 'GET', query });
-}
+const defaultApiClient = createApiClient();
 
-export function apiPost<T>(path: string, body?: unknown): Promise<T> {
-  return apiRequest<T>(path, { method: 'POST', body });
-}
-
-export function apiDelete<T>(path: string): Promise<T> {
-  return apiRequest<T>(path, { method: 'DELETE' });
-}
+export const apiRequest = defaultApiClient.request;
+export const apiGet = defaultApiClient.get;
+export const apiPost = defaultApiClient.post;
+export const apiDelete = defaultApiClient.delete;
