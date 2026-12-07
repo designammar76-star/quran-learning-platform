@@ -68,7 +68,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
     };
 
-    refreshForAppState(AppState.currentState);
+    // React Native can report a nullable currentState during startup.
+    refreshForAppState(AppState.currentState ?? 'inactive');
     const appStateSubscription = AppState.addEventListener(
       'change',
       refreshForAppState,
@@ -103,9 +104,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (!client) return { ok: false };
 
       try {
+        const redirectTo = AUTH_REDIRECT_URL + '?flow=recovery';
         const { error } = await client.auth.resetPasswordForEmail(
           email.trim(),
-          { redirectTo: AUTH_REDIRECT_URL + '?flow=recovery' },
+          { redirectTo },
         );
         return { ok: !error };
       } catch {
