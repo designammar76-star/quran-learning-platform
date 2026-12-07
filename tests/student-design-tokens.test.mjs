@@ -55,7 +55,7 @@ test('student preview references only declared StyleSheet tokens', () => {
     'utf8',
   );
   const referenced = new Set([...screen.matchAll(/styles\.([A-Za-z0-9_]+)/g)].map((match) => match[1]));
-  const declared = new Set([...screen.matchAll(/^\s{2}([A-Za-z0-9_]+):\s*\\{/gm)].map((match) => match[1]));
+  const declared = new Set([...screen.matchAll(/^\s{2}([A-Za-z0-9_]+):\s*\{/gm)].map((match) => match[1]));
   const missing = [...referenced].filter((key) => !declared.has(key));
   assert.deepEqual(missing, []);
 });
