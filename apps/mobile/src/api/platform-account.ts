@@ -18,7 +18,11 @@ export interface CurrentPlatformAccount {
 }
 
 export type PlatformAccountResult =
-  | { state: 'not_configured' | 'loading' | 'not_linked' | 'unauthenticated' | 'unavailable' }
+  | { state: 'not_configured' }
+  | { state: 'loading' }
+  | { state: 'not_linked' }
+  | { state: 'unauthenticated' }
+  | { state: 'unavailable' }
   | { state: 'linked'; account: CurrentPlatformAccount };
 
 const READINESS_VALUES = new Set<AccountReadiness>([
