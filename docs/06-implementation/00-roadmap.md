@@ -8,22 +8,22 @@
 
 ## المرحلة 1 — الهوية والصلاحيات
 - Supabase Auth للهوية والجلسات، مع إبقاء أدوار المنصة في PostgreSQL الخاص بها.
-- عميل الهاتف والجلسات المشفرة واستعادة كلمة المرور عبر PKCE — **IMPLEMENTED؛ CI VERIFIED؛ اختبار الجهاز ومزود Auth الحقيقي قيد الانتظار**.
-- اتصال PostgreSQL عبر node-postgres وواجهة GET /api/v1/me — **IMPLEMENTED؛ CI VERIFIED؛ ربط حساب حقيقي وقاعدة تشغيلية ما زالا قيد الاختبار**.
-- آلية migrations بإصدارات وبصمات ثابتة وقفل PostgreSQL — **IMPLEMENTED؛ CI VERIFIED على PostgreSQL 17 مؤقتة**.
-- POST /api/v1/onboarding لإنشاء سجل داخلي pending مرتبط بالهوية الموثقة — **IMPLEMENTED خلف مفتاح تعطيل افتراضي؛ CI VERIFIED على PR #6**.
-- حارس Platform Access مركزي يرفض المسارات الوظيفية بلا سياسة صريحة — **IMPLEMENTED؛ CI VERIFIED على PR #7**.
-- التحقق من تفعيل الحساب والملف والموافقة الموثقة أو اعتماد المعلم عند كل طلب وظيفي — **IMPLEMENTED في الحارس المركزي؛ CI VERIFIED**.
-- موافقة ولي الأمر والتحقق منها — **PLANNED؛ لم تُحسم الآلية القانونية/البلدان**.
-- تقديم واعتماد المعلم ومراجعة المستندات — **PLANNED؛ الحارس يفرض حالة approved فقط ولا ينفذ المراجعة**.
-- تفويض الغرف على مستوى الملكية والعضوية وعلاقة المعلم بالطالب — **IMPLEMENTED؛ CI VERIFIED على commit `85f0537`؛ 65 اختباراً ناجحاً**.
-- تفويض المحادثات والرسائل النصية على مستوى العضوية والعلاقة التعليمية — **IMPLEMENTED؛ CI VERIFIED على commit `73feb487`؛ 66 اختباراً ناجحاً**.
-- مهام القراءة والمراجعة وإسنادها وتسليماتها النصية ومراجعة المعلم — **IMPLEMENTED؛ CI VERIFIED على PR #10؛ 67 اختباراً ناجحاً**.
-- عميل API موحد للهاتف مربوط بجلسة Supabase، وتجربة الغرف والمهام للطالب والمعلم — **IMPLEMENTED؛ CI VERIFIED على commit `3c0736c` في PR #11؛ 69 اختباراً ناجحاً**. فحص Expo والإعداد والبناء وAPI smoke ناجح؛ اختبار Supabase حي وجهاز Android/APK ما زالا قيد الانتظار.
-- توحيد نظام التصميم في شاشات الطالب والمعلم للغرف والمهام، مع تحميل IBM Plex Sans Arabic وتوحيد مساحات اللمس — **IMPLEMENTED + CI VERIFIED (73/73 tests) في PR #12؛ اختبار Android البصري وربط نمط العمر بملف الطالب الموثق ما زالا مطلوبين**.
-- قراءة محاولات الحفظ ضمن علاقة الطالب/المعلم — **IMPLEMENTED؛ CI VERIFIED على PR #10؛ القراءة فقط**.
-- رفع الصوت والوصول إلى الوسائط والاحتفاظ بها — **PLANNED؛ لا تُفتح قبل حسم سياسة التسجيل والتخزين والفحص والتنزيل والاحتفاظ**.
-- إنشاء ومراجعة محاولات التلاوة، rubric التقييم، اعتماد المرحلة وفتح التالية — **PLANNED؛ تتطلب سياسة التسجيل ومعيار تقييم تربوي واعتماد انتقالات الرحلة**.
+- عميل الهاتف والجلسات المشفرة واستعادة كلمة المرور عبر PKCE — IMPLEMENTED؛ CI VERIFIED؛ اختبار الجهاز ومزود Auth الحقيقي قيد الانتظار.
+- اتصال PostgreSQL عبر node-postgres وواجهة GET /api/v1/me — IMPLEMENTED؛ CI VERIFIED؛ ربط حساب حقيقي وقاعدة تشغيلية ما زالا قيد الاختبار.
+- آلية migrations بإصدارات وبصمات ثابتة وقفل PostgreSQL — IMPLEMENTED؛ CI VERIFIED على PostgreSQL 17 مؤقتة.
+- POST /api/v1/onboarding لإنشاء سجل داخلي pending مرتبط بالهوية الموثقة — IMPLEMENTED خلف مفتاح تعطيل افتراضي؛ CI VERIFIED على PR #6.
+- حارس Platform Access مركزي يرفض المسارات الوظيفية بلا سياسة صريحة — IMPLEMENTED؛ CI VERIFIED على PR #7.
+- التحقق من تفعيل الحساب والملف والموافقة الموثقة أو اعتماد المعلم عند كل طلب وظيفي — IMPLEMENTED في الحارس المركزي؛ CI VERIFIED.
+- موافقة ولي الأمر والتحقق منها — PLANNED؛ لم تُحسم الآلية القانونية/البلدان.
+- تقديم واعتماد المعلم ومراجعة المستندات — PLANNED؛ الحارس يفرض حالة approved فقط ولا ينفذ المراجعة.
+- تفويض الغرف على مستوى الملكية والعضوية وعلاقة المعلم بالطالب — IMPLEMENTED؛ CI VERIFIED على commit 85f0537؛ 65 اختباراً ناجحاً.
+- تفويض المحادثات والرسائل النصية على مستوى العضوية والعلاقة التعليمية — IMPLEMENTED؛ CI VERIFIED على commit 73feb487؛ 66 اختباراً ناجحاً.
+- مهام القراءة والمراجعة وإسنادها وتسليماتها النصية ومراجعة المعلم — IMPLEMENTED؛ CI VERIFIED على PR #10؛ 67 اختباراً ناجحاً.
+- عميل API موحد للهاتف مربوط بجلسة Supabase، وتجربة الغرف والمهام للطالب والمعلم — IMPLEMENTED؛ CI VERIFIED على PR #11؛ 69 اختباراً ناجحاً. لا يمثل ذلك اختبار Supabase حي أو جهاز Android فعلي.
+- توحيد نظام التصميم في شاشات الطالب والمعلم للغرف والمهام، مع تحميل IBM Plex Sans Arabic وتوحيد مساحات اللمس — IMPLEMENTED + CI VERIFIED (73/73 tests) في PR #12؛ اختبار Android البصري وربط نمط العمر بملف الطالب الموثق ما زالا مطلوبين.
+- قراءة محاولات الحفظ ضمن علاقة الطالب/المعلم — IMPLEMENTED؛ CI VERIFIED على PR #10؛ القراءة فقط.
+- رفع الصوت والوصول إلى الوسائط والاحتفاظ بها — PLANNED؛ لا تُفتح قبل حسم سياسة التسجيل والتخزين والفحص والتنزيل والاحتفاظ.
+- إنشاء ومراجعة محاولات التلاوة، rubric التقييم، اعتماد المرحلة وفتح التالية — PLANNED؛ تتطلب سياسة التسجيل ومعيار تقييم تربوي واعتماد انتقالات الرحلة.
 - إدارة الحسابات وحالات الإيقاف والبلاغات.
 
 ## المرحلة 2 — التعليم الأساسي
@@ -50,7 +50,9 @@
 - إطلاق محدود بعد اجتياز بوابات السلامة والقانون.
 
 ## Android preview
-- إعداد EAS development/preview APK — **CONFIGURED؛ CI VERIFIED؛ يحتاج Expo project ID وEXPO_TOKEN قبل تنفيذ بناء فعلي**.
-- فحص Expo configuration لا يثبت أن APK بُني أو ثُبّت أو اختُبر على جهاز.
+- GitHub-hosted internal APK — IMPLEMENTED؛ CI VERIFICATION PENDING عبر PR #13. Expo Prebuild + Gradle release variant + debug signing; no Expo token required. قبول الجهاز والرحلات الحقيقية مفصولان في قائمة قبول Android.
+- EAS cloud build — BLOCKED: no apps/mobile/eas.json, no expo.extra.eas.projectId in app.json, and repository secret EXPO_TOKEN has not been configured/verified. A workflow file alone is not an EAS project link.
+- Current application ID org.example.quranlearning is temporary and internal-only.
+- A built and signature-checked APK is not equivalent to an installed or runtime-tested app. Live Supabase/API testing requires Staging configuration.
 
 لا تنتقل مرحلة لمجرد اكتمال الواجهات؛ يلزم اجتياز معايير القبول والاختبارات ذات الصلة.
