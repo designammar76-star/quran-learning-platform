@@ -183,6 +183,11 @@ test('task assignments and memorization-attempt reads enforce current classroom 
       status: 'needs_revision',
       feedback: 'أضف شرحاً أوضح للفكرة الرئيسية.',
     });
+    const studentTaskDetails = await tasks.getTask(student.subject, task.id);
+    assert.equal(studentTaskDetails.assignment.status, 'needs_revision');
+    assert.equal(studentTaskDetails.latestSubmission.status, 'needs_revision');
+    assert.equal(studentTaskDetails.latestSubmission.feedback, 'أضف شرحاً أوضح للفكرة الرئيسية.');
+    assert.equal(studentTaskDetails.latestSubmission.submissionText, 'أنهيت القراءة وراجعت الفكرة الأساسية.');
     const secondSubmission = await tasks.submitTask(student.subject, task.id, {
       submissionText: 'هذه مراجعة ثانية تتضمن شرح الفكرة الرئيسية.',
     });

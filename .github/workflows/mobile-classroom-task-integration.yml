@@ -1,0 +1,86 @@
+name: Mobile classroom and task integration
+
+on:
+  push:
+    branches: [feat/mobile-classroom-task-integration]
+    paths:
+      - ".github/workflows/mobile-classroom-task-integration.yml"
+      - "apps/mobile/**"
+      - "apps/api/**"
+      - "infra/database/**"
+      - "packages/contracts/**"
+      - "tests/**"
+      - "docs/01-architecture/**"
+      - "docs/04-design/**"
+      - "docs/06-implementation/**"
+      - "package.json"
+      - "package-lock.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quran-mobile-classroom-integration-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mobile-classroom-task:
+    name: Verify mobile API integration and PostgreSQL access
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: quran_test
+          POSTGRES_USER: quran
+          POSTGRES_PASSWORD: quran_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quran -d quran_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://quran:quran_test_password@127.0.0.1:5432/quran_test
+      ACCOUNT_ONBOARDING_ENABLED: "true"
+      RUN_DATABASE_INTEGRATION_TESTS: "true"
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up canonical Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+          package-manager-cache: false
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check foundation, release safety, and all workspace TypeScript
+        run: npm run check
+
+      - name: Apply versioned PostgreSQL migrations
+        run: npm run db:migrate
+
+      - name: Run regression and PostgreSQL integration tests
+        run: npm test
+
+      - name: Build API and shared contracts
+        run: npm run build
+
+      - name: Smoke-test the API
+        run: npm run smoke:api
+
+      - name: Validate Expo configuration and installed SDK compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm --workspace apps/mobile exec -- expo config --type public --json > "$RUNNER_TEMP/expo-config.json"
+          node -e "const fs=require('node:fs'); const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); if(c.scheme!=='quranlearning'||!c.plugins.includes('expo-router')||!c.plugins.includes('expo-secure-store')) process.exit(1); console.log('Expo configuration passed.');" "$RUNNER_TEMP/expo-config.json"
+          npm --workspace apps/mobile exec -- expo install --check

@@ -408,10 +408,10 @@ export class ClassroomsService {
     if (!classrooms[0]) throw notFound();
 
     const requests = await this.database.query<
-      { user_id: string; display_name: string; age_band: string; created_at: Date | string } & QueryResultRow
+      { user_id: string; display_name: string; created_at: Date | string } & QueryResultRow
     >(
       [
-        'SELECT u.id::text AS user_id, u.display_name, sp.age_band, cm.created_at',
+        'SELECT u.id::text AS user_id, u.display_name, cm.created_at',
         'FROM classroom_memberships cm',
         "JOIN users u ON u.id = cm.user_id AND u.role = 'student' AND u.status = 'active'",
         'JOIN student_profiles sp ON sp.user_id = u.id',
@@ -428,7 +428,6 @@ export class ClassroomsService {
       requests: requests.map((request) => ({
         userId: request.user_id,
         displayName: request.display_name,
-        ageBand: request.age_band,
         requestedAt: iso(request.created_at),
       })),
     };

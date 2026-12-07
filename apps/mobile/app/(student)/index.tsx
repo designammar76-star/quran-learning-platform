@@ -14,11 +14,13 @@ export default function StudentHomeScreen() {
       </View>
       <View style={styles.card}>
         <Text style={styles.cardTitle}>حلقتي</Text>
-        <Text style={styles.muted}>ستظهر هنا الحلقة بعد الانضمام والموافقة.</Text>
+        <Text style={styles.muted}>ستظهر هنا الحلقات التي تمت الموافقة على عضويتك فيها.</Text>
+        <Link href="/classrooms" style={styles.link}>عرض حلقاتي</Link>
       </View>
       <View style={styles.card}>
         <Text style={styles.cardTitle}>مهامي القادمة</Text>
-        <Text style={styles.muted}>لا توجد مهام تجريبية مرتبطة بحساب.</Text>
+        <Text style={styles.muted}>تابع تكليفات معلمك وأرسل إجاباتك واطلع على ملاحظاته.</Text>
+        <Link href="/tasks" style={styles.link}>فتح المهام</Link>
       </View>
     </ScrollView>
   );
@@ -33,5 +35,5 @@ const styles = StyleSheet.create({
   cardTitle: { color: '#25352F', fontSize: 18, fontWeight: '800', textAlign: 'right' },
   progress: { color: '#168B68', fontSize: 15, fontWeight: '700', textAlign: 'right' },
   muted: { color: '#77847D', fontSize: 14, lineHeight: 22, textAlign: 'right' },
-  link: { color: '#168B68', fontWeight: '800', textAlign: 'right', paddingTop: 4 }
+  link: { color: '#168B68', fontWeight: '800', textAlign: 'right', paddingTop: 4 },
 });

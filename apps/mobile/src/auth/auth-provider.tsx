@@ -42,18 +42,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (!client) {
       setStatus('unconfigured');
       setSession(null);
+      setPlatformAccount({ state: 'not_configured' });
       return;
     }
+
     const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       setStatus(nextSession ? 'authenticated' : 'unauthenticated');
+      setPlatformAccount(nextSession ? { state: 'loading' } : { state: 'not_configured' });
     });
+
     const refreshForAppState = (nextState: string) => {
       if (nextState === 'active') client.auth.startAutoRefresh();
       else client.auth.stopAutoRefresh();
     };
     refreshForAppState(AppState.currentState ?? 'inactive');
     const appStateSubscription = AppState.addEventListener('change', refreshForAppState);
+
     return () => {
       subscription.unsubscribe();
       appStateSubscription.remove();
@@ -64,13 +69,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const refreshPlatformAccount = useCallback(async (): Promise<void> => {
     const token = session?.access_token;
     const requestId = ++accountRequestId.current;
+
     if (!token) {
       setPlatformAccount({ state: 'not_configured' });
       return;
     }
+
     setPlatformAccount({ state: 'loading' });
-    const result = await fetchCurrentPlatformAccount(token);
-    if (accountRequestId.current === requestId) setPlatformAccount(result);
+    const result = await fetchCurrentPlatformAccount();
+    if (accountRequestId.current === requestId) {
+      setPlatformAccount(result);
+    }
   }, [session?.access_token]);
 
   useEffect(() => {
@@ -113,9 +122,24 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [client]);
 
   const value = useMemo<AuthContextValue>(() => ({
-    status, session, platformAccount, refreshPlatformAccount,
-    signIn, requestPasswordReset, updatePassword, signOut,
-  }), [status, session, platformAccount, refreshPlatformAccount, signIn, requestPasswordReset, updatePassword, signOut]);
+    status,
+    session,
+    platformAccount,
+    refreshPlatformAccount,
+    signIn,
+    requestPasswordReset,
+    updatePassword,
+    signOut,
+  }), [
+    status,
+    session,
+    platformAccount,
+    refreshPlatformAccount,
+    signIn,
+    requestPasswordReset,
+    updatePassword,
+    signOut,
+  ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

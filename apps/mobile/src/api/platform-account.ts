@@ -1,3 +1,5 @@
+import { apiGet, ApiError, type ApiGetter } from './api-client';
+
 export type AccountReadiness =
   | 'pending_account'
   | 'suspended'
@@ -26,9 +28,14 @@ export type PlatformAccountResult =
   | { state: 'linked'; account: CurrentPlatformAccount };
 
 const READINESS_VALUES = new Set<AccountReadiness>([
-  'pending_account', 'suspended', 'closed', 'profile_incomplete',
-  'guardian_consent_required', 'teacher_verification_pending',
-  'ready_for_role_authorization', 'unsupported_role',
+  'pending_account',
+  'suspended',
+  'closed',
+  'profile_incomplete',
+  'guardian_consent_required',
+  'teacher_verification_pending',
+  'ready_for_role_authorization',
+  'unsupported_role',
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -45,7 +52,9 @@ function parseAccount(value: unknown): CurrentPlatformAccount | null {
     typeof value.displayName !== 'string' ||
     typeof value.accountReadiness !== 'string' ||
     !READINESS_VALUES.has(value.accountReadiness as AccountReadiness)
-  ) return null;
+  ) {
+    return null;
+  }
 
   return {
     id: value.id,
@@ -54,47 +63,31 @@ function parseAccount(value: unknown): CurrentPlatformAccount | null {
     displayName: value.displayName,
     accountReadiness: value.accountReadiness as AccountReadiness,
     profile: {
-      ...(typeof value.profile.ageBand === 'string' ? { ageBand: value.profile.ageBand as CurrentPlatformAccount['profile']['ageBand'] } : {}),
-      ...(typeof value.profile.themeKey === 'string' ? { themeKey: value.profile.themeKey } : {}),
+      ...(typeof value.profile.ageBand === 'string'
+        ? { ageBand: value.profile.ageBand as CurrentPlatformAccount['profile']['ageBand'] }
+        : {}),
+      ...(typeof value.profile.themeKey === 'string'
+        ? { themeKey: value.profile.themeKey }
+        : {}),
     },
   };
 }
 
 export async function fetchCurrentPlatformAccount(
-  accessToken: string,
-  apiBaseUrl = process.env.EXPO_PUBLIC_API_URL?.trim(),
-  fetcher: typeof fetch = fetch,
+  get: ApiGetter = apiGet,
 ): Promise<PlatformAccountResult> {
-  if (!apiBaseUrl) return { state: 'not_configured' };
-  if (!accessToken || accessToken.length > 8192) return { state: 'unauthenticated' };
-
-  let endpoint: URL;
   try {
-    const base = new URL(apiBaseUrl);
-    const localDevelopment = typeof __DEV__ !== 'undefined' && __DEV__ && base.protocol === 'http:';
-    if (base.protocol !== 'https:' && !localDevelopment) return { state: 'unavailable' };
-    endpoint = new URL('/api/v1/me', base);
-  } catch {
-    return { state: 'unavailable' };
-  }
-
-  try {
-    const response = await fetcher(endpoint.toString(), {
-      method: 'GET',
-      headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' },
-    });
-
-    if (response.status === 401) return { state: 'unauthenticated' };
-    if (response.status === 404) {
-      const body: unknown = await response.json().catch(() => null);
-      if (isRecord(body) && body.code === 'ACCOUNT_NOT_LINKED') return { state: 'not_linked' };
-      return { state: 'unavailable' };
-    }
-    if (!response.ok) return { state: 'unavailable' };
-
-    const account = parseAccount(await response.json());
+    const account = parseAccount(await get<unknown>('/me'));
     return account ? { state: 'linked', account } : { state: 'unavailable' };
-  } catch {
+  } catch (error) {
+    if (!(error instanceof ApiError)) return { state: 'unavailable' };
+    if (error.code === 'API_NOT_CONFIGURED' || error.code === 'API_URL_INVALID') {
+      return { state: 'not_configured' };
+    }
+    if (error.status === 401) return { state: 'unauthenticated' };
+    if (error.status === 404 && error.code === 'ACCOUNT_NOT_LINKED') {
+      return { state: 'not_linked' };
+    }
     return { state: 'unavailable' };
   }
 }
