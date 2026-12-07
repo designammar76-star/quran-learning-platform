@@ -9,7 +9,7 @@
 ## المرحلة 1 — الهوية والصلاحيات
 - Supabase Auth للهوية والجلسات، مع إبقاء أدوار المنصة في PostgreSQL الخاص بها.
 - عميل الهاتف والجلسات المشفرة واستعادة كلمة المرور عبر PKCE — **IMPLEMENTED؛ CI VERIFIED؛ اختبار الجهاز ومزود Auth الحقيقي قيد الانتظار**.
-- اتصال PostgreSQL عبر node-postgres وواجهة GET /api/v1/me لربط subject بسجل المستخدم — **IMPLEMENTED؛ اختبارات الوحدة وCI قيد التحقق**.
+- اتصال PostgreSQL عبر node-postgres وواجهة GET /api/v1/me لربط subject بسجل المستخدم — **IMPLEMENTED؛ CI VERIFIED — 45 اختباراً ناجحاً**.
 - إنشاء/اعتماد ملفات الطالب والمعلم وربطها بالهوية — **PLANNED؛ لا يوجد مسار provisioning بعد**.
 - تحقق المعلم وموافقة ولي الأمر — **PLANNED**.
 - RBAC/ABAC على الخادم واختبارات منع الوصول الأفقي — **PLANNED**.
@@ -40,7 +40,7 @@
 - إطلاق محدود بعد اجتياز بوابات السلامة والقانون.
 
 ## Android preview
-- إعداد EAS development/preview APK — **CONFIGURED؛ يحتاج Expo project ID وEXPO_TOKEN قبل تنفيذ بناء فعلي**.
+- إعداد EAS development/preview APK — **CONFIGURED؛ CI VERIFIED؛ يحتاج Expo project ID وEXPO_TOKEN قبل تنفيذ بناء فعلي**.
 - فحص Expo configuration لا يثبت أن APK بُني أو ثُبّت أو اختُبر على جهاز.
 
 لا تنتقل مرحلة لمجرد اكتمال الواجهات؛ يلزم اجتياز معايير القبول والاختبارات ذات الصلة.
