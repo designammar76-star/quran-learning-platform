@@ -9,9 +9,11 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { AppState } from 'react-native';
+import { useSegments } from 'expo-router';
 import type { Session } from '@supabase/supabase-js';
 import { AUTH_REDIRECT_URL, getSupabaseClient } from './supabase';
 import { fetchCurrentPlatformAccount, type PlatformAccountResult } from '../api/platform-account';
+import { isDevelopmentPreviewRoute } from './development-preview';
 
 export type AuthStatus = 'loading' | 'unconfigured' | 'unauthenticated' | 'authenticated';
 export interface AuthActionResult { ok: boolean }
@@ -30,9 +32,12 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: PropsWithChildren) {
+  const segments = useSegments();
+  const isPreviewRoute = isDevelopmentPreviewRoute(__DEV__, segments.join('/'));
   const client = useMemo(() => {
+    if (isPreviewRoute) return null;
     try { return getSupabaseClient(); } catch { return null; }
-  }, []);
+  }, [isPreviewRoute]);
   const [status, setStatus] = useState<AuthStatus>(client ? 'loading' : 'unconfigured');
   const [session, setSession] = useState<Session | null>(null);
   const [platformAccount, setPlatformAccount] = useState<PlatformAccountResult>({ state: 'not_configured' });
@@ -44,6 +49,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setSession(null);
       return;
     }
+    setStatus('loading');
     const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       setStatus(nextSession ? 'authenticated' : 'unauthenticated');

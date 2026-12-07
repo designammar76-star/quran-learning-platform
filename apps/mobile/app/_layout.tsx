@@ -23,6 +23,7 @@ export default function RootLayout() {
           <Stack.Screen name="(auth)" />
           <Stack.Screen name="auth/callback" />
           <Stack.Screen name="account" />
+          <Stack.Screen name="preview" />
           <Stack.Screen name="(student)" />
           <Stack.Screen name="(teacher)" />
           <Stack.Screen name="room" />
