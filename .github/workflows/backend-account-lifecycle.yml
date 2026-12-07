@@ -1,18 +1,6 @@
 name: Backend account lifecycle verification
 
 on:
-  push:
-    branches: [feat/platform-authorization-guard]
-    paths:
-      - ".github/workflows/backend-account-lifecycle.yml"
-      - "apps/api/**"
-      - "infra/database/**"
-      - "docs/01-architecture/**"
-      - "docs/05-quality-ops/**"
-      - "docs/06-implementation/**"
-      - "tests/**"
-      - "package.json"
-      - "package-lock.json"
   pull_request:
     branches: [feat/account-onboarding-lifecycle]
     paths:
@@ -30,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: quran-backend-account-lifecycle
+  group: quran-backend-account-lifecycle-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
