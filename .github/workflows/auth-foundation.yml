@@ -1,8 +1,8 @@
-name: Supabase Auth foundation validation
+name: Supabase Auth and platform account validation
 on:
   push:
     branches: [feat/supabase-auth-foundation, feat/mobile-supabase-auth, feat/platform-account-linking]
-    paths: [".github/workflows/auth-foundation.yml", ".github/workflows/mobile-dependency-lock.yml", "apps/**", "packages/**", "tests/**", "scripts/**", "package.json", "package-lock.json", ".nvmrc"]
+    paths: [".github/workflows/auth-foundation.yml", ".github/workflows/mobile-dependency-lock.yml", "apps/**", "packages/**", "tests/**", "scripts/**", "package.json", "package-lock.json", ".nvmrc", "eas.json"]
   pull_request:
     branches: [main, feat/mobile-supabase-auth]
     paths: [".github/workflows/auth-foundation.yml", "apps/**", "packages/**", "tests/**", "scripts/**", "package.json", "package-lock.json", ".nvmrc"]
