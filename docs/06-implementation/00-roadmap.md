@@ -47,7 +47,7 @@
 - إعادة تنظيم الهوية المرئية وفق Playful Islamic Learning: تدرج زمردي عميق، خلفية كريمية، زخارف مجردة محدودة، وهرمية أوضح للمحتوى.
 - توحيد tokens في `student-design-tokens.ts`، وإدخال IBM Plex Sans Arabic لأوزان الواجهة الأساسية.
 - إضافة ثلاثة أنماط معاينة عمرية 6–9 و10–13 و14–18 لاختبار أحجام الخطوط والكثافة ومساحات اللمس؛ اختيار العمر داخل المعاينة لا يغيّر ملف حساب حقيقي.
-- الحالة: **IMPLEMENTED IN SOURCE؛ CI VERIFICATION PENDING**.
+- الحالة: **IMPLEMENTED؛ CI VERIFIED — 53/53 tests passed in run 47820436345؛ device review pending**.
 
 ## Android preview
 - إعداد EAS development/preview APK — **CONFIGURED؛ CI VERIFIED؛ يحتاج Expo project ID وEXPO_TOKEN قبل تنفيذ بناء فعلي**.
