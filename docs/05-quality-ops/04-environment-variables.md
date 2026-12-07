@@ -1,20 +1,22 @@
 # متغيرات البيئة
 
-لا تضع قيماً حقيقية في Git أو ZIP أو لقطات الشاشة. ملفات `.env.example` تحتوي أسماء المتغيرات وقيماً توضيحية فقط.
+لا تضع قيماً حقيقية في Git أو ZIP أو لقطات الشاشة. ملفات \`.env.example\` تحتوي أسماء المتغيرات وقيماً توضيحية فقط.
 
 | المتغير | الخدمة | الغرض | ملاحظة |
 |---|---|---|---|
-| `NODE_ENV` | API | بيئة التشغيل | `development` محلياً |
-| `API_HOST` | API | عنوان الاستماع | `127.0.0.1` افتراضياً |
-| `API_PORT` | API | منفذ الخادم | `4000` افتراضياً |
-| `API_PREFIX` | API | بادئة المسارات | `api/v1` |
-| `CORS_ORIGINS` | API | أصول الويب المسموحة | لا توسعها إلى `*` مع credentials |
-| `DATABASE_URL` | API | اتصال PostgreSQL | غير مستخدم في الهيكل الحالي |
-| `JWT_ACCESS_SECRET` | API | توقيع access token | يولّد عشوائياً ولا يشارك مع refresh secret |
-| `JWT_REFRESH_SECRET` | API | توقيع refresh token | قيمة مختلفة ومستقلة |
-| `MEDIA_STORAGE_PROVIDER` | API | مزود الملفات | غير مهيأ في هذه النسخة |
-| `MEDIA_BUCKET` | API | حاوية الملفات الخاصة | لا تجعلها عامة |
-| `MEDIA_ACCESS_KEY_ID` | API | مفتاح التخزين | سر خارج المستودع |
-| `MEDIA_SECRET_ACCESS_KEY` | API | سر التخزين | سر خارج المستودع |
+| \`NODE_ENV\` | API | بيئة التشغيل | \`development\` محلياً |
+| \`API_HOST\` | API | عنوان الاستماع | \`127.0.0.1\` افتراضياً |
+| \`API_PORT\` | API | منفذ الخادم | \`4000\` افتراضياً |
+| \`API_PREFIX\` | API | بادئة المسارات | \`api/v1\` |
+| \`CORS_ORIGINS\` | API | أصول الويب المسموحة | لا توسعها إلى \`*\` مع credentials |
+| \`SUPABASE_URL\` | API | عنوان مشروع Auth | إعداد خادم؛ قيمة عامة نسبياً |
+| \`SUPABASE_PUBLISHABLE_KEY\` | API | مفتاح الوصول العام | لا تستخدم service_role أو Secret API key |
+| \`EXPO_PUBLIC_SUPABASE_URL\` | Mobile | عنوان مشروع Supabase | يضمّن في حزمة الهاتف |
+| \`EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY\` | Mobile | مفتاح Supabase العام | ليس سراً ولا يمنح دوراً داخل المنصة |
+| \`DATABASE_URL\` | API | اتصال PostgreSQL | غير مستخدم في الهيكل الحالي |
+| \`MEDIA_STORAGE_PROVIDER\` | API | مزود الملفات | غير مهيأ في هذه النسخة |
+| \`MEDIA_BUCKET\` | API | حاوية الملفات الخاصة | لا تجعلها عامة |
+| \`MEDIA_ACCESS_KEY_ID\` | API | مفتاح التخزين | سر خارج المستودع |
+| \`MEDIA_SECRET_ACCESS_KEY\` | API | سر التخزين | سر خارج المستودع |
 
 لا تُفعّل إعدادات قاعدة البيانات أو التخزين قبل إضافة طبقة اتصال واختبارات تكامل. يجب أن يفشل التطبيق برسالة واضحة عند غياب إعداد مطلوب لميزة مفعلة.
