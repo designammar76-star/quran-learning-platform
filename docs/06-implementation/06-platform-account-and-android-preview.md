@@ -1,6 +1,6 @@
 # Platform account lookup and Android preview preparation
 
-Status: **IMPLEMENTED — automated verification pending**
+Status: **IMPLEMENTED — CI VERIFIED; live database, EAS project, and device verification pending**
 Branch: feat/platform-account-linking
 Base: feat/mobile-supabase-auth
 
@@ -39,11 +39,23 @@ This change does not create internal accounts and does not enable public self-re
 - Expo expo-dev-client@~58.0.22 and EAS Build: native development runtime and cloud Android artifact workflow.
 - No ORM was added. The project already owns a canonical SQL schema; a thin PostgreSQL driver avoids introducing a second schema source of truth.
 
-## Verification plan
-- CI: lockfile generation, npm ci, source/security/typecheck, all tests, API build/smoke, Expo config and SDK compatibility.
-- Unit tests cover subject parameterization, missing mapping, account states, guardian consent, teacher verification, and exclusion of private fields.
-- Live PostgreSQL integration remains pending until a non-production database is provisioned and the canonical schema is applied.
-- Device verification remains pending for SecureStore, deep links, development-client launch, and API connectivity.
+## Automated verification
+**GitHub Actions run 47809323797: PASSED** on commit 6f01e762e3efd2eca5a15af122fdb02ca80c216e.
+- npm ci --no-audit --no-fund: passed with the generated workspace lockfile.
+- npm run check: passed (foundation validation, release-safety checks, and API/mobile/contracts typechecks).
+- npm test: **45 tests passed, 0 failures**.
+- npm run build: passed for NestJS API and shared contracts.
+- npm run smoke:api: passed.
+- Expo public configuration validation: passed.
+- expo install --check: passed.
+- Lockfile generation workflow 47809117771 completed successfully and committed the generated lockfile as b8a594ea514ff44cadb5342986c68b1eac6e22ed.
+
+## Verification still pending
+- Live PostgreSQL connection and query integration using a non-production database with the canonical schema applied.
+- Live Supabase-issued token validation and API profile lookup against a provisioned internal account.
+- Device tests for SecureStore persistence, process restart, deep-link recovery, and API connectivity.
+- Expo EAS project linkage, build credentials, and an actual Android APK build.
+- Account provisioning, guardian consent, teacher verification, and server-side RBAC/ABAC remain future implementation work.
 
 ## APK readiness checklist
 1. Create/link an Expo EAS project and add its UUID to apps/mobile/app.json as expo.extra.eas.projectId.
@@ -54,4 +66,4 @@ This change does not create internal accounts and does not enable public self-re
 6. Run .github/workflows/android-preview.yml with profile development to produce an installable development APK.
 
 ## Release state
-Source changes are implemented on the feature branch. CI and live environment checks must pass before this record can be marked VERIFIED. An APK must be recorded separately as built, signed, downloaded, installed, and runtime-tested; none of those artifact states is claimed here.
+Source and CI verification are complete for this feature branch. Live provider/database verification and native device testing remain pending. An APK must be recorded separately as built, signed, downloaded, installed, and runtime-tested; none of those artifact states is claimed here.
