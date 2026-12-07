@@ -2,7 +2,7 @@ name: Resolve workspace dependencies and validate
 on:
   push:
     branches: [feat/mobile-supabase-auth, feat/platform-account-linking, feat/student-experience-preview, feat/student-visual-direction]
-    paths: [".github/workflows/mobile-dependency-lock.yml", "apps/**", "eas.json"]
+    paths: [".github/workflows/mobile-dependency-lock.yml", "apps/**", "tests/**", "eas.json"]
   workflow_dispatch:
 permissions:
   contents: write
