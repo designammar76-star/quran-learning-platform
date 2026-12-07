@@ -1,34 +1,22 @@
-name: Resolve mobile auth dependencies and validate
-
+name: Resolve workspace dependencies and validate
 on:
   push:
-    branches:
-      - feat/mobile-supabase-auth
-    paths:
-      - ".github/workflows/mobile-dependency-lock.yml"
-      - "apps/mobile/package.json"
-      - "apps/mobile/tsconfig.json"
-      - "package-lock.json"
-
+    branches: [feat/mobile-supabase-auth, feat/platform-account-linking]
+    paths: [".github/workflows/mobile-dependency-lock.yml", "apps/mobile/package.json", "apps/mobile/tsconfig.json", "apps/api/package.json", "eas.json", "package-lock.json"]
 permissions:
   contents: write
-
 concurrency:
-  group: quran-mobile-auth-quality
+  group: quran-workspace-dependency-quality
   cancel-in-progress: true
-
 jobs:
   resolve-and-validate:
     name: Resolve lockfile, test, build, and smoke-check
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
-
+    timeout-minutes: 40
     steps:
       - name: Check out feature branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: true
-
+        with: { persist-credentials: true }
       - name: Set up canonical Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
@@ -36,46 +24,34 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
           package-manager-cache: false
-
       - name: Validate runtime and workspace layout
         run: bash scripts/check-environment.sh
-
-      - name: Resolve the workspace lockfile without running package scripts
+      - name: Resolve workspace lockfile without running package scripts
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
       - name: Install exactly from the resolved lockfile
         run: npm ci --no-audit --no-fund
-
       - name: Check source, foundation, security, and TypeScript
         run: npm run check
-
-      - name: Run regression and authentication storage tests
+      - name: Run regression and feature tests
         run: npm test
-
       - name: Build API and shared contracts
         run: npm run build
-
       - name: Smoke-test the built API
         run: npm run smoke:api
-
       - name: Validate Expo configuration and SDK package alignment
         shell: bash
         run: |
           set -euo pipefail
           npm --workspace apps/mobile exec -- expo config --type public --json > "$RUNNER_TEMP/expo-config.json"
-          node -e "const fs=require('node:fs'); const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); if(c.scheme!=='quranlearning'||!c.plugins.includes('expo-router')||!c.plugins.includes('expo-secure-store')) process.exit(1); console.log('Expo configuration passed.');" "$RUNNER_TEMP/expo-config.json"
+          node -e "const fs=require('node:fs'); const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); if(c.scheme!=='quranlearning'||!c.plugins.includes('expo-router')||!c.plugins.includes('expo-secure-store')||!c.plugins.includes('expo-dev-client')) process.exit(1); console.log('Expo configuration passed.');" "$RUNNER_TEMP/expo-config.json"
           npm --workspace apps/mobile exec -- expo install --check
-
       - name: Commit only the generated lockfile
         shell: bash
         run: |
           set -euo pipefail
-          if git diff --quiet -- package-lock.json; then
-            echo "The committed lockfile is already current."
-            exit 0
-          fi
+          if git diff --quiet -- package-lock.json; then echo "The committed lockfile is already current."; exit 0; fi
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+users.noreply.github.com"
           git add package-lock.json
-          git commit -m "chore(deps): refresh mobile auth lockfile"
+          git commit -m "chore(deps): refresh workspace lockfile"
           git push origin "HEAD:${GITHUB_REF_NAME}"
