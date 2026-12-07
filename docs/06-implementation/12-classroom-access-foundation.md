@@ -1,8 +1,8 @@
 # Classroom access foundation
 
 Status: **CI VERIFIED — GitHub Actions successful**
-Branch: \`feat/classroom-access-foundation\`
-Base: \`feat/platform-authorization-guard\`
+Branch: `feat/classroom-access-foundation`
+Base: `feat/platform-authorization-guard`
 
 ## Scope
 
@@ -10,13 +10,13 @@ This vertical slice implements the classroom and teacher-student membership boun
 
 Implemented API routes:
 
-- \`POST /api/v1/classrooms\` — an approved teacher creates a group or individual classroom.
-- \`GET /api/v1/classrooms\` — returns only classrooms owned by the teacher or actively joined by the student; uses bounded cursor pagination.
-- \`GET /api/v1/classrooms/:classroomId\` — returns details only to the owner or an active student member.
-- \`POST /api/v1/classrooms/:classroomId/join-requests\` — a ready student requests membership; repeated pending requests are idempotent.
-- \`GET /api/v1/classrooms/:classroomId/join-requests\` — only the classroom owner can see eligible pending requests.
-- \`POST /api/v1/classrooms/:classroomId/members/:userId/approve\` — the owner approves a pending student request and creates the corresponding active teacher-student relationship.
-- \`DELETE /api/v1/classrooms/:classroomId/members/:userId\` — the owner removes a pending or active membership and ends the relationship for that classroom.
+- `POST /api/v1/classrooms` — an approved teacher creates a group or individual classroom.
+- `GET /api/v1/classrooms` — returns only classrooms owned by the teacher or actively joined by the student; uses bounded cursor pagination.
+- `GET /api/v1/classrooms/:classroomId` — returns details only to the owner or an active student member.
+- `POST /api/v1/classrooms/:classroomId/join-requests` — a ready student requests membership; repeated pending requests are idempotent.
+- `GET /api/v1/classrooms/:classroomId/join-requests` — only the classroom owner can see eligible pending requests.
+- `POST /api/v1/classrooms/:classroomId/members/:userId/approve` — the owner approves a pending student request and creates the corresponding active teacher-student relationship.
+- `DELETE /api/v1/classrooms/:classroomId/members/:userId` — the owner removes a pending or active membership and ends the relationship for that classroom.
 
 ## Authorization and integrity rules
 
