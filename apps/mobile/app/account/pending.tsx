@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Link } from 'expo-router';
 import { useAuth } from '../../src/auth/auth-provider';
 
 function accountStateMessage(state: ReturnType<typeof useAuth>['platformAccount']): string {
@@ -62,6 +63,11 @@ export default function PendingAccountScreen() {
       <View style={styles.notice}>
         <Text style={styles.noticeText}>لا تُفتح واجهات الطالب أو المعلم حتى يقرر الخادم حالة الحساب وصلاحياته. حساب الطالب يحتاج موافقة ولي الأمر، وحساب المعلم يحتاج الاعتماد.</Text>
       </View>
+      {__DEV__ ? (
+        <Link href="/preview/student" style={styles.previewLink}>
+          معاينة تجربة الطالب · بيانات وهمية
+        </Link>
+      ) : null}
       {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
       <Pressable accessibilityRole="button" disabled={refreshing || platformAccount.state === 'loading'} onPress={handleRefresh} style={[styles.button, styles.refreshButton]}>
         {refreshing || platformAccount.state === 'loading' ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.refreshText}>إعادة التحقق من الحساب</Text>}
@@ -90,4 +96,15 @@ const styles = StyleSheet.create({
   refreshButton: { backgroundColor: '#168B68', borderColor: '#168B68' },
   refreshText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
   buttonText: { color: '#168B68', fontWeight: '800', fontSize: 15 },
+  previewLink: {
+    color: '#755B20',
+    backgroundColor: '#FFF2D3',
+    borderRadius: 12,
+    textAlign: 'center',
+    overflow: 'hidden',
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    fontSize: 12,
+    fontWeight: '800',
+  },
 });

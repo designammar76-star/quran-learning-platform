@@ -147,6 +147,11 @@ export default function SignInScreen() {
           <Link href="/(auth)/forgot-password" style={styles.link}>
             نسيت كلمة المرور؟
           </Link>
+          {__DEV__ ? (
+            <Link href="/preview/student" style={styles.previewLink}>
+              معاينة تجربة الطالب · بيانات وهمية
+            </Link>
+          ) : null}
         </View>
 
         <Text style={styles.footer}>
@@ -265,6 +270,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     paddingVertical: 8,
+  },
+  previewLink: {
+    color: '#755B20',
+    backgroundColor: '#FFF2D3',
+    borderRadius: 12,
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '800',
+    paddingVertical: 11,
+    paddingHorizontal: 12,
   },
   footer: {
     color: '#77847D',

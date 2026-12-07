@@ -2,6 +2,7 @@ import { useEffect, type PropsWithChildren } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useRouter, useSegments } from 'expo-router';
 import { useAuth } from './auth-provider';
+import { isDevelopmentPreviewRoute } from './development-preview';
 
 function AuthLoadingScreen() {
   return (
@@ -20,6 +21,7 @@ export function AuthGate({ children }: PropsWithChildren) {
   // Treat the route as a path rather than indexing the generated tuple:
   // Expo Router narrows useSegments() to a one-element tuple in some builds.
   const routePath = segments.join('/');
+  const isPreviewRoute = isDevelopmentPreviewRoute(__DEV__, routePath);
   const inAuthGroup =
     routePath === '(auth)' || routePath.startsWith('(auth)/');
   const isCallback = routePath === 'auth/callback';
@@ -28,7 +30,7 @@ export function AuthGate({ children }: PropsWithChildren) {
     routePath === 'account' || routePath.startsWith('account/');
 
   useEffect(() => {
-    if (status === 'loading' || isCallback || isPasswordUpdate) return;
+    if (isPreviewRoute || status === 'loading' || isCallback || isPasswordUpdate) return;
 
     if (status === 'unconfigured' || status === 'unauthenticated') {
       if (!inAuthGroup) router.replace('/(auth)/sign-in');
@@ -45,17 +47,19 @@ export function AuthGate({ children }: PropsWithChildren) {
     isCallback,
     isPasswordUpdate,
     inAccountArea,
+    isPreviewRoute,
     router,
   ]);
 
   const canRender =
+    isPreviewRoute ||
     isCallback ||
     isPasswordUpdate ||
     (status === 'unconfigured' && inAuthGroup) ||
     (status === 'unauthenticated' && inAuthGroup) ||
     (status === 'authenticated' && inAccountArea);
 
-  if (status === 'loading' || !canRender) {
+  if ((status === 'loading' && !isPreviewRoute) || !canRender) {
     return <AuthLoadingScreen />;
   }
 
