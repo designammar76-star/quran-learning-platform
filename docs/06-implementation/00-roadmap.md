@@ -50,7 +50,7 @@
 - إطلاق محدود بعد اجتياز بوابات السلامة والقانون.
 
 ## Android preview
-- GitHub-hosted internal APK — IMPLEMENTED؛ CI VERIFICATION PENDING. Expo Prebuild + Gradle release variant + debug signing; no Expo token required.
+- GitHub-hosted internal APK — IMPLEMENTED؛ CI VERIFICATION PENDING عبر PR #13. Expo Prebuild + Gradle release variant + debug signing; no Expo token required. قبول الجهاز والرحلات الحقيقية مفصولان في قائمة قبول Android.
 - EAS cloud build — BLOCKED: no apps/mobile/eas.json, no expo.extra.eas.projectId in app.json, and repository secret EXPO_TOKEN has not been configured/verified. A workflow file alone is not an EAS project link.
 - Current application ID org.example.quranlearning is temporary and internal-only.
 - A built and signature-checked APK is not equivalent to an installed or runtime-tested app. Live Supabase/API testing requires Staging configuration.

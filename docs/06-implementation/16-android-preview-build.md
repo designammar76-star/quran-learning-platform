@@ -20,3 +20,6 @@ Produce an installable Android artifact for internal visual review without Expo 
 
 ## Verification state
 IMPLEMENTED — CI VERIFICATION PENDING. A successful Gradle build proves an APK was built and its package/signature were checked; it does not prove installation or runtime correctness on a physical device.
+
+## Device acceptance
+Use `docs/06-implementation/17-android-device-acceptance-checklist.md` to keep APK integrity, unconfigured first launch, connected Staging journeys, and visual/accessibility review as separate acceptance gates. The current no-credential APK can only satisfy the first-launch gate; protected student/teacher journeys require an isolated Staging backend and a newly built Staging APK.
