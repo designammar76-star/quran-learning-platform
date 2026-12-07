@@ -43,7 +43,13 @@ interface TaskRow extends QueryResultRow {
   assignment_status?: string;
   submitted_at?: Date | string | null;
   reviewed_at?: Date | string | null;
-  latest_submission_status?: TaskReviewStatus | null;
+  latest_submission_status?: 'submitted' | TaskReviewStatus | null;
+  latest_submission_id?: string | null;
+  latest_attempt_number?: number | null;
+  latest_submission_text?: string | null;
+  latest_teacher_feedback?: string | null;
+  latest_submitted_at?: Date | string | null;
+  latest_reviewed_at?: Date | string | null;
   assignment_count?: number;
   submitted_count?: number;
 }
@@ -393,7 +399,10 @@ export class TasksService {
         'c.title AS classroom_title, t.title, t.instructions,',
         't.task_type::text AS task_type, t.due_at, t.created_at,',
         'ta.id::text AS assignment_id, ta.status AS assignment_status,',
-        'ta.submitted_at, ta.reviewed_at, latest.status AS latest_submission_status',
+        'ta.submitted_at, ta.reviewed_at, latest.id AS latest_submission_id,',
+        'latest.attempt_number AS latest_attempt_number, latest.submission_text AS latest_submission_text,',
+        'latest.status AS latest_submission_status, latest.teacher_feedback AS latest_teacher_feedback,',
+        'latest.submitted_at AS latest_submitted_at, latest.reviewed_at AS latest_reviewed_at',
         'FROM tasks t',
         "JOIN classrooms c ON c.id = t.classroom_id AND c.status = 'active'",
         'JOIN task_assignments ta ON ta.task_id = t.id AND ta.student_id = $2::uuid',
@@ -403,7 +412,9 @@ export class TasksService {
         "AND student.role = 'student' AND student.status = 'active'",
         'JOIN student_profiles sp ON sp.user_id = student.id',
         'LEFT JOIN LATERAL (',
-        'SELECT s.status FROM task_submissions s',
+        'SELECT s.id::text AS id, s.attempt_number, s.submission_text,',
+        's.status::text AS status, s.teacher_feedback, s.submitted_at, s.reviewed_at',
+        'FROM task_submissions s',
         'WHERE s.assignment_id = ta.id ORDER BY s.attempt_number DESC LIMIT 1',
         ') latest ON true',
         'WHERE t.id = $1::uuid',
@@ -431,6 +442,15 @@ export class TasksService {
         submittedAt: iso(task.submitted_at),
         reviewedAt: iso(task.reviewed_at),
       },
+      latestSubmission: task.latest_submission_id ? {
+        id: task.latest_submission_id,
+        attemptNumber: Number(task.latest_attempt_number ?? 0),
+        submissionText: task.latest_submission_text ?? '',
+        status: task.latest_submission_status ?? 'submitted',
+        feedback: task.latest_teacher_feedback,
+        submittedAt: iso(task.latest_submitted_at),
+        reviewedAt: iso(task.latest_reviewed_at),
+      } : null,
     };
   }
 
