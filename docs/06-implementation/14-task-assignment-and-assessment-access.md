@@ -1,6 +1,6 @@
 # Task assignment and assessment access foundation
 
-Status: **IMPLEMENTED — CI verification pending**
+Status: **CI VERIFIED — GitHub Actions successful**
 Branch: `feat/task-assignment-access-foundation`
 Base: `feat/messaging-access-foundation`
 
@@ -42,4 +42,12 @@ Assessment route:
 
 ## Verification
 
-CI evidence will be added after the new branch workflow completes against its final commit.
+GitHub Actions run [47896540382](https://github.com/designammar76-star/quran-learning-platform/actions/runs/47896540382) completed successfully on code commit `ed3c2853c0c8fdb7f711fa802df8536aa1e345ac`.
+
+- Foundation validation, release-safety checks, and TypeScript: passed.
+- PostgreSQL 17 migration sequence through `005_task_submission_history.sql`: passed.
+- Regression and integration tests: **67 passed, 0 failed, 0 skipped**.
+- API and shared contracts build: passed.
+- API smoke test: passed.
+
+The PostgreSQL integration test runs against an ephemeral CI database. This is not production/staging or real-Supabase verification; HTTP E2E and Android device testing remain outstanding.
