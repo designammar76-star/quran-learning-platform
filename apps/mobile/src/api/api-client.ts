@@ -49,7 +49,7 @@ function isPrivateDevelopmentHost(hostname: string): boolean {
 
 function resolveApiBaseUrl(): URL {
   const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
-  if (!configured) {
+  if (!configured || /YOUR_[A-Z0-9_]+/i.test(configured)) {
     throw new ApiError({
       code: 'API_NOT_CONFIGURED',
       status: 0,
@@ -77,6 +77,7 @@ function resolveApiBaseUrl(): URL {
   if (
     (!isSecure && !isLocalDevelopment) ||
     !url.hostname ||
+    url.pathname !== '/' ||
     url.username ||
     url.password ||
     url.search ||
