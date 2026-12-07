@@ -35,16 +35,34 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isPrivateDevelopmentHost(hostname: string): boolean {
-  return hostname === 'localhost' ||
+  if (
+    hostname === 'localhost' ||
     hostname === '127.0.0.1' ||
     hostname === '::1' ||
     hostname === '[::1]' ||
     hostname === '10.0.2.2' ||
-    hostname === 'host.docker.internal' ||
-    /^10\./.test(hostname) ||
-    /^192\.168\./.test(hostname) ||
-    /^172\.(1[6-9]|2[0-9]|3[01])\./.test(hostname) ||
-    /^169\.254\./.test(hostname);
+    hostname === 'host.docker.internal'
+  ) {
+    return true;
+  }
+
+  const parts = hostname.split('.');
+  if (
+    parts.length !== 4 ||
+    parts.some((part) => !/^\d{1,3}$/.test(part))
+  ) {
+    return false;
+  }
+
+  const octets = parts.map(Number);
+  if (octets.some((octet) => !Number.isInteger(octet) || octet < 0 || octet > 255)) {
+    return false;
+  }
+
+  return octets[0] === 10 ||
+    (octets[0] === 192 && octets[1] === 168) ||
+    (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+    (octets[0] === 169 && octets[1] === 254);
 }
 
 function resolveApiBaseUrl(): URL {
