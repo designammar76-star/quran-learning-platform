@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/mobile-dependency-lock.yml"
       - "apps/mobile/package.json"
+      - "apps/mobile/tsconfig.json"
       - "package-lock.json"
 
 permissions:
