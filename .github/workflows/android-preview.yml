@@ -1,0 +1,56 @@
+name: Android development APK
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: EAS build profile
+        required: true
+        type: choice
+        options: [development, preview]
+        default: development
+permissions:
+  contents: read
+concurrency:
+  group: quran-android-apk-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build-android-apk:
+    name: Validate and request Android APK from EAS
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+          package-manager-cache: false
+      - name: Require Expo credentials and linked project
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN" || { echo "Missing repository secret EXPO_TOKEN."; exit 1; }
+          node - <<'NODE'
+          const app = require('./apps/mobile/app.json').expo;
+          const id = app.extra?.eas?.projectId;
+          if (!id || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error('Set expo.extra.eas.projectId after linking an Expo EAS project.');
+          if (!app.android?.package) throw new Error('Set expo.android.package before building.');
+          if (app.android.package === 'org.example.quranlearning') console.warn('WARNING: temporary Android application ID; change before external distribution.');
+          console.log('Expo project linkage and Android application ID are present.');
+          NODE
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run source and mobile compatibility gates
+        run: |
+          npm run check
+          npm test
+          npm run build
+          npm --workspace apps/mobile exec -- expo install --check
+      - name: Build Android APK on Expo infrastructure
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@28.2.0 build --platform android --profile "${{ inputs.profile }}" --non-interactive

@@ -1,51 +1,25 @@
-name: Supabase Auth foundation validation
-
+name: Supabase Auth and platform account validation
 on:
   push:
-    branches:
-      - feat/supabase-auth-foundation
-      - feat/mobile-supabase-auth
-    paths:
-      - ".github/workflows/auth-foundation.yml"
-      - ".github/workflows/mobile-dependency-lock.yml"
-      - "apps/**"
-      - "packages/**"
-      - "tests/**"
-      - "scripts/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".nvmrc"
+    branches: [feat/supabase-auth-foundation, feat/mobile-supabase-auth, feat/platform-account-linking]
+    paths: [".github/workflows/auth-foundation.yml", ".github/workflows/mobile-dependency-lock.yml", "apps/**", "packages/**", "tests/**", "scripts/**", "package.json", "package-lock.json", ".nvmrc", "eas.json"]
   pull_request:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/auth-foundation.yml"
-      - "apps/**"
-      - "packages/**"
-      - "tests/**"
-      - "scripts/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".nvmrc"
+    branches: [main, feat/mobile-supabase-auth]
+    paths: [".github/workflows/auth-foundation.yml", "apps/**", "packages/**", "tests/**", "scripts/**", "package.json", "package-lock.json", ".nvmrc"]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: quran-auth-quality-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
-
 jobs:
   validate:
     name: Typecheck, auth tests, build, and API smoke test
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-
+    timeout-minutes: 35
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
       - name: Set up canonical Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
@@ -53,26 +27,19 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
           package-manager-cache: false
-
       - name: Validate runtime and workspace layout
         run: bash scripts/check-environment.sh
-
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-
       - name: Validate source, contracts, and release safety
         run: npm run check
-
-      - name: Run regression and Supabase Auth guard tests
+      - name: Run regression and Supabase Auth tests
         run: npm test
-
       - name: Build API and shared contracts
         run: npm run build
-
       - name: Smoke-test the built API
         run: npm run smoke:api
-
-      - name: Validate Expo app configuration and SDK package alignment
+      - name: Validate Expo configuration and SDK package alignment
         shell: bash
         run: |
           set -euo pipefail
