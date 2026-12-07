@@ -1,5 +1,12 @@
 import { Module } from '@nestjs/common';
+import { DatabaseModule } from '../../database/database.module';
+import { ClassroomsController } from './classrooms.controller';
+import { ClassroomsService } from './classrooms.service';
 
-// Feature boundary only. Add controllers/providers after its authorization rules and tests are specified.
-@Module({})
+@Module({
+  imports: [DatabaseModule],
+  controllers: [ClassroomsController],
+  providers: [ClassroomsService],
+  exports: [ClassroomsService],
+})
 export class ClassroomsModule {}
