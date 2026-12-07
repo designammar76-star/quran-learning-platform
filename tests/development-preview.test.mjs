@@ -41,8 +41,8 @@ test('student preview is a local mock and contains no auth, network, or persiste
     path.join(root, 'apps/mobile/src/features/student-preview/student-preview-screen.tsx'),
     'utf8',
   );
-  assert.match(screen, /وضع معاينة/);
-  assert.match(screen, /بيانات وهمية/);
-  assert.match(screen, /لا تحتوي هذه المعاينة على آيات قرآنية/);
+  assert.match(screen, /معاينة تصميم فقط/);
+  assert.match(screen, /افتراضية/);
+  assert.match(screen, /لا تعرض آيات أو نصاً قرآنياً/);
   assert.doesNotMatch(screen, /fetch\s*\(|createClient|SecureStore|AsyncStorage|EXPO_PUBLIC_/);
 });
