@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: quran-backend-account-lifecycle-\${{ github.event.pull_request.number || github.ref }}
+  group: quran-backend-account-lifecycle
   cancel-in-progress: true
 
 jobs:
