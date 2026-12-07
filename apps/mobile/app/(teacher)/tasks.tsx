@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-
   TextInput,
   View,
 } from 'react-native';
@@ -177,7 +176,7 @@ export default function TeacherTasksScreen() {
             value={title}
             onChangeText={setTitle}
             placeholder="عنوان المهمة"
-            placeholderTextColor=tokens.color.inputPlaceholder
+            placeholderTextColor={tokens.color.inputPlaceholder}
             maxLength={160}
             style={styles.input}
             textAlign="right"
@@ -186,7 +185,7 @@ export default function TeacherTasksScreen() {
             value={instructions}
             onChangeText={setInstructions}
             placeholder="اكتب التعليمات التي سيقرأها الطالب"
-            placeholderTextColor=tokens.color.inputPlaceholder
+            placeholderTextColor={tokens.color.inputPlaceholder}
             maxLength={4000}
             multiline
             style={[styles.input, styles.multiline]}
@@ -231,7 +230,7 @@ export default function TeacherTasksScreen() {
             onPress={handleCreateTask}
             style={[styles.primaryButton, (creating || classrooms.length === 0) && styles.disabledButton]}
           >
-            {creating ? <ActivityIndicator color=tokens.color.surface /> : <Text style={styles.primaryButtonText}>حفظ وإسناد المهمة</Text>}
+            {creating ? <ActivityIndicator color={tokens.color.surface} /> : <Text style={styles.primaryButtonText}>حفظ وإسناد المهمة</Text>}
           </Pressable>
         </View>
       ) : null}
@@ -247,7 +246,7 @@ export default function TeacherTasksScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color=tokens.color.brand size="large" style={styles.loader} />
+        <ActivityIndicator color={tokens.color.brand} size="large" style={styles.loader} />
       ) : tasks.length === 0 ? (
         <View style={styles.emptyCard}>
           <Text style={styles.cardTitle}>لا توجد مهام بعد</Text>
@@ -280,7 +279,7 @@ export default function TeacherTasksScreen() {
             <View style={styles.submissionsPanel}>
               <Text style={styles.sectionTitle}>تسليمات الطلاب</Text>
               {submissionsLoading ? (
-                <ActivityIndicator color=tokens.color.brand />
+                <ActivityIndicator color={tokens.color.brand} />
               ) : submissions.length === 0 ? (
                 <Text style={styles.body}>لم يرسل الطلاب تسليمات لهذه المهمة بعد.</Text>
               ) : submissions.map((submission) => (
@@ -301,7 +300,7 @@ export default function TeacherTasksScreen() {
                         value={feedbackDrafts[submission.id] ?? ''}
                         onChangeText={(value) => setFeedbackDrafts((current) => ({ ...current, [submission.id]: value }))}
                         placeholder="ملاحظة للطالب عند الحاجة إلى تعديل أو رفض"
-                        placeholderTextColor=tokens.color.inputPlaceholder
+                        placeholderTextColor={tokens.color.inputPlaceholder}
                         maxLength={2000}
                         multiline
                         style={[styles.input, styles.feedbackInput]}

@@ -8,7 +8,6 @@ import {
   ScrollView,
   Share,
   StyleSheet,
-
   TextInput,
   View,
 } from 'react-native';
@@ -164,7 +163,7 @@ export default function TeacherClassroomsScreen() {
             value={title}
             onChangeText={setTitle}
             placeholder="اسم الحلقة"
-            placeholderTextColor=tokens.color.inputPlaceholder
+            placeholderTextColor={tokens.color.inputPlaceholder}
             style={styles.input}
             maxLength={120}
             textAlign="right"
@@ -173,7 +172,7 @@ export default function TeacherClassroomsScreen() {
             value={description}
             onChangeText={setDescription}
             placeholder="وصف مختصر (اختياري)"
-            placeholderTextColor=tokens.color.inputPlaceholder
+            placeholderTextColor={tokens.color.inputPlaceholder}
             style={[styles.input, styles.multiline]}
             maxLength={500}
             multiline
@@ -202,7 +201,7 @@ export default function TeacherClassroomsScreen() {
             onPress={handleCreateClassroom}
             style={[styles.primaryButton, creating && styles.disabledButton]}
           >
-            {creating ? <ActivityIndicator color=tokens.color.surface /> : <Text style={styles.primaryButtonText}>إنشاء الحلقة</Text>}
+            {creating ? <ActivityIndicator color={tokens.color.surface} /> : <Text style={styles.primaryButtonText}>إنشاء الحلقة</Text>}
           </Pressable>
         </View>
       ) : null}
@@ -218,7 +217,7 @@ export default function TeacherClassroomsScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color=tokens.color.brand size="large" style={styles.loader} />
+        <ActivityIndicator color={tokens.color.brand} size="large" style={styles.loader} />
       ) : classrooms.length === 0 ? (
         <View style={styles.emptyCard}>
           <Text style={styles.cardTitle}>لا توجد حلقات بعد</Text>
@@ -252,7 +251,7 @@ export default function TeacherClassroomsScreen() {
             <View style={styles.requestsPanel}>
               <Text style={styles.sectionTitle}>طلبات الانضمام</Text>
               {requestsLoading ? (
-                <ActivityIndicator color=tokens.color.brand />
+                <ActivityIndicator color={tokens.color.brand} />
               ) : requests.length === 0 ? (
                 <Text style={styles.body}>لا توجد طلبات معلّقة لهذه الحلقة.</Text>
               ) : requests.map((request) => (
@@ -268,7 +267,7 @@ export default function TeacherClassroomsScreen() {
                     style={[styles.approveButton, approvingId === request.userId && styles.disabledButton]}
                   >
                     {approvingId === request.userId
-                      ? <ActivityIndicator color=tokens.color.surface size="small" />
+                      ? <ActivityIndicator color={tokens.color.surface} size="small" />
                       : <Text style={styles.approveText}>موافقة</Text>}
                   </Pressable>
                 </View>

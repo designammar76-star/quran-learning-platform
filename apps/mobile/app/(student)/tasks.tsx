@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-
   TextInput,
   View,
 } from 'react-native';
@@ -134,7 +133,7 @@ export default function StudentTasksScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color=tokens.color.brand size="large" style={styles.loader} />
+        <ActivityIndicator color={tokens.color.brand} size="large" style={styles.loader} />
       ) : tasks.length === 0 ? (
         <View style={styles.emptyCard}>
           <Text style={styles.cardTitle}>لا توجد مهام حالياً</Text>
@@ -159,7 +158,7 @@ export default function StudentTasksScreen() {
             </Text>
           </Pressable>
           {openingTaskId === task.id ? (
-            <ActivityIndicator color=tokens.color.brand />
+            <ActivityIndicator color={tokens.color.brand} />
           ) : null}
 
           {selectedTask?.id === task.id ? (
@@ -192,7 +191,7 @@ export default function StudentTasksScreen() {
                     value={submissionText}
                     onChangeText={setSubmissionText}
                     placeholder="اكتب إجابتك أو ملخص ما أنجزته..."
-                    placeholderTextColor=tokens.color.inputPlaceholder
+                    placeholderTextColor={tokens.color.inputPlaceholder}
                     maxLength={4000}
                     multiline
                     style={styles.submissionInput}
@@ -206,7 +205,7 @@ export default function StudentTasksScreen() {
                     style={[styles.primaryButton, submitting && styles.disabledButton]}
                   >
                     {submitting
-                      ? <ActivityIndicator color=tokens.color.surface />
+                      ? <ActivityIndicator color={tokens.color.surface} />
                       : <Text style={styles.primaryButtonText}>إرسال المهمة للمعلم</Text>}
                   </Pressable>
                 </View>

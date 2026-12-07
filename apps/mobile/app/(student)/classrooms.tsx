@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-
   TextInput,
   View,
 } from 'react-native';
@@ -91,7 +90,7 @@ export default function StudentClassroomsScreen() {
           value={classroomId}
           onChangeText={setClassroomId}
           placeholder="معرّف الحلقة"
-          placeholderTextColor=tokens.color.inputPlaceholder
+          placeholderTextColor={tokens.color.inputPlaceholder}
           autoCapitalize="none"
           autoCorrect={false}
           accessibilityLabel="معرّف الحلقة"
@@ -105,7 +104,7 @@ export default function StudentClassroomsScreen() {
           style={[styles.primaryButton, submitting && styles.disabledButton]}
         >
           {submitting
-            ? <ActivityIndicator color=tokens.color.surface />
+            ? <ActivityIndicator color={tokens.color.surface} />
             : <Text style={styles.primaryButtonText}>إرسال طلب الانضمام</Text>}
         </Pressable>
       </View>
@@ -121,7 +120,7 @@ export default function StudentClassroomsScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color=tokens.color.brand size="large" style={styles.loader} />
+        <ActivityIndicator color={tokens.color.brand} size="large" style={styles.loader} />
       ) : classrooms.length === 0 ? (
         <View style={styles.emptyCard}>
           <Text style={styles.emptyTitle}>لم تنضم إلى حلقة بعد</Text>
