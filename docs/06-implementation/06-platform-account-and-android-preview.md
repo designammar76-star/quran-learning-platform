@@ -65,5 +65,17 @@ This change does not create internal accounts and does not enable public self-re
 5. Replace the temporary Android application ID before external distribution.
 6. Run .github/workflows/android-preview.yml with profile development to produce an installable development APK.
 
+## Preview with Expo Go (Android)
+
+Expo Go can be used for a visual preview without producing an APK, provided the installed Expo Go binary matches SDK 58. On Android, install the SDK 58-compatible Expo Go build from https://expo.dev/go if the Play Store version reports an SDK mismatch. Then, from the repository root:
+
+```bash
+npm ci
+cd apps/mobile
+npx expo start --go
+```
+
+Keep the phone and development machine on the same network and scan the Metro QR code. The sign-in screen can be previewed without Supabase configuration, but sign-in is intentionally disabled until EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY are configured. The account-state screen needs EXPO_PUBLIC_API_URL and a reachable API. Expo Go is suitable for visual iteration; use the EAS development build for validating this app's native SecureStore behavior and the real native app configuration.
+
 ## Release state
 Source and CI verification are complete for this feature branch. Live provider/database verification and native device testing remain pending. An APK must be recorded separately as built, signed, downloaded, installed, and runtime-tested; none of those artifact states is claimed here.
