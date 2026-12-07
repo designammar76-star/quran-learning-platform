@@ -42,7 +42,7 @@ test('student preview is a local mock and contains no auth, network, or persiste
     'utf8',
   );
   assert.match(screen, /معاينة تصميم فقط/);
-  assert.match(screen, /بيانات وهمية/);
+  assert.match(screen, /افتراضية/);
   assert.match(screen, /لا تعرض آيات أو نصاً قرآنياً/);
   assert.doesNotMatch(screen, /fetch\s*\(|createClient|SecureStore|AsyncStorage|EXPO_PUBLIC_/);
 });
