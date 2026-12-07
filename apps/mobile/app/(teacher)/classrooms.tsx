@@ -253,7 +253,7 @@ export default function TeacherClassroomsScreen() {
                 <View key={request.userId} style={styles.requestRow}>
                   <View style={styles.requestInfo}>
                     <Text style={styles.requestName}>{request.displayName}</Text>
-                    <Text style={styles.meta}>الفئة العمرية: {request.ageBand}</Text>
+                    <Text style={styles.meta}>تاريخ الطلب: {formatArabicDate(request.requestedAt)}</Text>
                   </View>
                   <Pressable
                     accessibilityRole="button"
