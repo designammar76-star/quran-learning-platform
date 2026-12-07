@@ -6,7 +6,7 @@
 - طلب المراجعة: [PR #11](https://github.com/designammar76-star/quran-learning-platform/pull/11) — Draft، غير مدمج.
 - الأساس: `feat/task-assignment-access-foundation`
 - النطاق: عميل API موحد، توجيه حساب الطالب/المعلم بعد تحقق الخادم، وشاشات الغرف والمهام.
-- حالة التحقق: أُصلح خطأ TypeScript الذي ظهر في تشغيل وسيط على commit `594b679`، ثم أضيف تقليل الحقول في API واختباره. ينتظر هذا الرأس تشغيل GitHub Actions النهائي؛ لا يعد هذا التقرير إثباتاً لتجربة جهاز فعلي.
+- حالة التحقق: **CI VERIFIED** على commit `3c0736c1900a28f1ddf3e15066b5dd1fa246244f`، تشغيل [#47905645494](https://github.com/designammar76-star/quran-learning-platform/actions/runs/47905645494): 69 اختباراً ناجحاً، 0 فشل، 0 تخطٍّ. نجحت migrations على PostgreSQL 17، وفحوص TypeScript والأمان، والبناء وAPI smoke وفحص إعدادات Expo وتوافق SDK. لا يمثل ذلك اختباراً بمشروع Supabase حي أو جهاز Android فعلي أو APK مثبت.
 
 ## ما نُفذ
 
