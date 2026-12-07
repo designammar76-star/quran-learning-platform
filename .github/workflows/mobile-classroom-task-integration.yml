@@ -2,7 +2,7 @@ name: Mobile classroom and task integration
 
 on:
   push:
-    branches: [feat/mobile-classroom-task-integration]
+    branches: [feat/mobile-classroom-task-integration, feat/mobile-workflow-design-alignment]
     paths:
       - ".github/workflows/mobile-classroom-task-integration.yml"
       - "apps/mobile/**"
