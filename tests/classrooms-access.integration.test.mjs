@@ -158,6 +158,9 @@ test('classroom access enforces ownership, membership, consent, and individual c
     const requestQueue = await service.listJoinRequests(teacher.subject, group.id);
     assert.equal(requestQueue.requests.length, 1);
     assert.equal(requestQueue.requests[0].userId, student.id);
+    assert.equal(typeof requestQueue.requests[0].displayName, 'string');
+    assert.equal(typeof requestQueue.requests[0].requestedAt, 'string');
+    assert.equal(Object.hasOwn(requestQueue.requests[0], 'ageBand'), false);
     await expectHttpCode(
       service.approveJoinRequest(otherTeacher.subject, group.id, student.id),
       404,

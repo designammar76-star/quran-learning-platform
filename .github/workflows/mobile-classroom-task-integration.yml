@@ -21,7 +21,7 @@ permissions:
 
 concurrency:
   group: quran-mobile-classroom-integration-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   mobile-classroom-task:
