@@ -717,6 +717,7 @@ const styles = StyleSheet.create({
   pageEyebrow: { color: tokens.color.brand, fontSize: 11, fontWeight: '700', textAlign: 'right' },
   pageTitle: { color: tokens.color.brandDark, fontSize: 25, fontWeight: '700', textAlign: 'right' },
   pageSubtitle: { color: tokens.color.muted, fontSize: 12, lineHeight: 20, textAlign: 'right' },
+  classroomFeature: { gap: 14, backgroundColor: tokens.color.surfaceWarm },
   featureTopLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   featureIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: tokens.color.brandSoft, alignItems: 'center', justifyContent: 'center' },
   featureTitle: { color: tokens.color.brandDark, fontSize: 21, fontWeight: '700', textAlign: 'right' },

@@ -48,3 +48,14 @@ test('Arabic interface font roles are explicit', () => {
   assert.match(studentDesignTokens.typography.semiBold, /IBMPlexSansArabic/);
   assert.match(studentDesignTokens.typography.bold, /IBMPlexSansArabic/);
 });
+
+test('student preview references only declared StyleSheet tokens', () => {
+  const screen = fs.readFileSync(
+    path.join(root, 'apps/mobile/src/features/student-preview/student-preview-screen.tsx'),
+    'utf8',
+  );
+  const referenced = new Set([...screen.matchAll(/styles\.([A-Za-z0-9_]+)/g)].map((match) => match[1]));
+  const declared = new Set([...screen.matchAll(/^\s{2}([A-Za-z0-9_]+):\s*\\{/gm)].map((match) => match[1]));
+  const missing = [...referenced].filter((key) => !declared.has(key));
+  assert.deepEqual(missing, []);
+});
