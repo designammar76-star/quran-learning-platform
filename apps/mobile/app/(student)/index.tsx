@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import {
+import { Alert,
   Pressable,
   ScrollView,
   StatusBar,
@@ -117,10 +117,10 @@ export default function StudentHomeScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="الإشعارات"
-                onPress={() => router.push('/(student)/communication')}
+                onPress={() => Alert.alert('الإشعارات', 'خدمة الإشعارات غير مفعّلة في هذه النسخة.')}
                 style={styles.notificationButton}
               >
-                <Icon symbol="♧" color={C.white} size={28} />
+                <Icon symbol="♢" color={C.white} size={28} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
