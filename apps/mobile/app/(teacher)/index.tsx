@@ -12,6 +12,7 @@ import { AppIcon, type AppIconName } from '../../components/app-icon';
 import { BrandLogo } from '../../components/brand-logo';
 import { TEACHER_HOME_PREVIEW } from '../../data/home-preview-data';
 import { TeacherIslamicArchitecture } from '../../components/teacher-islamic-architecture';
+import { PreviewBuildStamp } from '../../components/preview-build-stamp';
 
 const COLORS = {
   deep: '#064C40',
@@ -161,7 +162,7 @@ export default function TeacherHomeScreen() {
             {preview ? (
               <View style={styles.previewBadge}>
                 <AppIcon name="sparkles" color="#F6D778" size={13} />
-                <Text style={styles.previewBadgeText}>معاينة التصميم</Text>
+                <PreviewBuildStamp />
               </View>
             ) : null}
             <Text style={styles.greeting}>مرحبًا، الأستاذ {preview?.teacherName ?? ''}</Text>
