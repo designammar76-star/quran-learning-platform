@@ -1,0 +1,72 @@
+name: Import Hifzroom brand assets
+
+on:
+  push:
+    branches:
+      - feature/hifzroom-brand-logo-assets
+    paths:
+      - "incoming/hifzroom-brand-assets-import.zip"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hifzroom-brand-assets-import
+  cancel-in-progress: false
+
+jobs:
+  import-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: feature/hifzroom-brand-logo-assets
+          fetch-depth: 0
+
+      - name: Validate and extract asset package
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="incoming/hifzroom-brand-assets-import.zip"
+          test -f "$archive"
+
+          while IFS= read -r item; do
+            case "$item" in
+              apps/mobile/assets/brand/*) ;;
+              *) echo "Rejected unexpected archive path: $item"; exit 1 ;;
+            esac
+            case "$item" in
+              *../*|../*|*/..) echo "Rejected unsafe archive path: $item"; exit 1 ;;
+            esac
+          done < <(unzip -Z1 "$archive")
+
+          unzip -oq "$archive" -d "$RUNNER_TEMP/hifzroom-brand-import"
+
+          source="$RUNNER_TEMP/hifzroom-brand-import/apps/mobile/assets/brand"
+          test -s "$source/light/hifzroom-logo-horizontal.png"
+          test -s "$source/light/hifzroom-logo-vertical.png"
+          test -s "$source/dark/hifzroom-logo-horizontal.png"
+          test -s "$source/dark/hifzroom-logo-vertical.png"
+          test -s "$source/brandAssets.ts"
+          test -s "$source/asset-manifest.json"
+          test -s "$source/README.md"
+
+          mkdir -p apps/mobile/assets
+          cp -R "$source" apps/mobile/assets/brand
+          rm "$archive"
+          git diff --check
+
+      - name: Commit organized brand assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/mobile/assets/brand incoming
+          if git diff --cached --quiet; then
+            echo "No brand asset changes to commit."
+            exit 0
+          fi
+          git commit -m "Add organized Hifzroom light and dark logo assets"
+          git push origin HEAD:feature/hifzroom-brand-logo-assets
