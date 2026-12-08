@@ -9,7 +9,6 @@ on:
       - "apps/mobile/assets/**"
       - "apps/mobile/components/**"
       - "apps/mobile/app.json"
-      - "apps/mobile/tsconfig.json"
       - "scripts/verify-android-preview-apk.sh"
       - "package.json"
       - "package-lock.json"
