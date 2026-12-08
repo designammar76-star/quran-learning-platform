@@ -81,7 +81,7 @@ function QuickAction({
   tone,
   onPress,
 }: {
-  icon: string;
+  icon: AppIconName;
   label: string;
   tone: 'green' | 'gold';
   onPress: () => void;
