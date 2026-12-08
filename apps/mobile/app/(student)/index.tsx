@@ -2,11 +2,11 @@ import { useRouter } from 'expo-router';
 import { Alert,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 
 const C = {
   deep: '#064C40',
@@ -96,7 +96,7 @@ export default function StudentHomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar barStyle="light-content" backgroundColor={C.deep} />
+      <StatusBar style="light" />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -374,7 +374,7 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
   },
-  journeySky: { ...StyleSheet.absoluteFillObject, backgroundColor: '#D9F3F0' },
+  journeySky: { ...StyleSheet.absoluteFill, backgroundColor: '#D9F3F0' },
   journeyHillBack: {
     position: 'absolute',
     left: -40,
