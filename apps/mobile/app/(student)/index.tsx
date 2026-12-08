@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { AppIcon, type AppIconName } from '../../components/app-icon';
 import { BrandLogo } from '../../components/brand-logo';
 import { STUDENT_HOME_PREVIEW } from '../../data/home-preview-data';
+import { ProgressRing } from '../../components/progress-ring';
 import { Alert,
   ImageBackground,
   Pressable,
@@ -161,9 +162,11 @@ export default function StudentHomeScreen() {
           <Metric name="calendar" label="مهام هذا الأسبوع" value={preview ? String(preview.weeklyTasks) : "—"} accent={C.emerald} />
           <View style={styles.metricDivider} />
           <View style={styles.progressMetric}>
-            <View style={styles.progressRing}>
-              <Text style={styles.progressValue}>{preview ? `${preview.progressPercent}%` : "—"}</Text>
-            </View>
+            {preview ? (
+              <ProgressRing progress={preview.progressPercent} label="إنجاز الطالب" size={58} strokeWidth={5} />
+            ) : (
+              <View style={styles.progressUnknown}><Text style={styles.progressUnknownText}>—</Text></View>
+            )}
             <Text style={styles.metricLabel}>إنجازك</Text>
           </View>
         </View>
@@ -339,17 +342,8 @@ const styles = StyleSheet.create({
   metricLabel: { color: C.secondary, fontSize: 10, textAlign: 'center' },
   metricDivider: { width: 1, height: 58, backgroundColor: C.border },
   progressMetric: { flex: 1, alignItems: 'center', gap: 4 },
-  progressRing: {
-    width: 58,
-    height: 58,
-    borderRadius: 30,
-    borderWidth: 5,
-    borderColor: '#BFE4D5',
-    borderTopColor: C.emerald,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  progressValue: { color: C.text, fontSize: 15, fontWeight: '900' },
+  progressUnknown: { width: 58, height: 58, borderRadius: 30, borderWidth: 5, borderColor: '#BFE4D5', alignItems: 'center', justifyContent: 'center' },
+  progressUnknownText: { color: C.text, fontSize: 15, fontWeight: '900' },
   section: { marginHorizontal: 16, marginTop: 20 },
   sectionHeading: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   sectionTitle: { color: C.text, fontSize: 18, fontWeight: '900', textAlign: 'right' },
