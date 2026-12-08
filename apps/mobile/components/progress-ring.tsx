@@ -52,7 +52,7 @@ export function ProgressRing({
           originY={center}
         />
       </Svg>
-      <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <View style={styles.center}>
           <Text style={styles.value}>{safeProgress}%</Text>
         </View>
