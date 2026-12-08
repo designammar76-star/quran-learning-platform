@@ -3,11 +3,11 @@ import {
   Alert,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 
 const COLORS = {
@@ -125,7 +125,7 @@ export default function TeacherHomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.deep} />
+      <StatusBar style="light" />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
