@@ -4,6 +4,7 @@ set -Eeuo pipefail
 EXPECTED_BRANCH="feature/hifzroom-home-screens-integration"
 EXPECTED_REMOTE_HTTPS="https://github.com/designammar76-star/quran-learning-platform"
 EXPECTED_REMOTE_SSH="git@github.com:designammar76-star/quran-learning-platform.git"
+EXPECTED_REMOTE_SSH_NO_SUFFIX="git@github.com:designammar76-star/quran-learning-platform"
 EXPECTED_ENTRY="expo-router/entry"
 PREVIEW_PORT="8082"
 
@@ -21,7 +22,7 @@ command -v git >/dev/null 2>&1 || fail "Git is not installed."
 
 REMOTE_URL="$(git remote get-url origin 2>/dev/null)" || fail "The repository has no origin remote."
 case "$REMOTE_URL" in
-  "$EXPECTED_REMOTE_HTTPS"|"$EXPECTED_REMOTE_HTTPS.git"|"$EXPECTED_REMOTE_SSH")
+  "$EXPECTED_REMOTE_HTTPS"|"$EXPECTED_REMOTE_HTTPS.git"|"$EXPECTED_REMOTE_SSH"|"$EXPECTED_REMOTE_SSH_NO_SUFFIX")
     ;;
   *)
     fail "Wrong Git remote: $REMOTE_URL. Expected designammar76-star/quran-learning-platform."
@@ -34,7 +35,7 @@ if [[ -n "$(git status --porcelain)" ]]; then
 fi
 
 printf '[HIFZROOM PREVIEW] Fetching the approved UI integration branch...\n'
-git fetch --prune origin "$EXPECTED_BRANCH"
+git fetch --prune origin "+refs/heads/$EXPECTED_BRANCH:refs/remotes/origin/$EXPECTED_BRANCH"
 
 CURRENT_BRANCH="$(git branch --show-current)"
 if [[ "$CURRENT_BRANCH" != "$EXPECTED_BRANCH" ]]; then
