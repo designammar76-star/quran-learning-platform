@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '../components/app-icon';
 import { BrandLogo } from '../components/brand-logo';
+import { PreviewBuildStamp } from '../components/preview-build-stamp';
 
 const C = {
   deep: '#064C40',
@@ -76,7 +77,7 @@ export default function EntryScreen() {
             <BrandLogo surface="dark" orientation="horizontal" width={166} height={52} />
             <View style={styles.previewTag}>
               <AppIcon name="sparkles" color="#F6D778" size={13} />
-              <Text style={styles.previewTagText}>معاينة التصميم</Text>
+              <PreviewBuildStamp />
             </View>
           </View>
           <View style={styles.heroCopy}>
