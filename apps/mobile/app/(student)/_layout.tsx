@@ -8,7 +8,7 @@ const COLORS = {
   white: '#FFFFFF',
 };
 
-function TabGlyph({ symbol, color }: { symbol: string; color: NonNullable<TextStyle['color']> }) {
+function TabGlyph({ symbol, color }: { symbol: string; color: TextStyle['color'] }) {
   return <Text style={{ color, fontSize: 21, fontWeight: '800' }}>{symbol}</Text>;
 }
 
