@@ -5,7 +5,10 @@ on:
     branches: [feature/hifzroom-home-screens-integration]
     paths:
       - ".github/workflows/android-hifzroom-preview.yml"
-      - "apps/mobile/**"
+      - "apps/mobile/app/**"
+      - "apps/mobile/assets/**"
+      - "apps/mobile/components/**"
+      - "apps/mobile/app.json"
       - "scripts/verify-android-preview-apk.sh"
       - "package.json"
       - "package-lock.json"
