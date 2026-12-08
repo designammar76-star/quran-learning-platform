@@ -4,11 +4,12 @@ on:
   push:
     branches: [feature/hifzroom-home-screens-integration]
     paths:
-      - ".github/workflows/android-hifzroom-preview.yml"
       - "apps/mobile/app/**"
       - "apps/mobile/assets/**"
       - "apps/mobile/components/**"
       - "apps/mobile/app.json"
+      - "apps/mobile/tsconfig.json"
+      - "docs/04-design/05-android-preview-build.md"
       - "scripts/verify-android-preview-apk.sh"
       - "package.json"
       - "package-lock.json"
