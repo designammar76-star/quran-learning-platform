@@ -64,7 +64,21 @@ Quran-Learning-Platform/
 
 ### طريقة التشغيل الوحيدة المعتمدة عبر Expo Go
 
-من جذر مجلد Git:
+إذا كانت نسختك المحلية على `main`، انتقل أولًا إلى فرع المعاينة بعد التأكد من أن `git status --short` لا يعرض تعديلات محلية:
+
+```bash
+git fetch --prune origin "+refs/heads/feature/hifzroom-home-screens-integration:refs/remotes/origin/feature/hifzroom-home-screens-integration"
+
+if git show-ref --verify --quiet refs/heads/feature/hifzroom-home-screens-integration; then
+  git switch feature/hifzroom-home-screens-integration
+else
+  git switch --track -c feature/hifzroom-home-screens-integration origin/feature/hifzroom-home-screens-integration
+fi
+
+git pull --ff-only origin feature/hifzroom-home-screens-integration
+```
+
+من جذر مجلد Git شغّل أمر المعاينة الوحيد:
 
 ```bash
 npm run dev:mobile
