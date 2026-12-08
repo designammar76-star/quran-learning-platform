@@ -9,8 +9,25 @@
 
 ولا يُعتمد على أي Expo Metro server قديم أو تشغيل مباشر من مجلد آخر.
 
+## أول انتقال من main إلى فرع المعاينة
+إذا كانت نسخة Termux الحالية على `main`، نفّذ من جذر المستودع بعد التأكد أن `git status --short` لا يعرض تعديلات محلية:
+
+```bash
+git fetch --prune origin "+refs/heads/feature/hifzroom-home-screens-integration:refs/remotes/origin/feature/hifzroom-home-screens-integration"
+
+if git show-ref --verify --quiet refs/heads/feature/hifzroom-home-screens-integration; then
+  git switch feature/hifzroom-home-screens-integration
+else
+  git switch --track -c feature/hifzroom-home-screens-integration origin/feature/hifzroom-home-screens-integration
+fi
+
+git pull --ff-only origin feature/hifzroom-home-screens-integration
+```
+
+إذا كان `git status --short` يعرض ملفات، لا تبدّل الفرع ولا تحذفها؛ افحصها واحفظها أو انقلها إلى stash بعد مراجعتها.
+
 ## طريقة التشغيل الوحيدة المدعومة
-من جذر مستودع `Quran-Learning-Platform`:
+بعد الانتقال إلى فرع المعاينة، ومن جذر مستودع `Quran-Learning-Platform`:
 
 ```bash
 npm run dev:mobile
