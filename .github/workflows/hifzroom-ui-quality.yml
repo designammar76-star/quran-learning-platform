@@ -1,6 +1,15 @@
 name: Hifzroom UI quality
 
 on:
+  push:
+    branches: [feature/hifzroom-home-screens-integration]
+    paths:
+      - "apps/mobile/**"
+      - "packages/**"
+      - "docs/04-design/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/hifzroom-ui-quality.yml"
   pull_request:
     branches: [main]
     paths:
@@ -45,7 +54,6 @@ jobs:
         run: npm run typecheck
 
       - name: Commit synchronized lockfile when dependencies changed
-        if: ${{ github.event_name == 'pull_request' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -54,5 +62,5 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add package-lock.json
             git commit -m "chore: sync lockfile for Hifzroom UI dependencies"
-            git push origin "HEAD:${GITHUB_HEAD_REF}"
+            git push origin "HEAD:${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
           fi
