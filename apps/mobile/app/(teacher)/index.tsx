@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
+import { BrandLogo } from '../../components/brand-logo';
 
 const COLORS = {
   deep: '#064C40',
@@ -136,12 +137,7 @@ export default function TeacherHomeScreen() {
           <View pointerEvents="none" style={styles.heroArcOne} />
           <View pointerEvents="none" style={styles.heroArcTwo} />
           <View style={styles.topBar}>
-            <View style={styles.brandLockup}>
-              <View style={styles.brandMark}>
-                <Text style={styles.brandMarkText}>H</Text>
-              </View>
-              <Text style={styles.brandName}>Hifzroom</Text>
-            </View>
+            <BrandLogo surface="dark" orientation="horizontal" width={150} height={48} />
             <View style={styles.topActions}>
               <Pressable
                 accessibilityRole="button"
@@ -323,17 +319,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  brandMark: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandMarkText: { color: COLORS.emerald, fontSize: 25, fontWeight: '900' },
-  brandName: { color: COLORS.white, fontSize: 19, fontWeight: '800' },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   bellButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   bellGlyph: { color: COLORS.white, fontSize: 29 },
