@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { AppIcon, type AppIconName } from '../../components/app-icon';
 import { BrandLogo } from '../../components/brand-logo';
+import { STUDENT_HOME_PREVIEW } from '../../data/home-preview-data';
 import { Alert,
   ImageBackground,
   Pressable,
@@ -96,6 +97,11 @@ function TaskCard({
 
 export default function StudentHomeScreen() {
   const router = useRouter();
+  const preview = __DEV__ ? STUDENT_HOME_PREVIEW : null;
+  const previewTasks = preview?.tasks ?? [
+    { id: 'review', title: 'مراجعة الحفظ', subtitle: 'نشاط مقترح', badge: 'ثبّت ما تعلمته', icon: 'book' as const, tone: 'gold' as const },
+    { id: 'recitation', title: 'التسميع', subtitle: 'نشاط مقترح', badge: 'اختبر تلاوتك', icon: 'mic' as const, tone: 'mint' as const },
+  ];
 
   return (
     <View style={styles.screen}>
@@ -128,13 +134,19 @@ export default function StudentHomeScreen() {
                 onPress={() => router.push('/(student)/profile')}
                 style={styles.avatar}
               >
-                <Text style={styles.avatarText}>ط</Text>
+                <AppIcon name="user" color={C.deep} size={23} />
               </Pressable>
             </View>
           </View>
 
           <View style={styles.heroCopy}>
-            <Text style={styles.greeting}>مرحبًا، يا بطل!</Text>
+            {preview ? (
+              <View style={styles.previewBadge}>
+                <AppIcon name="sparkles" color="#F6D778" size={13} />
+                <Text style={styles.previewBadgeText}>معاينة التصميم</Text>
+              </View>
+            ) : null}
+            <Text style={styles.greeting}>مرحبًا، {preview?.studentName ?? 'يا بطل'}!</Text>
             <Text style={styles.greetingSub}>خطوة جميلة أخرى في رحلتك مع القرآن</Text>
             <View style={styles.encouragement}>
               <Text style={styles.encouragementText}>كل آية تحفظها نورٌ لقلبك</Text>
@@ -144,13 +156,13 @@ export default function StudentHomeScreen() {
         </View>
 
         <View style={styles.metricsCard}>
-          <Metric name="trophy" label="مرحلة مكتملة" value="—" accent={C.gold} />
+          <Metric name="trophy" label="مرحلة مكتملة" value={preview ? String(preview.completedStages) : "—"} accent={C.gold} />
           <View style={styles.metricDivider} />
-          <Metric name="calendar" label="مهام هذا الأسبوع" value="—" accent={C.emerald} />
+          <Metric name="calendar" label="مهام هذا الأسبوع" value={preview ? String(preview.weeklyTasks) : "—"} accent={C.emerald} />
           <View style={styles.metricDivider} />
           <View style={styles.progressMetric}>
             <View style={styles.progressRing}>
-              <Text style={styles.progressValue}>—</Text>
+              <Text style={styles.progressValue}>{preview ? `${preview.progressPercent}%` : "—"}</Text>
             </View>
             <Text style={styles.metricLabel}>إنجازك</Text>
           </View>
@@ -176,13 +188,13 @@ export default function StudentHomeScreen() {
             </View>
             <View style={styles.pathArea}>
               
-              <View style={[styles.pathNode, styles.pathNodeOne]}><Text style={styles.nodeText}>1</Text></View>
-              <View style={[styles.pathNode, styles.pathNodeTwo]}><Text style={styles.nodeText}>2</Text></View>
-              <View style={[styles.pathNode, styles.pathNodeThree]}><Text style={styles.nodeText}>3</Text></View>
+              <View style={[styles.pathNode, styles.pathNodeOne]}><AppIcon name="check" color={C.white} size={18} strokeWidth={3} /></View>
+              <View style={[styles.pathNode, styles.pathNodeTwo]}><AppIcon name="check" color={C.white} size={18} strokeWidth={3} /></View>
+              <View style={[styles.pathNode, styles.pathNodeThree]}><AppIcon name="star" color={C.white} size={22} fill={C.white} /></View>
 
             </View>
             <View style={styles.currentStagePill}>
-              <Text style={styles.currentStageText}>مرحلتك الحالية</Text>
+              <Text style={styles.currentStageText}>{preview?.currentStage ?? "ابدأ رحلتك من الفاتحة"}</Text>
             </View>
           </ImageBackground>
         </View>
@@ -190,22 +202,17 @@ export default function StudentHomeScreen() {
         <View style={styles.section}>
           <SectionHeading title="ماذا ستنجز اليوم؟" />
           <View style={styles.tasksRow}>
-            <TaskCard
-              title="التسميع"
-              subtitle="نشاط مقترح"
-              badge="اختبر تلاوتك"
-              name="mic"
-              tone="mint"
-              onPress={() => router.push('/(student)/quran')}
-            />
-            <TaskCard
-              title="مراجعة الحفظ"
-              subtitle="نشاط مقترح"
-              badge="ثبّت ما تعلمته"
-              name="book"
-              tone="gold"
-              onPress={() => router.push('/(student)/journey')}
-            />
+            {previewTasks.map((task) => (
+              <TaskCard
+                key={task.id}
+                title={task.title}
+                subtitle={task.subtitle}
+                badge={task.badge}
+                name={task.icon}
+                tone={task.tone}
+                onPress={() => router.push(task.id === 'recitation' ? '/(student)/quran' : '/(student)/journey')}
+              />
+            ))}
           </View>
         </View>
 
@@ -215,7 +222,7 @@ export default function StudentHomeScreen() {
           </View>
           <View style={styles.messageCopy}>
             <Text style={styles.messageTitle}>رسالة من معلمك</Text>
-            <Text style={styles.messageBody}>لا توجد رسالة جديدة من معلمك حاليًا.</Text>
+            <Text style={styles.messageBody}>{preview?.teacherMessage ?? "لا توجد رسالة جديدة من معلمك حاليًا."}</Text>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -303,7 +310,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: C.deep, fontSize: 19, fontWeight: '900' },
+  previewBadge: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16, backgroundColor: '#FFFFFF20', borderWidth: 1, borderColor: '#FFFFFF35', marginBottom: 8 },
+  previewBadgeText: { color: '#F6EED8', fontSize: 10, fontWeight: '800' },
   heroCopy: { alignItems: 'flex-end', marginTop: 28, zIndex: 2 },
   greeting: { color: C.white, fontSize: 26, fontWeight: '900', textAlign: 'right' },
   greetingSub: { color: '#E0F2EA', fontSize: 13, marginTop: 7, textAlign: 'right' },
@@ -371,7 +379,7 @@ const styles = StyleSheet.create({
   pathNodeOne: { left: 16, top: 78 },
   pathNodeTwo: { left: 105, top: 49 },
   pathNodeThree: { left: 192, top: 17, backgroundColor: C.gold, width: 44, height: 44 },
-  nodeText: { color: C.white, fontSize: 13, fontWeight: '900' },
+
   journeyImage: { borderRadius: 28 },
   currentStagePill: { position: 'absolute', left: 18, bottom: 17, backgroundColor: '#F5D15E', borderRadius: 20, paddingHorizontal: 16, paddingVertical: 9, zIndex: 3 },
   currentStageText: { color: '#4C421E', fontSize: 12, fontWeight: '900' },
