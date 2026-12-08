@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import {
   Alert,
   Pressable,
@@ -11,6 +10,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { AppIcon, type AppIconName } from '../../components/app-icon';
 import { BrandLogo } from '../../components/brand-logo';
+import { TEACHER_HOME_PREVIEW } from '../../data/home-preview-data';
+import { TeacherIslamicArchitecture } from '../../components/teacher-islamic-architecture';
 
 const COLORS = {
   deep: '#064C40',
@@ -106,18 +107,15 @@ function QuickAction({
 export default function TeacherHomeScreen() {
   const router = useRouter();
 
-  // Keep the dashboard honest until real teacher endpoints are connected.
-  const metrics = useMemo<Metric[]>(
-    () => [
-      { icon: 'users', label: 'طالبًا', value: '—', accent: COLORS.emerald },
-      { icon: 'calendar', label: 'حلقات', value: '—', accent: COLORS.emerald },
-      { icon: 'check', label: 'مهام معلقة', value: '—', accent: COLORS.gold },
-      { icon: 'chart', label: 'معدل الإنجاز', value: '—', accent: COLORS.emerald },
-    ],
-    [],
-  );
-
-  const schedule: ScheduleItem[] = [];
+  // Synthetic values are restricted to Expo development preview only.
+  const preview = __DEV__ ? TEACHER_HOME_PREVIEW : null;
+  const metrics: Metric[] = preview?.metrics ?? [
+    { icon: 'users', label: 'طالبًا', value: '—', accent: COLORS.emerald },
+    { icon: 'calendar', label: 'حلقات', value: '—', accent: COLORS.emerald },
+    { icon: 'check', label: 'مهام معلقة', value: '—', accent: COLORS.gold },
+    { icon: 'chart', label: 'معدل الإنجاز', value: '—', accent: COLORS.emerald },
+  ];
+  const schedule: ScheduleItem[] = preview?.schedule ?? [];
 
   const openUnavailable = (feature: string) => {
     Alert.alert(feature, 'هذه الوحدة ستُفعّل عند اكتمال ربطها بخدمات المشروع.');
@@ -159,18 +157,18 @@ export default function TeacherHomeScreen() {
           </View>
 
           <View style={styles.heroCopy}>
-            <Text style={styles.greeting}>مرحبًا، أستاذنا</Text>
+            {preview ? (
+              <View style={styles.previewBadge}>
+                <AppIcon name="sparkles" color="#F6D778" size={13} />
+                <Text style={styles.previewBadgeText}>معاينة التصميم</Text>
+              </View>
+            ) : null}
+            <Text style={styles.greeting}>مرحبًا، الأستاذ {preview?.teacherName ?? ''}</Text>
             <Text style={styles.greetingSub}>نسأل الله أن يبارك في علمك وجهودك</Text>
           </View>
 
           <View pointerEvents="none" style={styles.architecture}>
-            <View style={styles.archDome} />
-            <View style={styles.archMinaretLeft} />
-            <View style={styles.archMinaretRight} />
-            <View style={styles.archBase} />
-          </View>
-          <View style={styles.heroPattern}>
-            <Text style={styles.patternGlyph}>۞　۞　۞　۞　۞</Text>
+            <TeacherIslamicArchitecture width={202} height={130} />
           </View>
         </View>
 
@@ -205,7 +203,7 @@ export default function TeacherHomeScreen() {
             ) : (
               <View style={styles.emptySchedule}>
                 <View style={styles.emptyIconWrap}>
-                  <Text style={styles.emptyIcon}>▦</Text>
+                  <AppIcon name="calendar" color={COLORS.emerald} size={19} />
                 </View>
                 <Text style={styles.emptyTitle}>لا توجد مواعيد مسجلة اليوم</Text>
                 <Text style={styles.emptyDescription}>
@@ -225,7 +223,7 @@ export default function TeacherHomeScreen() {
           <View style={styles.recitationCopy}>
             <Text style={styles.recitationTitle}>مركز التسميع والتقييم</Text>
             <Text style={styles.recitationSubtitle}>جلسات التسميع القادمة</Text>
-            <Text style={styles.recitationBody}>لا توجد جلسات تنتظر المراجعة حاليًا.</Text>
+            <Text style={styles.recitationBody}>{preview ? String(preview.upcomingRecitations) + ' جلسة خلال هذا الأسبوع' : 'لا توجد جلسات تنتظر المراجعة حاليًا.'}</Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push('/(teacher)/tasks')}
@@ -341,6 +339,8 @@ const styles = StyleSheet.create({
   },
   avatarText: { color: COLORS.deep, fontSize: 18, fontWeight: '800' },
   heroCopy: { alignItems: 'flex-end', marginTop: 24, zIndex: 2 },
+  previewBadge: { flexDirection: 'row-reverse', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16, backgroundColor: '#FFFFFF20', borderWidth: 1, borderColor: '#FFFFFF35', marginBottom: 8 },
+  previewBadgeText: { color: '#F6EED8', fontSize: 10, fontWeight: '800' },
   greeting: { color: COLORS.white, fontSize: 25, fontWeight: '900', textAlign: 'right' },
   greetingSub: {
     color: '#E2F3EC',
@@ -348,56 +348,7 @@ const styles = StyleSheet.create({
     marginTop: 7,
     textAlign: 'right',
   },
-  architecture: {
-    position: 'absolute',
-    left: 12,
-    bottom: 0,
-    width: 170,
-    height: 116,
-    opacity: 0.28,
-  },
-  archDome: {
-    position: 'absolute',
-    left: 50,
-    bottom: 25,
-    width: 60,
-    height: 60,
-    borderTopLeftRadius: 35,
-    borderTopRightRadius: 35,
-    backgroundColor: '#D5A943',
-  },
-  archMinaretLeft: {
-    position: 'absolute',
-    left: 18,
-    bottom: 16,
-    width: 10,
-    height: 82,
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
-    backgroundColor: '#E4D4A5',
-  },
-  archMinaretRight: {
-    position: 'absolute',
-    left: 132,
-    bottom: 16,
-    width: 10,
-    height: 82,
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
-    backgroundColor: '#E4D4A5',
-  },
-  archBase: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    width: 170,
-    height: 30,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    backgroundColor: '#D7E8D9',
-  },
-  heroPattern: { position: 'absolute', right: 15, bottom: 18, opacity: 0.12 },
-  patternGlyph: { color: COLORS.white, fontSize: 18 },
+  architecture: { position: 'absolute', left: 0, bottom: 0, width: 205, height: 130, opacity: 0.96 },
   metricsCard: {
     marginHorizontal: 16,
     marginTop: -19,
