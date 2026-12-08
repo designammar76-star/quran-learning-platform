@@ -1,0 +1,64 @@
+name: Import Hifzroom student illustration assets
+
+on:
+  push:
+    branches:
+      - feature/hifzroom-home-screens-integration
+    paths:
+      - "incoming/hifzroom-student-illustrations-import.zip"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hifzroom-student-illustrations-import
+  cancel-in-progress: false
+
+jobs:
+  import-illustrations:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout integration branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: feature/hifzroom-home-screens-integration
+          fetch-depth: 0
+
+      - name: Validate and extract illustration package
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="incoming/hifzroom-student-illustrations-import.zip"
+          test -s "$archive"
+
+          while IFS= read -r item; do
+            case "$item" in
+              apps/mobile/assets/illustrations/*) ;;
+              *) echo "Rejected unexpected archive path: $item"; exit 1 ;;
+            esac
+            case "$item" in
+              *../*|../*|*/..) echo "Rejected unsafe archive path: $item"; exit 1 ;;
+            esac
+          done < <(unzip -Z1 "$archive")
+
+          unzip -oq "$archive" -d "$RUNNER_TEMP/hifzroom-illustrations"
+          source="$RUNNER_TEMP/hifzroom-illustrations/apps/mobile/assets/illustrations"
+          test -s "$source/student/home/student-journey-landscape.jpg"
+          test -s "$source/source-originals/student-journey-landscape.png"
+          test -s "$source/asset-manifest.json"
+          test -s "$source/README.md"
+
+          mkdir -p apps/mobile/assets
+          cp -R "$source" apps/mobile/assets/illustrations
+          rm "$archive"
+          git diff --check
+
+      - name: Commit organized illustration assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/mobile/assets/illustrations incoming
+          git commit -m "Add Hifzroom student journey illustration assets"
+          git push origin HEAD:feature/hifzroom-home-screens-integration
