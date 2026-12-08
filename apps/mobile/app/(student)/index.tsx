@@ -3,6 +3,7 @@ import { AppIcon, type AppIconName } from '../../components/app-icon';
 import { BrandLogo } from '../../components/brand-logo';
 import { STUDENT_HOME_PREVIEW } from '../../data/home-preview-data';
 import { ProgressRing } from '../../components/progress-ring';
+import { PreviewBuildStamp } from '../../components/preview-build-stamp';
 import { Alert,
   ImageBackground,
   Pressable,
@@ -144,7 +145,7 @@ export default function StudentHomeScreen() {
             {preview ? (
               <View style={styles.previewBadge}>
                 <AppIcon name="sparkles" color="#F6D778" size={13} />
-                <Text style={styles.previewBadgeText}>معاينة التصميم</Text>
+                <PreviewBuildStamp />
               </View>
             ) : null}
             <Text style={styles.greeting}>مرحبًا، {preview?.studentName ?? 'يا بطل'}!</Text>
