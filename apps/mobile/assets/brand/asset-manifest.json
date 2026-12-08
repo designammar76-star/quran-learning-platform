@@ -1,0 +1,98 @@
+{
+  "name": "Hifzroom brand logo assets",
+  "version": "1.0.0",
+  "theme_mapping": {
+    "light": {
+      "horizontal": "light/hifzroom-logo-horizontal.png",
+      "vertical": "light/hifzroom-logo-vertical.png"
+    },
+    "dark": {
+      "horizontal": "dark/hifzroom-logo-horizontal.png",
+      "vertical": "dark/hifzroom-logo-vertical.png"
+    }
+  },
+  "processing": {
+    "source_originals": "Unmodified user-provided PNG files are preserved in source-originals/.",
+    "app_variants": "Transparent margins are trimmed, a 3% transparent safety margin is added, and images are resampled with Lanczos to app-appropriate maximum dimensions. RGBA PNG is retained; no palette reduction or lossy compression is used.",
+    "horizontal_max_dimension_px": 1100,
+    "vertical_max_dimension_px": 720
+  },
+  "assets": [
+    {
+      "source_file": "Horizontal_logo_1.png",
+      "source_sha256": "3c9d4d108639961ecfeeb2746beb564315ffea1eb481d07e979a88e9c664ba83",
+      "source_dimensions": [
+        3264,
+        1836
+      ],
+      "theme": "light",
+      "orientation": "horizontal",
+      "app_file": "light/hifzroom-logo-horizontal.png",
+      "app_dimensions": [
+        1100,
+        336
+      ],
+      "app_sha256": "5328706d152b38e74b3757b6e56648e7e3c016424254e44b035747946444b2cf",
+      "source_bytes": 720725,
+      "app_bytes": 131089,
+      "has_alpha": true
+    },
+    {
+      "source_file": "vertical_logo_1.png",
+      "source_sha256": "bc1cdeea05ca465ba6ecbe8b825cfcf3c3a6b05b07cb8131f6e88141455fb2cb",
+      "source_dimensions": [
+        3264,
+        3264
+      ],
+      "theme": "light",
+      "orientation": "vertical",
+      "app_file": "light/hifzroom-logo-vertical.png",
+      "app_dimensions": [
+        717,
+        720
+      ],
+      "app_sha256": "7420d62aa7e5c424f9cfc4172f54fbdc89ccf927ef50e8551a8331445176f42f",
+      "source_bytes": 1911451,
+      "app_bytes": 243521,
+      "has_alpha": true
+    },
+    {
+      "source_file": "Horizontal_logo_2.png",
+      "source_sha256": "7223f76bcf5c11c5d63ba07343b3c9b7d0a4cd352ef6d5dbb7028d006753d42e",
+      "source_dimensions": [
+        3264,
+        1836
+      ],
+      "theme": "dark",
+      "orientation": "horizontal",
+      "app_file": "dark/hifzroom-logo-horizontal.png",
+      "app_dimensions": [
+        1100,
+        336
+      ],
+      "app_sha256": "7139613585ba5db1155307aef5700ba1256de694ef9df14adfb4fed63e463af6",
+      "source_bytes": 718932,
+      "app_bytes": 127631,
+      "has_alpha": true
+    },
+    {
+      "source_file": "Vertical_logo_2.png",
+      "source_sha256": "7d6746f2a87f8f9c6d114ca13594337e6e5234f5184201e969f7b20d514bbf58",
+      "source_dimensions": [
+        3264,
+        3264
+      ],
+      "theme": "dark",
+      "orientation": "vertical",
+      "app_file": "dark/hifzroom-logo-vertical.png",
+      "app_dimensions": [
+        717,
+        720
+      ],
+      "app_sha256": "50f8656d7a3a58e5d0bc30135ef7f7b3e5e4aab761ce1b1d4f780fde7f94a53a",
+      "source_bytes": 1843082,
+      "app_bytes": 239770,
+      "has_alpha": true
+    }
+  ]
+}
