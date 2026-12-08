@@ -1,0 +1,1 @@
+Retry the validated Hifzroom student illustration import after allowing normal ZIP directory entries.
