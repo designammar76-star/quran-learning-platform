@@ -1,17 +1,9 @@
 name: Hifzroom UI quality
 
 on:
-  push:
-    branches: [feature/hifzroom-home-screens-integration]
-    paths:
-      - "apps/mobile/**"
-      - "packages/**"
-      - "docs/04-design/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/hifzroom-ui-quality.yml"
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "apps/mobile/**"
       - "packages/**"
@@ -22,14 +14,14 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: hifzroom-ui-quality-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  mobile-typecheck:
+  quality:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout pull request branch
@@ -44,23 +36,22 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Resolve workspace lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
       - name: Install exact locked dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Typecheck all workspaces
-        run: npm run typecheck
+      - name: Validate foundation, security, and workspace types
+        run: npm run check
 
-      - name: Commit synchronized lockfile when dependencies changed
+      - name: Run automated regression tests
+        run: npm test
+
+      - name: Build API and shared contracts
+        run: npm run build
+
+      - name: Export Android JavaScript bundle when illustration asset is present
+        if: ${{ hashFiles('apps/mobile/assets/illustrations/student/home/student-journey-landscape.jpg') != '' }}
         shell: bash
         run: |
           set -euo pipefail
-          if ! git diff --quiet -- package-lock.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package-lock.json
-            git commit -m "chore: sync lockfile for Hifzroom UI dependencies"
-            git push origin "HEAD:${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
-          fi
+          cd apps/mobile
+          npx expo export --platform android --output-dir "$RUNNER_TEMP/hifzroom-expo-export"
