@@ -55,6 +55,7 @@ type AppIconProps = {
   size?: number;
   color?: string;
   strokeWidth?: number;
+  fill?: string;
 };
 
 export function AppIcon({
@@ -62,7 +63,8 @@ export function AppIcon({
   size = 22,
   color = '#087C68',
   strokeWidth = 2,
+  fill,
 }: AppIconProps) {
   const IconComponent = ICONS[name];
-  return <IconComponent size={size} color={color} strokeWidth={strokeWidth} />;
+  return <IconComponent size={size} color={color} strokeWidth={strokeWidth} fill={fill} />;
 }
