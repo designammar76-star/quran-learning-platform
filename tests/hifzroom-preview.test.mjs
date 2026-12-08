@@ -64,7 +64,7 @@ test('preview launcher verifies repository, remote branch, and exact source comm
   assert.match(launcher, /feature\/hifzroom-home-screens-integration/);
   assert.match(launcher, /git remote get-url origin/);
   assert.match(launcher, /git rev-parse "origin\/\$EXPECTED_BRANCH"/);
-  assert.match(launcher, /LOCAL_SHA.*REMOTE_SHA/);
+  assert.match(launcher, /\[\[ "\$LOCAL_SHA" == "\$REMOTE_SHA" \]\]/);
   assert.match(launcher, /git status --porcelain/);
   assert.match(launcher, /EXPO_PUBLIC_HIFZROOM_PREVIEW_ID/);
   assert.match(launcher, /--clear --port "\$PREVIEW_PORT" --localhost/);
