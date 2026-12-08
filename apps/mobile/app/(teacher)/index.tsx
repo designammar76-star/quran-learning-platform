@@ -38,6 +38,7 @@ type ScheduleItem = {
   time: string;
   title: string;
   activity: string;
+  tone?: 'mint' | 'gold';
 };
 
 function SectionTitle({
