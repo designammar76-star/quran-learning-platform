@@ -192,7 +192,7 @@ export default function TeacherHomeScreen() {
               schedule.map((item, index) => (
                 <View key={item.id} style={styles.scheduleRow}>
                   <Text style={styles.scheduleTime}>{item.time}</Text>
-                  <View style={styles.scheduleInfo}>
+                  <View style={[styles.scheduleInfo, item.tone === "gold" && styles.scheduleInfoGold]}>
                     <Text style={styles.scheduleName}>{item.title}</Text>
                     <Text style={styles.scheduleActivity}>{item.activity}</Text>
                   </View>
@@ -419,6 +419,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     paddingVertical: 8,
   },
+  scheduleInfoGold: { backgroundColor: '#FFF3D7' },
   scheduleName: { color: COLORS.text, fontSize: 13, fontWeight: '800' },
   scheduleActivity: { color: COLORS.secondary, fontSize: 11, marginTop: 2 },
   rowChevron: { color: COLORS.emerald, fontSize: 24, width: 22, textAlign: 'center' },
