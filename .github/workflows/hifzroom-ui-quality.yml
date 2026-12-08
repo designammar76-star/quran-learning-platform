@@ -41,6 +41,9 @@ jobs:
       - name: Synchronize workspace lockfile
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
+      - name: Validate safe Expo preview launcher syntax
+        run: bash -n scripts/dev/preview-hifzroom.sh
+
       - name: Install exact locked dependencies
         run: npm ci --no-audit --no-fund
 
