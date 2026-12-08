@@ -2,7 +2,6 @@ import { Tabs } from 'expo-router';
 
 const COLORS = {
   emerald: '#087C68',
-  deep: '#064C40',
   muted: '#75847E',
   border: '#E2ECE7',
   white: '#FFFFFF',
@@ -32,10 +31,11 @@ export default function TeacherLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'الرئيسية', tabBarLabel: 'الرئيسية' }} />
-      <Tabs.Screen name="classrooms" options={{ title: 'الغرف', tabBarLabel: 'الحلقات' }} />
       <Tabs.Screen name="students" options={{ title: 'الطلاب', tabBarLabel: 'الطلاب' }} />
-      <Tabs.Screen name="tasks" options={{ title: 'المهام', tabBarLabel: 'المهام' }} />
+      <Tabs.Screen name="classrooms" options={{ title: 'الحلقات', tabBarLabel: 'الحلقات' }} />
+      <Tabs.Screen name="recitations" options={{ title: 'التسميع', tabBarLabel: 'التسميع' }} />
       <Tabs.Screen name="profile" options={{ title: 'حسابي', tabBarLabel: 'حسابي' }} />
+      <Tabs.Screen name="tasks" options={{ href: null }} />
     </Tabs>
   );
 }
