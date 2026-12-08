@@ -192,7 +192,7 @@ export default function TeacherHomeScreen() {
           <SectionTitle
             title="جدول اليوم"
             action="عرض الكل"
-            onAction={() => router.push('/(teacher)/tasks')}
+            onAction={() => router.push('/(teacher)/recitations')}
           />
           <View style={styles.scheduleCard}>
             {schedule.length ? (
