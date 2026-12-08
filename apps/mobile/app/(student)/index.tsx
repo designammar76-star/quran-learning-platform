@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { BrandLogo } from '../../components/brand-logo';
 import { Alert,
   Pressable,
   ScrollView,
@@ -109,10 +110,7 @@ export default function StudentHomeScreen() {
           <View pointerEvents="none" style={styles.heroLeafTwo} />
 
           <View style={styles.topBar}>
-            <View style={styles.brand}>
-              <View style={styles.brandMark}><Text style={styles.brandMarkText}>H</Text></View>
-              <Text style={styles.brandName}>Hifzroom</Text>
-            </View>
+            <BrandLogo surface="dark" orientation="horizontal" width={150} height={48} />
             <View style={styles.topActions}>
               <Pressable
                 accessibilityRole="button"
@@ -292,17 +290,6 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '48deg' }],
   },
   topBar: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 9 },
-  brandMark: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    backgroundColor: C.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandMarkText: { color: C.emerald, fontSize: 26, fontWeight: '900' },
-  brandName: { color: C.white, fontSize: 19, fontWeight: '900' },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 13 },
   notificationButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   avatar: {
