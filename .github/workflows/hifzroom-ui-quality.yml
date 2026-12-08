@@ -6,6 +6,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "apps/mobile/**"
+      - "scripts/dev/**"
+      - "tests/**"
       - "packages/**"
       - "docs/04-design/**"
       - "package.json"
