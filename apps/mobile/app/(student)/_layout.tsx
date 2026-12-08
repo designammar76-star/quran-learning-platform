@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Text } from 'react-native';
+import { Text, type TextStyle } from 'react-native';
 
 const COLORS = {
   emerald: '#087C68',
@@ -8,7 +8,7 @@ const COLORS = {
   white: '#FFFFFF',
 };
 
-function TabGlyph({ symbol, color }: { symbol: string; color: string }) {
+function TabGlyph({ symbol, color }: { symbol: string; color: NonNullable<TextStyle['color']> }) {
   return <Text style={{ color, fontSize: 21, fontWeight: '800' }}>{symbol}</Text>;
 }
 
