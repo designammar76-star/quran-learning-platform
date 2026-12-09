@@ -58,7 +58,7 @@ test('Hifzroom home visual system and preview fixtures are retained', () => {
 test('native build setup is pinned and signing files stay outside the source tree', () => {
   const bootstrap = read('scripts/native/bootstrap-android-project.sh');
   const configure = read('scripts/native/configure-android-project.mjs');
-  assert.match(bootstrap, /@react-native\/community\/cli/);
+  assert.match(bootstrap, /@react-native-community\/cli/);
   assert.match(bootstrap, /0\.88\.2/);
   assert.match(configure, /\.android\/debug\.keystore/);
   assert.match(configure, /\.\.\/\.\.\/\.\.\/\.\.\/node_modules/);
@@ -93,5 +93,6 @@ test('native CLI Metro, Babel, TypeScript, and app configuration are wired', () 
 test('source preview label does not depend on Expo public environment variables', () => {
   const stamp = read('apps/mobile/components/preview-build-stamp.tsx');
   assert.match(stamp, /NATIVE PREVIEW/);
-  assert.doesNotMatch(stamp, /EXPO_PUBLIC|from ['\"]expo(?:-|\\/|['\"])/i);
+  assert.doesNotMatch(stamp, /EXPO_PUBLIC/);
+  assert.doesNotMatch(stamp, /from ['"]expo/);
 });
