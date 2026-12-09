@@ -2,7 +2,7 @@
 
 مستودع Hifzroom هو مشروع monorepo لتطبيق تعلم القرآن للطلاب والمعلمين، مع API وعقود مشتركة ووثائق المنتج والسياسات والجودة.
 
-> **الحالة الحالية:** التأسيس التقني موجود، وتصميم الشاشة الرئيسية للطالب والمعلم قيد المراجعة على فرع التكامل. بعض البيانات في Expo تجريبية ومحصورة في وضع التطوير. تسجيل الدخول، قاعدة البيانات، الرسائل، الجدولة، والتسميع الحي ليست خدمات إنتاج مكتملة بعد. لا تُنشأ APK/AAB في المرحلة الحالية.
+> **الحالة الحالية:** واجهتا Hifzroom للطالب والمعلم معتمدتان في `main` كخط أساس بصري. استكمال بقية الشاشات وربط الوظائف الخلفية ما زال قيد التنفيذ. بعض البيانات في Expo تجريبية ومحصورة في وضع التطوير. تسجيل الدخول، قاعدة البيانات، الرسائل، الجدولة، والتسميع الحي ليست خدمات إنتاج مكتملة بعد. لا تُنشأ APK/AAB في المرحلة الحالية.
 
 ## 1. هوية المنتج وقراراته
 
@@ -56,26 +56,17 @@ Quran-Learning-Platform/
 
 ## 4. مصدر الحقيقة للواجهات
 
-فرع المعاينة الحالي:
-
-`feature/hifzroom-home-screens-integration`
-
-أما `main` فيحتوي حتى الآن على بعض الشاشات التأسيسية القديمة إلى حين مراجعة PR #17 واعتماد الواجهات. لذلك لا تستخدم `main` لمعاينة تصميم Hifzroom الحالي.
+فرع المصدر المعتمد للتطوير والمعاينة هو `main`. أصبحت واجهتا Hifzroom الحالية هي خط الأساس المعتمد بعد دمج PR #17.
 
 ### طريقة التشغيل الوحيدة المعتمدة عبر Expo Go
 
-إذا كانت نسختك المحلية على `main`، انتقل أولًا إلى فرع المعاينة بعد التأكد من أن `git status --short` لا يعرض تعديلات محلية:
+تأكد من تحديث نسختك المحلية إلى `main` بعد فحص التعديلات المحلية:
 
 ```bash
-git fetch --prune origin "+refs/heads/feature/hifzroom-home-screens-integration:refs/remotes/origin/feature/hifzroom-home-screens-integration"
-
-if git show-ref --verify --quiet refs/heads/feature/hifzroom-home-screens-integration; then
-  git switch feature/hifzroom-home-screens-integration
-else
-  git switch --track -c feature/hifzroom-home-screens-integration origin/feature/hifzroom-home-screens-integration
-fi
-
-git pull --ff-only origin feature/hifzroom-home-screens-integration
+git status --short
+git fetch origin main
+git switch main
+git pull --ff-only origin main
 ```
 
 من جذر مجلد Git شغّل أمر المعاينة الوحيد:
@@ -201,7 +192,7 @@ GitHub Actions ينفذ:
 
 ## 10. قواعد هندسية ثابتة
 
-- لا تدمج الواجهة في main قبل مراجعة المستخدم.
+- كل تعديل واجهة يمر عبر Pull Request وفحوص CI، ثم يدمج في `main` بعد مراجعة التصميم المطلوبة.
 - لا تعتبر نجاح TypeScript أو Metro دليلًا على تطابق المعاينة البصرية؛ تحقق من ختم Commit الظاهر على الهاتف.
 - لا تستخدم بيانات تجريبية في الإنتاج.
 - لا تعتمد على إخفاء الأزرار لحماية الصلاحيات؛ الخادم هو مصدر التحقق.
