@@ -61,7 +61,7 @@ test('root npm mobile preview command uses the guarded Hifzroom launcher only', 
 
 test('preview launcher verifies repository, remote branch, and exact source commit', () => {
   const launcher = read('scripts/dev/preview-hifzroom.sh');
-  assert.match(launcher, /feature\/hifzroom-home-screens-integration/);
+  assert.match(launcher, /main/);
   assert.match(launcher, /git remote get-url origin/);
   assert.match(launcher, /git rev-parse "origin\/\$EXPECTED_BRANCH"/);
   assert.match(launcher, /\[\[ "\$LOCAL_SHA" == "\$REMOTE_SHA" \]\]/);
