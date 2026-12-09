@@ -184,7 +184,7 @@ export function PreviewMetric({
 }: {
   label: string;
   value: string;
-  icon: 'users' | 'book' | 'calendar' | 'check' | 'chart' | 'clock' | 'trophy';
+  icon: 'users' | 'book' | 'calendar' | 'check' | 'chart' | 'clock' | 'trophy' | 'clipboard';
   tone?: 'green' | 'gold';
 }) {
   return (
@@ -238,7 +238,7 @@ export function PreviewRow({
 }: {
   label: string;
   value: string;
-  icon?: 'calendar' | 'clock' | 'users' | 'book' | 'shield' | 'bell' | 'settings';
+  icon?: 'calendar' | 'clock' | 'users' | 'book' | 'shield' | 'bell' | 'settings' | 'check';
 }) {
   return (
     <View style={styles.row}>
