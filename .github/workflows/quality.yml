@@ -196,7 +196,7 @@ jobs:
           grep -Fq 'Gradle 9.4.1' <<< "$GRADLE_OUTPUT"
           grep -Eq 'Launcher JVM:[[:space:]]*17([.]|[+]|$)' <<< "$GRADLE_OUTPUT"
 
-          # Resolve and configure AGP, Kotlin, React Native Gradle plugin and Android SDK
+          # Resolve and configure AGP, Kotlin, React Native Gradle plugin and Android SDK (spacing-tolerant JVM preflight)
           # before the expensive assembleDebug task starts.
           (cd apps/mobile/android && ./gradlew --no-daemon help)
 
