@@ -1,46 +1,54 @@
-Quran Learning Platform — File Manifest v0.1.2
+Hifzroom — Source Manifest
+Scope: integration/native-app-account-flow
+Status date: 2026-12-09
 
-ROOT
-- README_AR.md: Arabic project guide, decisions, limitations, and Termux setup.
-- package.json: npm workspace orchestration, validation, testing, build, and API smoke-test commands.
-- package-lock.json: locked workspace dependency resolution (npm ci).
-- .env.example: root environment template; placeholders only.
-- .nvmrc: reference Node.js version.
-- .npmrc: enforces declared Node.js engine compatibility during npm installation.
-- BUILD-PROVENANCE.txt: local source snapshot provenance and verification limits for this handoff.
+## Product and mobile application
+- apps/mobile: React Native 0.88.2 + React Native Community CLI 20.2 + TypeScript.
+- apps/mobile/App.tsx: native stack and role-based bottom-tab navigation.
+- apps/mobile/screens: entry, email authentication, account setup, pending state, internal design preview, student and teacher screens.
+- apps/mobile/components: Hifzroom identity, UI primitives, progress visualizations, and local preview components.
+- apps/mobile/android: native Android Gradle project; applicationId com.hifzroom.app.
+- apps/mobile/src/auth: Supabase email/password, PKCE callback handling, and native secure session storage.
+- apps/mobile/src/api: authenticated account-linking and readiness requests to the NestJS API.
+- apps/mobile/src/config/runtime-config.ts: public mobile runtime configuration, generated temporarily by build scripts.
+- Design-preview fixtures are local synthetic data. They are enabled only by an explicit internal preview build flag and are forbidden in production configuration.
 
-APPS
-- apps/mobile: React Native 0.88.2 + Community CLI + TypeScript + React Navigation 7 native screens and tabs.
-- apps/api: NestJS 12 starter API, health endpoint, and feature module boundaries.
-- packages/contracts: shared TypeScript contracts foundation.
+## Backend and database
+- apps/api: NestJS API with Supabase identity verification, platform account linking, onboarding gates, readiness checks, platform access guard, and initial admin review routes.
+- apps/api/src/modules/admin: administrative review queue, guardian-consent review, and teacher verification decisions.
+- apps/api/scripts/bootstrap-first-admin.mjs: one-time command to link an existing, verified Supabase identity as the first platform administrator.
+- infra/database/001_initial_schema.sql: PostgreSQL base schema.
+- infra/database/migrations: incremental indexes and account lifecycle support.
+- apps/api/.env.example: server-side Supabase and PostgreSQL placeholders; onboarding remains disabled by default.
+- Admin review stores a reference to separately secured evidence; the source repository does not contain guardian identity documents or teacher verification documents.
 
-DOCUMENTATION
-- docs/00-product: vision, PRD, MVP scope, decisions, open decisions, glossary.
-- docs/01-architecture: system overview, domain model, permission matrix, API contract, realtime events, security baseline, data lifecycle.
-- docs/02-policies: privacy, terms, child safety, community, recordings/retention, teacher verification, reporting, parental consent. All are drafts/requirements, not legal advice or publish-ready policies.
-- docs/03-scenarios: student, teacher, classroom/messaging, memorization, tasks/assessments, incident reporting, onboarding, room reconnection.
-- docs/04-design: design system and screen specifications.
-- docs/05-quality-ops: testing strategy, Termux runbook, release checklist, environment variables, backup/restore.
-- docs/06-implementation: staged roadmap, definition of done, v0.1.2 execution record, and SEI Engine v0.3.0 package-validation record.
+## Build, tests, and CI
+- scripts/native: Android project bootstrap, Gradle path normalization, and external debug keystore creation.
+- scripts/mobile/bundle-android.mjs: runtime configuration validation and Metro JavaScript bundling.
+- scripts/mobile/build-android-apk.mjs: gated internal arm64 Debug APK build, embedded-bundle verification, application ID check, debug-signature verification, SHA-256, and provenance manifest.
+- .github/workflows/android-native-preview.yml: automated source, security, PostgreSQL integration, TypeScript, regression, API/contracts build, and Metro gates on the integration branch.
+- .github/workflows/quality.yml: manual quality workflow with an optional, explicit internal preview APK build; artifact retention is seven days.
+- tests: foundation, native navigation, runtime configuration, Supabase auth, account onboarding/readiness, admin review, first-admin bootstrap, PostgreSQL integration, and APK build guard tests.
+- package.json / package-lock.json: npm workspace commands and locked dependency graph.
 
-DATABASE / INFRA
-- infra/database/001_initial_schema.sql: initial PostgreSQL schema (not yet wired to API); message-media check constraints are aligned to media_asset_id.
-- infra/database/seeds/journey-stage-map.json: canonical 114-stage sequence.
-- infra/database/seeds/journey-stage-map.csv: spreadsheet-friendly equivalent.
-- infra/database/seeds/001_journey_stages.sql: SQL seed; requires approved quran_surahs metadata to be inserted first.
-- infra/docker-compose.yml: optional Docker development configuration for environments that support Docker.
+## Documentation
+- docs/00-product: product scope and accepted decisions.
+- docs/01-architecture: architecture, API contracts, permissions, security, and lifecycle.
+- docs/02-policies: child safety, parental consent, teacher verification, privacy, and retention requirements (draft requirements, not legal advice).
+- docs/03-scenarios: account creation, learning, classrooms, messaging, assessment, and incident flows.
+- docs/04-design: Hifzroom design system and screen specifications.
+- docs/05-quality-ops: test strategy, Termux runbook, release checklist, environment configuration.
+- docs/06-implementation: roadmap, definition of done, engineering baseline, and admin account review runbook.
 
-SCRIPTS
-- scripts/check-environment.sh: checks supported Node.js line and workspace files.
-- scripts/termux-install.sh: installs workspace dependencies and creates API env file.
-- scripts/validate-foundation.mjs: validates required files, JSON, stage map parity, and SQL media constraints.
-- scripts/check-release-safety.mjs: blocks local environment files and private signing material from source packages.
-- scripts/smoke-api.mjs: starts the built API and checks health, security headers, and CORS behavior.
-- tests/foundation.test.mjs: protects journey data, database invariants, ignored local environment handling, release safety, and native application configuration.
-- .github/workflows/quality.yml: locked Node.js CI checks, builds, smoke tests, and source artifact generation.
-
-IMPORTANT LIMITATIONS
-- This is a foundation package, not a production-ready service.
-- Authentication, database connectivity, real messaging, WebSockets, audio upload/playback, and final Quran text integration are not implemented.
-- Policy files require legal and child-safety review for each target jurisdiction.
-- The committed package-lock.json is authoritative. Use npm ci for reproducible installs; do not regenerate the lockfile unless dependency changes are intentional and reviewed.
+## Current limitations — do not overstate readiness
+- Supabase, API, and PostgreSQL are not claimed to be deployed as a connected production environment.
+- HIFZROOM_ACCOUNT_ONBOARDING_ENABLED and server ACCOUNT_ONBOARDING_ENABLED remain false by default; live signup must not be enabled without target-country safeguarding decisions and deployed review operations.
+- A first platform administrator must be bootstrapped operationally using an existing verified Supabase identity.
+- There is no graphical admin dashboard yet; review is via protected admin API routes.
+- Guardian-consent evidence must be verified and stored in a separate secured system; the API records only a reference and review metadata.
+- No independent parent account exists in the current product scope.
+- Real classroom messaging, WebSockets, audio recording/upload/playback, and private media storage are not claimed complete.
+- Quran text display remains gated on a vetted source, script, font, and license.
+- The internal APK is debug-signed, arm64-only, uses local preview fixtures, and contains no live service configuration. It is not a production or public distribution package.
+- APK build success does not prove installation, runtime stability, account signup, or operation on a physical Android device.
+- Policy documents require legal and child-safety review in each target jurisdiction before public launch.

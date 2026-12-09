@@ -11,6 +11,9 @@ react {
     reactNativeDir = file("../../../../node_modules/react-native")
     codegenDir = file("../../../../node_modules/@react-native/codegen")
     cliFile = file("../../../../node_modules/react-native/cli.js")
+    // Build an offline-installable APK only when the internal preview workflow opts in.
+    // Normal developer debug builds continue to use Metro.
+    debuggableVariants = System.getenv("HIFZROOM_EMBED_JS_BUNDLE") == "true" ? [] : ["debug", "debugOptimized"]
 
     /* Folders */
     //   The root of your project, i.e. where "package.json" lives. Default is '../..'

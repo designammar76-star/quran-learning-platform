@@ -1,6 +1,12 @@
 name: Native platform and API quality
 on:
   workflow_dispatch:
+    inputs:
+      build_internal_preview_apk:
+        description: Build the internal arm64 visual-preview APK (no services or real accounts)
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -9,7 +15,7 @@ concurrency:
 jobs:
   quality:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -34,3 +40,78 @@ jobs:
             --bundle-output "$RUNNER_TEMP/hifzroom.android.bundle" \
             --assets-dest "$RUNNER_TEMP/hifzroom-assets"
           test -s "$RUNNER_TEMP/hifzroom.android.bundle"
+
+      - name: Set up Java for Android Gradle
+        if: ${{ inputs.build_internal_preview_apk && github.ref == 'refs/heads/integration/native-app-account-flow' }}
+        uses: actions/setup-java@60d2c8e17ef7d5b15559388ab6e3266c0092e942
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Install Android SDK packages
+        if: ${{ inputs.build_internal_preview_apk && github.ref == 'refs/heads/integration/native-app-account-flow' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDK_MANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$SDK_MANAGER" ]]; then
+            echo "Android SDK manager was not found under $SDK_ROOT." >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          set +o pipefail
+          yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+          set -o pipefail
+          "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006"
+
+      - name: Guard internal preview build branch
+        if: ${{ inputs.build_internal_preview_apk }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/integration/native-app-account-flow" || {
+            echo "Internal preview APKs may only be built from integration/native-app-account-flow." >&2
+            exit 1
+          }
+
+      - name: Build and verify internal preview APK
+        if: ${{ inputs.build_internal_preview_apk && github.ref == 'refs/heads/integration/native-app-account-flow' }}
+        env:
+          NODE_ENV: test
+          HIFZROOM_DESIGN_PREVIEW: 'true'
+          HIFZROOM_ACCOUNT_ONBOARDING_ENABLED: 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/native/bootstrap-android-project.sh
+          npm run build:mobile:apk
+
+      - name: Upload internal preview APK and provenance
+        if: ${{ inputs.build_internal_preview_apk && github.ref == 'refs/heads/integration/native-app-account-flow' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Hifzroom-internal-preview-arm64-${{ github.sha }}
+          path: |
+            artifacts/hifzroom-internal-preview/hifzroom-internal-preview-arm64.apk
+            artifacts/hifzroom-internal-preview/manifest.json
+            artifacts/hifzroom-internal-preview/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+      - name: Publish preview APK build summary
+        if: ${{ inputs.build_internal_preview_apk && github.ref == 'refs/heads/integration/native-app-account-flow' }}
+        shell: bash
+        run: |
+          {
+            echo "## Hifzroom internal Android preview"
+            cat artifacts/hifzroom-internal-preview/manifest.json
+            echo
+            echo "This APK is debug-signed, arm64-only, uses local preview fixtures, and has no live account services."
+            echo "Device installation and runtime behavior still require manual verification."
+          } >> "$GITHUB_STEP_SUMMARY"

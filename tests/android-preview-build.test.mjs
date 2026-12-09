@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  validateInternalPreviewEnvironment,
+} from '../scripts/mobile/build-android-apk.mjs';
+
+const root = process.cwd();
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+
+function previewEnvironment(overrides = {}) {
+  return {
+    NODE_ENV: 'test',
+    HIFZROOM_DESIGN_PREVIEW: 'true',
+    HIFZROOM_ACCOUNT_ONBOARDING_ENABLED: 'false',
+    ...overrides,
+  };
+}
+
+test('internal preview APK requires explicit preview mode and no external services', () => {
+  const config = validateInternalPreviewEnvironment(previewEnvironment());
+  assert.equal(config.designPreviewEnabled, true);
+  assert.equal(config.accountOnboardingEnabled, false);
+  assert.equal(config.supabaseUrl, '');
+  assert.equal(config.supabasePublishableKey, '');
+  assert.equal(config.apiUrl, '');
+});
+
+test('internal preview APK refuses a disabled preview flag', () => {
+  assert.throws(
+    () => validateInternalPreviewEnvironment(previewEnvironment({
+      HIFZROOM_DESIGN_PREVIEW: 'false',
+    })),
+    /HIFZROOM_DESIGN_PREVIEW=true/,
+  );
+});
+
+test('internal preview APK refuses live services and account onboarding', () => {
+  assert.throws(
+    () => validateInternalPreviewEnvironment(previewEnvironment({
+      HIFZROOM_SUPABASE_URL: 'https://project.supabase.co',
+      HIFZROOM_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_public_test_key_123456789',
+      HIFZROOM_API_URL: 'https://api.example.com',
+    })),
+    /must not contain external service configuration/,
+  );
+  assert.throws(
+    () => validateInternalPreviewEnvironment(previewEnvironment({
+      HIFZROOM_ACCOUNT_ONBOARDING_ENABLED: 'true',
+    })),
+    /Account onboarding cannot be enabled/,
+  );
+});
+
+test('internal preview APK cannot be built as a production bundle', () => {
+  assert.throws(
+    () => validateInternalPreviewEnvironment({
+      ...previewEnvironment(),
+      NODE_ENV: 'production',
+      HIFZROOM_SUPABASE_URL: 'https://project.supabase.co',
+      HIFZROOM_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_public_test_key_123456789',
+      HIFZROOM_API_URL: 'https://api.example.com',
+    }),
+    /Design preview fixtures are forbidden in production builds/,
+  );
+});
+
+test('GitHub internal preview APK is restricted to the native integration branch', () => {
+  assert.throws(
+    () => validateInternalPreviewEnvironment(previewEnvironment({
+      GITHUB_REF: 'refs/heads/main',
+    })),
+    /only be built from integration\/native-app-account-flow/,
+  );
+});
+
+test('Gradle embeds Metro only for the explicit internal APK build', () => {
+  const gradle = read('apps/mobile/android/app/build.gradle');
+  const builder = read('scripts/mobile/build-android-apk.mjs');
+  assert.match(gradle, /HIFZROOM_EMBED_JS_BUNDLE/);
+  assert.match(gradle, /debuggableVariants\s*=/);
+  assert.match(builder, /HIFZROOM_EMBED_JS_BUNDLE:\s*'true'/);
+  assert.match(builder, /assembleDebug/);
+  assert.match(builder, /createBundleDebugJsAndAssets\/index\.android\.bundle/);
+});
+
+test('APK build verifies application id, debug signature, and SHA-256 provenance', () => {
+  const builder = read('scripts/mobile/build-android-apk.mjs');
+  assert.match(builder, /com\.hifzroom\.app/);
+  assert.match(builder, /aapt/);
+  assert.match(builder, /apksigner/);
+  assert.match(builder, /--verbose/);
+  assert.match(builder, /createHash\('sha256'\)/);
+  assert.match(builder, /manifest\.json/);
+  assert.match(builder, /SHA256SUMS\.txt/);
+  assert.match(builder, /deviceInstallationVerified:\s*false/);
+  assert.match(builder, /Android debug signing key/);
+});
+
+test('manual APK workflow requires explicit opt-in and is branch restricted', () => {
+  const workflow = read('.github/workflows/quality.yml');
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /build_internal_preview_apk:/);
+  assert.match(workflow, /default: false/);
+  assert.match(workflow, /refs\/heads\/integration\/native-app-account-flow/);
+  assert.match(workflow, /actions\/upload-artifact@/);
+  assert.match(workflow, /retention-days: 7/);
+  assert.match(workflow, /HIFZROOM_DESIGN_PREVIEW: 'true'/);
+  assert.match(workflow, /HIFZROOM_ACCOUNT_ONBOARDING_ENABLED: 'false'/);
+});
+
+test('root package exposes the native Android internal preview build command', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.scripts['build:mobile:apk'], 'node scripts/mobile/build-android-apk.mjs');
+});

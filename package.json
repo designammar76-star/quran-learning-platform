@@ -22,7 +22,8 @@
     "smoke:api": "node scripts/smoke-api.mjs",
     "build:mobile:bundle": "node scripts/mobile/bundle-android.mjs",
     "db:migrate": "npm --workspace apps/api run migrate",
-    "admin:bootstrap-first": "node apps/api/scripts/bootstrap-first-admin.mjs"
+    "admin:bootstrap-first": "node apps/api/scripts/bootstrap-first-admin.mjs",
+    "build:mobile:apk": "node scripts/mobile/build-android-apk.mjs"
   },
   "engines": {
     "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
