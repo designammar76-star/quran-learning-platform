@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-EXPECTED_BRANCH="feature/hifzroom-home-screens-integration"
+EXPECTED_BRANCH="main"
 EXPECTED_REMOTE_HTTPS="https://github.com/designammar76-star/quran-learning-platform"
 EXPECTED_REMOTE_SSH="git@github.com:designammar76-star/quran-learning-platform.git"
 EXPECTED_REMOTE_SSH_NO_SUFFIX="git@github.com:designammar76-star/quran-learning-platform"
@@ -34,7 +34,7 @@ if [[ -n "$(git status --porcelain)" ]]; then
   fail "The working tree contains local changes. Commit or stash them first; this launcher never overwrites local work."
 fi
 
-printf '[HIFZROOM PREVIEW] Fetching the approved UI integration branch...\n'
+printf '[HIFZROOM PREVIEW] Fetching the adopted Hifzroom main branch...\n'
 git fetch --prune origin "+refs/heads/$EXPECTED_BRANCH:refs/remotes/origin/$EXPECTED_BRANCH"
 
 CURRENT_BRANCH="$(git branch --show-current)"
