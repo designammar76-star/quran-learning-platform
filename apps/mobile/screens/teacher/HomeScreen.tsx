@@ -5,9 +5,11 @@ import {
   StyleSheet,
   Text,
   View,
+  StatusBar,
 } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { useRouter } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { TeacherTabParamList } from '../../navigation/types';
 import { AppIcon, type AppIconName } from '../../components/app-icon';
 import { BrandLogo } from '../../components/brand-logo';
 import { TEACHER_HOME_PREVIEW } from '../../data/home-preview-data';
@@ -107,9 +109,9 @@ function QuickAction({
 }
 
 export default function TeacherHomeScreen() {
-  const router = useRouter();
+  const navigation = useNavigation<BottomTabNavigationProp<TeacherTabParamList>>();
 
-  // Synthetic values are restricted to Expo development preview only.
+  // Synthetic values are restricted to native development preview only.
   const preview = __DEV__ ? TEACHER_HOME_PREVIEW : null;
   const metrics: Metric[] = preview?.metrics ?? [
     { icon: 'users', label: 'طالبًا', value: '—', accent: COLORS.emerald },
@@ -125,7 +127,7 @@ export default function TeacherHomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.deep} />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -150,7 +152,7 @@ export default function TeacherHomeScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="الملف الشخصي"
-                onPress={() => router.push('/(teacher)/profile')}
+                onPress={() => navigation.navigate('Profile')}
                 style={styles.avatar}
               >
                 <Text style={styles.avatarText}>م</Text>
@@ -187,7 +189,7 @@ export default function TeacherHomeScreen() {
           <SectionTitle
             title="جدول اليوم"
             action="عرض الكل"
-            onAction={() => router.push('/(teacher)/recitations')}
+            onAction={() => navigation.navigate('Recitations')}
           />
           <View style={styles.scheduleCard}>
             {schedule.length ? (
@@ -228,7 +230,7 @@ export default function TeacherHomeScreen() {
             <Text style={styles.recitationBody}>{preview ? String(preview.upcomingRecitations) + ' جلسة خلال هذا الأسبوع' : 'لا توجد جلسات تنتظر المراجعة حاليًا.'}</Text>
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push('/(teacher)/tasks')}
+              onPress={() => navigation.navigate('Tasks')}
               style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
             >
               <Text style={styles.primaryButtonText}>إدارة الجلسات　←</Text>
@@ -241,13 +243,13 @@ export default function TeacherHomeScreen() {
             icon="chart"
             label="تقارير الطلاب"
             tone="green"
-            onPress={() => router.push('/(teacher)/students')}
+            onPress={() => navigation.navigate('Students')}
           />
           <QuickAction
             icon="users"
             label="إدارة الحلقات"
             tone="gold"
-            onPress={() => router.push('/(teacher)/classrooms')}
+            onPress={() => navigation.navigate('Classrooms')}
           />
           <QuickAction
             icon="message"
@@ -259,7 +261,7 @@ export default function TeacherHomeScreen() {
             icon="settings"
             label="الإعدادات"
             tone="green"
-            onPress={() => router.push('/(teacher)/profile')}
+            onPress={() => navigation.navigate('Profile')}
           />
         </View>
       </ScrollView>

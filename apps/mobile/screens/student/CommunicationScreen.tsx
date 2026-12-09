@@ -1,4 +1,6 @@
-import { useRouter } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { StudentTabParamList } from '../../navigation/types';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '../../components/app-icon';
 import { BrandLogo } from '../../components/brand-logo';
@@ -15,7 +17,7 @@ const C = {
 };
 
 export default function StudentCommunicationScreen() {
-  const router = useRouter();
+  const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
 
   return (
     <View style={styles.screen}>
@@ -32,7 +34,7 @@ export default function StudentCommunicationScreen() {
         </Text>
         <Pressable
           accessibilityRole="button"
-          onPress={() => router.push('/(student)/classrooms')}
+          onPress={() => navigation.navigate('Classrooms')}
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}
         >
           <AppIcon name="book" color={C.white} size={16} />

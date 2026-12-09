@@ -1,6 +1,7 @@
-import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { RootStackParamList } from '../navigation/types';
+import { Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '../components/app-icon';
 import { BrandLogo } from '../components/brand-logo';
 import { PreviewBuildStamp } from '../components/preview-build-stamp';
@@ -64,11 +65,11 @@ function RoleCard({
 }
 
 export default function EntryScreen() {
-  const router = useRouter();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
+      <StatusBar barStyle="light-content" backgroundColor={C.deep} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <View pointerEvents="none" style={styles.heroGlow} />
@@ -107,7 +108,7 @@ export default function EntryScreen() {
             title="مساحة الطالب"
             description="تابع رحلة الحفظ، أنجز مهامك، واكتشف تقدمك يومًا بعد يوم."
             action="دخول واجهة الطالب"
-            onPress={() => router.replace('/(student)')}
+            onPress={() => navigation.replace('Student')}
           />
           <RoleCard
             kind="teacher"
@@ -115,7 +116,7 @@ export default function EntryScreen() {
             title="مساحة المعلم"
             description="أدر حلقاتك، تابع طلابك، ونظّم التسميع والتقييم."
             action="دخول واجهة المعلم"
-            onPress={() => router.replace('/(teacher)')}
+            onPress={() => navigation.replace('Teacher')}
           />
 
           <View style={styles.previewNotice}>

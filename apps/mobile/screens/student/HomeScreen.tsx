@@ -1,4 +1,6 @@
-import { useRouter } from 'expo-router';
+import { useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { StudentTabParamList } from '../../navigation/types';
 import { AppIcon, type AppIconName } from '../../components/app-icon';
 import { BrandLogo } from '../../components/brand-logo';
 import { STUDENT_HOME_PREVIEW } from '../../data/home-preview-data';
@@ -8,11 +10,11 @@ import { Alert,
   ImageBackground,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
 
 const C = {
   deep: '#064C40',
@@ -98,7 +100,7 @@ function TaskCard({
 }
 
 export default function StudentHomeScreen() {
-  const router = useRouter();
+  const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
   const preview = __DEV__ ? STUDENT_HOME_PREVIEW : null;
   const previewTasks = preview?.tasks ?? [
     { id: 'review', title: 'مراجعة الحفظ', subtitle: 'نشاط مقترح', badge: 'ثبّت ما تعلمته', icon: 'book' as const, tone: 'gold' as const },
@@ -107,7 +109,7 @@ export default function StudentHomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
+      <StatusBar barStyle="light-content" backgroundColor={C.deep} />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -133,7 +135,7 @@ export default function StudentHomeScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="حسابي"
-                onPress={() => router.push('/(student)/profile')}
+                onPress={() => navigation.navigate('Profile')}
                 style={styles.avatar}
               >
                 <AppIcon name="user" color={C.deep} size={23} />
@@ -183,7 +185,7 @@ export default function StudentHomeScreen() {
               <Text style={styles.journeyTitle}>رحلة الحفظ</Text>
               <Pressable
                 accessibilityRole="button"
-                onPress={() => router.push('/(student)/journey')}
+                onPress={() => navigation.navigate('Journey')}
                 style={styles.journeyDetails}
               >
                 <Text style={styles.journeyDetailsText}>عرض التفاصيل</Text>
@@ -231,7 +233,7 @@ export default function StudentHomeScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="فتح التواصل مع المعلم"
-            onPress={() => router.push('/(student)/communication')}
+            onPress={() => navigation.navigate('Communication')}
             style={styles.messageOpen}
           >
             <Text style={styles.messageOpenText}>←</Text>
