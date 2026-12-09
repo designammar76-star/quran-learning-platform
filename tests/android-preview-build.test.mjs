@@ -47,6 +47,9 @@ test('internal preview APK refuses live services and account onboarding', () => 
   assert.throws(
     () => validateInternalPreviewEnvironment(previewEnvironment({
       HIFZROOM_ACCOUNT_ONBOARDING_ENABLED: 'true',
+      HIFZROOM_SUPABASE_URL: 'https://project.supabase.co',
+      HIFZROOM_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_public_test_key_123456789',
+      HIFZROOM_API_URL: 'https://api.example.com',
     })),
     /Account onboarding must remain disabled/,
   );
