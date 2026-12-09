@@ -150,6 +150,19 @@ test('Hermes compiler resolves from the npm workspace root and matches React Nat
   assert.match(gradle, /hermesCompilerExecutable.*hermesc\.exe/);
 });
 
+test('Android toolchain pins match React Native 0.88.2 requirements', () => {
+  const gradle = read('apps/mobile/android/build.gradle');
+  const workflow = read('.github/workflows/quality.yml');
+
+  assert.match(gradle, /compileSdkVersion = 37/);
+  assert.match(gradle, /buildToolsVersion = "37\\.0\\.0"/);
+  assert.match(gradle, /kotlinVersion = "2\\.2\\.10"/);
+  assert.match(gradle, /ndkVersion = "28\\.2\\.13676358"/);
+  assert.match(workflow, /"platforms;android-37\\.0"/);
+  assert.match(workflow, /"build-tools;37\\.0\\.0"/);
+  assert.match(workflow, /"ndk;28\\.2\\.13676358"/);
+});
+
 test('Android CI uses the React Native 0.88 supported JDK baseline', () => {
   const workflow = read('.github/workflows/quality.yml');
   assert.match(workflow, /java-version:\s*"17"/);
