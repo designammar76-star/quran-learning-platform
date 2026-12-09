@@ -13,6 +13,31 @@ function read(file) {
   return fs.readFileSync(file, 'utf8');
 }
 
+function setGradleProperty(block, property, value) {
+  const lines = block.split('\n');
+  const matcher = new RegExp('^\\s*' + property + '\\s*=');
+  const output = [];
+  let inserted = false;
+
+  for (const line of lines) {
+    if (!matcher.test(line)) {
+      output.push(line);
+      continue;
+    }
+    if (!inserted) {
+      output.push('    ' + property + ' = ' + value);
+      inserted = true;
+    }
+  }
+
+  if (!inserted) {
+    const commentsStart = output.findIndex((line) => /^\s*\/\*/.test(line));
+    output.splice(commentsStart === -1 ? output.length : commentsStart, 0, '    ' + property + ' = ' + value);
+  }
+
+  return output.join('\n');
+}
+
 let settings = read(settingsPath);
 settings = settings.replace(
   /^\s*includeBuild\(["'][^"']*@react-native\/gradle-plugin["']\)\s*$/gm,
@@ -30,12 +55,16 @@ fs.writeFileSync(settingsPath, settings);
 
 let gradle = read(gradlePath);
 if (!gradle.includes('react {')) throw new Error('React Gradle block is missing.');
-gradle = gradle.replace('react {', `react {
-    root = file("../..")
-    reactNativeDir = file("../../../../node_modules/react-native")
-    codegenDir = file("../../../../node_modules/@react-native/codegen")
-    cliFile = file("../../../../node_modules/react-native/cli.js")
-`);
+const reactBlock = /react\s*\{([\s\S]*?)\n\}/;
+const match = gradle.match(reactBlock);
+if (!match) throw new Error('React Gradle block is missing.');
+
+let body = match[1];
+body = setGradleProperty(body, 'root', 'file("../..")');
+body = setGradleProperty(body, 'reactNativeDir', 'file("../../../../node_modules/react-native")');
+body = setGradleProperty(body, 'codegenDir', 'file("../../../../node_modules/@react-native/codegen")');
+body = setGradleProperty(body, 'cliFile', 'file("../../../../node_modules/react-native/cli.js")');
+gradle = gradle.replace(reactBlock, 'react {' + body + '\n}');
 gradle = gradle.replace(
   /storeFile file\(['"]debug\.keystore['"]\)/g,
   'storeFile file("\u0024{System.getProperty(\'user.home\')}/.android/debug.keystore")',
@@ -57,11 +86,16 @@ if (fs.existsSync(manifestPath)) {
 for (const required of [
   'applicationId "com.hifzroom.app"',
   'namespace "com.hifzroom.app"',
-  '../../../../node_modules/react-native',
-  '../../../../node_modules/@react-native/codegen',
+  'reactNativeDir = file("../../../../node_modules/react-native")',
+  'codegenDir = file("../../../../node_modules/@react-native/codegen")',
+  'cliFile = file("../../../../node_modules/react-native/cli.js")',
   '/.android/debug.keystore',
 ]) {
   if (!read(gradlePath).includes(required)) throw new Error('Missing Gradle setting: ' + required);
+}
+for (const property of ['root', 'reactNativeDir', 'codegenDir', 'cliFile']) {
+  const matches = read(gradlePath).match(new RegExp('^\\s*' + property + '\\s*=', 'gm')) ?? [];
+  if (matches.length !== 1) throw new Error('Expected exactly one React Gradle property: ' + property);
 }
 if (fs.existsSync(repoKey)) throw new Error('Signing material must remain outside Git.');
 console.log('Native Gradle paths and Android package validated.');
