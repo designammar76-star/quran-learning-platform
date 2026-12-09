@@ -9,7 +9,7 @@ permissions:
   actions: read
 concurrency:
   group: hifzroom-native-apk-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   build-preview-apk:
     name: Build and verify native Android preview APK
