@@ -9,7 +9,7 @@
     "packages/contracts"
   ],
   "scripts": {
-    "dev:mobile": "npm --workspace apps/mobile run start",
+    "dev:mobile": "bash scripts/dev/preview-hifzroom.sh",
     "dev:api": "npm --workspace apps/api run start:dev",
     "build:api": "npm --workspace apps/api run build",
     "build:contracts": "npm --workspace packages/contracts run build",

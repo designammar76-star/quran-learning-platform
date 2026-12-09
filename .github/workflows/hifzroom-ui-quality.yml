@@ -1,0 +1,91 @@
+name: Hifzroom UI quality
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "scripts/dev/**"
+      - "tests/**"
+      - "packages/**"
+      - "docs/04-design/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/hifzroom-ui-quality.yml"
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "apps/mobile/**"
+      - "scripts/dev/**"
+      - "tests/**"
+      - "packages/**"
+      - "docs/04-design/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/hifzroom-ui-quality.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hifzroom-ui-quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pull request branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Synchronize workspace lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Validate safe Expo preview launcher syntax
+        run: bash -n scripts/dev/preview-hifzroom.sh
+
+      - name: Install exact locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Validate foundation, security, and workspace types
+        run: npm run check
+
+      - name: Run automated regression tests
+        run: npm test
+
+      - name: Build API and shared contracts
+        run: npm run build
+
+      - name: Commit synchronized lockfile when dependencies changed
+        if: ${{ github.event_name == 'pull_request' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- package-lock.json; then
+            echo "Workspace lockfile is already synchronized."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore: sync lockfile for Expo SDK 58 compatibility"
+          git push origin "HEAD:${GITHUB_HEAD_REF}"
+
+      - name: Export Android JavaScript bundle when illustration asset is present
+        if: ${{ hashFiles('apps/mobile/assets/illustrations/student/home/student-journey-landscape.jpg') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd apps/mobile
+          npx expo export --platform android --output-dir "$RUNNER_TEMP/hifzroom-expo-export"
