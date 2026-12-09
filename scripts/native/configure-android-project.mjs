@@ -15,7 +15,7 @@ function read(file) {
 
 let settings = read(settingsPath).replaceAll(
   '../node_modules/@react-native/gradle-plugin',
-  '../../../node_modules/@react-native/gradle-plugin',
+  '../../../../node_modules/@react-native/gradle-plugin',
 );
 fs.writeFileSync(settingsPath, settings);
 
@@ -23,9 +23,9 @@ let gradle = read(gradlePath);
 if (!gradle.includes('react {')) throw new Error('React Gradle block is missing.');
 gradle = gradle.replace('react {', `react {
     root = file("../..")
-    reactNativeDir = file("../../../node_modules/react-native")
-    codegenDir = file("../../../node_modules/@react-native/codegen")
-    cliFile = file("../../../node_modules/react-native/cli.js")
+    reactNativeDir = file("../../../../node_modules/react-native")
+    codegenDir = file("../../../../node_modules/@react-native/codegen")
+    cliFile = file("../../../../node_modules/react-native/cli.js")
 `);
 gradle = gradle.replace(
   /storeFile file\(['"]debug\.keystore['"]\)/g,
@@ -48,8 +48,8 @@ if (fs.existsSync(manifestPath)) {
 for (const required of [
   'applicationId "com.hifzroom.app"',
   'namespace "com.hifzroom.app"',
-  '../../../node_modules/react-native',
-  '../../../node_modules/@react-native/codegen',
+  '../../../../node_modules/react-native',
+  '../../../../node_modules/@react-native/codegen',
   '/.android/debug.keystore',
 ]) {
   if (!read(gradlePath).includes(required)) throw new Error('Missing Gradle setting: ' + required);
