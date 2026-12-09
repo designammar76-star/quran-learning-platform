@@ -1,5 +1,10 @@
 export type RootStackParamList = {
   Entry: undefined;
+  SignIn: undefined;
+  SignUp: undefined;
+  AccountSetup: undefined;
+  Pending: undefined;
+  Unavailable: undefined;
   Student: undefined;
   Teacher: undefined;
   Room: undefined;

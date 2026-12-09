@@ -31,6 +31,25 @@ jobs:
     name: Source, security, type, and regression gates
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: quran_test
+          POSTGRES_USER: quran
+          POSTGRES_PASSWORD: quran_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quran -d quran_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://quran:quran_test_password@127.0.0.1:5432/quran_test
+      ACCOUNT_ONBOARDING_ENABLED: "true"
+      RUN_DATABASE_INTEGRATION_TESTS: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
@@ -52,6 +71,8 @@ jobs:
           fi
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Apply PostgreSQL migrations
+        run: npm run db:migrate
       - name: Run source, security, type, and regression checks
         run: |
           npm run check

@@ -82,7 +82,7 @@ function stubFetch(t, implementation) {
   });
 }
 
-function providerResponse(status, body = { id: VALID_USER_ID }, headers = {}) {
+function providerResponse(status, body = { id: VALID_USER_ID, email_confirmed_at: '2025-01-01T00:00:00.000Z' }, headers = {}) {
   return new Response(
     body === null ? '' : JSON.stringify(body),
     {
@@ -260,6 +260,24 @@ test('a provider response without a valid UUID subject is rejected with 401', as
   await assert.rejects(guard.canActivate(context), (error) => error.getStatus?.() === 401);
 });
 
+test('unverified email identities are rejected before platform access is granted', async (t) => {
+  setValidEnvironment(t);
+  stubFetch(t, async () => providerResponse(200, {
+    id: VALID_USER_ID,
+    email: 'student@example.test',
+    email_confirmed_at: null,
+  }));
+
+  const { guard, context } = makeContext({
+    headers: { authorization: 'Bearer unverified-access-token' },
+  });
+
+  await assert.rejects(
+    guard.canActivate(context),
+    (error) => error.getStatus?.() === 401,
+  );
+});
+
 test('valid access tokens attach only the verified Supabase subject', async (t) => {
   setValidEnvironment(t);
 
@@ -269,7 +287,7 @@ test('valid access tokens attach only the verified Supabase subject', async (t) 
   stubFetch(t, async (url, options) => {
     requestedUrl = String(url);
     requestedOptions = options;
-    return providerResponse(200, { id: VALID_USER_ID, email: 'ignored@example.test' });
+    return providerResponse(200, { id: VALID_USER_ID, email: 'ignored@example.test', email_confirmed_at: '2025-01-01T00:00:00.000Z' });
   });
 
   const { guard, context, request } = makeContext({

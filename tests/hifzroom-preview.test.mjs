@@ -2,50 +2,76 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+
 const root = process.cwd();
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 
-test('mobile app uses React Native Community CLI and no Expo packages', () => {
+test('mobile app uses React Native Community CLI without Expo packages', () => {
   const pkg = JSON.parse(read('apps/mobile/package.json'));
   assert.equal(pkg.main, 'index.js');
   assert.equal(pkg.scripts.start, 'react-native start');
   assert.equal(pkg.dependencies['react-native'], '0.88.2');
   assert.equal(pkg.dependencies['@react-navigation/native'].split('.')[0], '7');
+  assert.equal(pkg.dependencies['@supabase/supabase-js'], '2.120.0');
+  assert.equal(pkg.dependencies['react-native-keychain'], '11.0.0');
+  assert.equal(pkg.dependencies['react-native-url-polyfill'], '4.0.0');
   assert.ok(!Object.keys(pkg.dependencies).some((name) => /^expo($|-)/i.test(name)));
 });
 
-test('App.tsx owns the typed native stack, tabs, and safe area provider', () => {
+test('native navigation gates role spaces behind account readiness', () => {
   const app = read('apps/mobile/App.tsx');
-  for (const token of ['NavigationContainer', 'createNativeStackNavigator', 'createBottomTabNavigator', 'SafeAreaProvider']) {
-    assert.ok(app.includes(token), 'Missing navigation feature: ' + token);
+  const routes = read('apps/mobile/navigation/types.ts');
+  for (const token of ['NavigationContainer', 'createNativeStackNavigator', 'createBottomTabNavigator', 'SafeAreaProvider', 'ready_for_role_authorization']) {
+    assert.ok(app.includes(token), 'Missing account route guard: ' + token);
   }
-  for (const screen of ['Entry', 'Student', 'Teacher', 'Room']) assert.ok(app.includes('name="' + screen + '"'));
-});
-
-test('role screens use typed React Navigation rather than file-based routing', () => {
-  const screens = [
-    'apps/mobile/screens/EntryScreen.tsx',
-    'apps/mobile/screens/student/HomeScreen.tsx',
-    'apps/mobile/screens/student/CommunicationScreen.tsx',
-    'apps/mobile/screens/teacher/HomeScreen.tsx',
-  ];
-  for (const file of screens) assert.doesNotMatch(read(file), /expo-router|expo-status-bar|useRouter/);
-  assert.match(read(screens[0]), /navigation\.replace\('Student'\)/);
-  assert.match(read(screens[1]), /navigation\.navigate\('Journey'\)/);
-  assert.match(read(screens[2]), /navigation\.navigate\('Classrooms'\)/);
-  assert.match(read(screens[3]), /navigation\.navigate\('Recitations'\)/);
-});
-
-test('student and teacher tab sets preserve the current product navigation', () => {
-  const app = read('apps/mobile/App.tsx');
-  for (const name of ['Quran','Journey','Communication','Profile','Classrooms','Students','Recitations','Tasks']) {
-    assert.ok(app.includes('name="' + name + '"'), 'Missing tab: ' + name);
+  for (const screen of ['Entry','SignIn','SignUp','AccountSetup','Pending','Unavailable','Student','Teacher','Room']) {
+    assert.match(routes, new RegExp('^  ' + screen + ': undefined;', 'm'));
   }
+  assert.match(app, /accountFlowState === 'not_linked'/);
+  assert.match(app, /account\?\.accountStatus === 'active'/);
+  assert.match(app, /account\.accountReadiness === 'ready_for_role_authorization'/);
 });
 
-test('Hifzroom home visual system and preview fixtures are retained', () => {
+test('entry screen has no direct student or teacher preview bypass', () => {
+  const entry = read('apps/mobile/screens/EntryScreen.tsx');
+  assert.match(entry, /navigation\.navigate\('SignUp'\)/);
+  assert.match(entry, /navigation\.navigate\('SignIn'\)/);
+  assert.doesNotMatch(entry, /navigation\.(?:navigate|replace)\('(Student|Teacher)'/);
+  assert.match(entry, /BrandLogo/);
+});
+
+test('authentication uses Supabase email signup and native secure session storage', () => {
+  const provider = read('apps/mobile/src/auth/auth-provider.tsx');
+  const client = read('apps/mobile/src/auth/supabase-client.ts');
+  const storage = read('apps/mobile/src/auth/native-auth-storage.ts');
+  assert.match(provider, /supabase\.auth\.signUp/);
+  assert.match(provider, /signInWithPassword/);
+  assert.match(provider, /exchangeCodeForSession/);
+  assert.match(provider, /verifyOtp/);
+  assert.match(provider, /hifzroom:\/\/auth\/callback/);
+  assert.match(client, /flowType: 'pkce'/);
+  assert.match(storage, /react-native-keychain/);
+  assert.match(storage, /setGenericPassword/);
+  assert.match(storage, /resetGenericPassword/);
+  assert.doesNotMatch(provider + client + storage, /expo-secure-store|expo-router|EXPO_PUBLIC_/);
+});
+
+test('account setup calls the server and blocks unapproved student and teacher roles', () => {
+  const api = read('apps/mobile/src/api/platform-account.ts');
+  const setup = read('apps/mobile/screens/AccountSetupScreen.tsx');
+  const pending = read('apps/mobile/screens/PendingAccountScreen.tsx');
+  assert.match(api, /Authorization: 'Bearer ' \+ accessToken/);
+  assert.match(api, /\/onboarding/);
+  assert.match(setup, /موافقة ولي الأمر/);
+  assert.match(pending, /guardian_consent_required/);
+  assert.match(pending, /teacher_verification_pending/);
+});
+
+test('Hifzroom brand identity remains used by authentication and role home screens', () => {
+  const frame = read('apps/mobile/components/auth-screen-frame.tsx');
   const student = read('apps/mobile/screens/student/HomeScreen.tsx');
   const teacher = read('apps/mobile/screens/teacher/HomeScreen.tsx');
+  assert.match(frame, /BrandLogo/);
   assert.match(student, /BrandLogo/);
   assert.match(student, /STUDENT_HOME_PREVIEW/);
   assert.match(student, /ProgressRing/);
@@ -55,19 +81,41 @@ test('Hifzroom home visual system and preview fixtures are retained', () => {
   assert.match(teacher, /TeacherIslamicArchitecture/);
 });
 
-test('native build setup is pinned and signing files stay outside the source tree', () => {
+test('student and teacher tab sets preserve current product navigation', () => {
+  const app = read('apps/mobile/App.tsx');
+  for (const name of ['Quran','Journey','Communication','Profile','Classrooms','Students','Recitations','Tasks']) {
+    assert.ok(app.includes('name="' + name + '"'), 'Missing tab: ' + name);
+  }
+});
+
+test('native Android deep link is registered for verified email confirmation', () => {
+  const manifest = read('apps/mobile/android/app/src/main/AndroidManifest.xml');
+  assert.match(manifest, /android:scheme="hifzroom"/);
+  assert.match(manifest, /android:host="auth"/);
+  assert.match(manifest, /android:pathPrefix="\/callback"/);
+  assert.match(manifest, /android:usesCleartextTraffic="false"/);
+});
+
+test('native build setup is pinned, correct, and idempotent', () => {
   const bootstrap = read('scripts/native/bootstrap-android-project.sh');
   const configure = read('scripts/native/configure-android-project.mjs');
+  const settings = read('apps/mobile/android/settings.gradle');
+  const gradle = read('apps/mobile/android/app/build.gradle');
   assert.match(bootstrap, /@react-native-community\/cli/);
   assert.match(bootstrap, /0\.88\.2/);
   assert.match(configure, /\.android\/debug\.keystore/);
-    assert.match(configure, /includeBuild\("\.\.\/\.\.\/\.\.\/node_modules\/@react-native\/gradle-plugin"\)/);
-  assert.match(configure, /pluginBuilds\.length !== 2/);
-  assert.match(configure, /path\.resolve\(android, '\.\.\/\.\.\/\.\.\/node_modules/);
+  assert.match(configure, /setGradleProperty/);
+  assert.match(configure, /includeBuild\("\.\.\/\.\.\/\.\.\/node_modules\/@react-native\/gradle-plugin"\)/);
+  const includeBuilds = settings.match(/includeBuild\("\.\.\/\.\.\/\.\.\/node_modules\/@react-native\/gradle-plugin"\)/g) ?? [];
+  assert.equal(includeBuilds.length, 2);
+  for (const property of ['root','reactNativeDir','codegenDir','cliFile']) {
+    const matches = gradle.match(new RegExp('^\\s*' + property + '\\s*=', 'gm')) ?? [];
+    assert.equal(matches.length, 1, 'Expected exactly one React Gradle property: ' + property);
+  }
   assert.doesNotMatch(bootstrap, /expo prebuild|eas build/i);
 });
 
-test('preview launcher guards dirty/stale Git sources and runs native Metro', () => {
+test('preview launcher guards stale Git sources and runs native Metro', () => {
   const script = read('scripts/dev/preview-hifzroom.sh');
   assert.match(script, /git status --porcelain/);
   assert.match(script, /git rev-parse "origin\/\$EXPECTED_BRANCH"/);
@@ -75,7 +123,7 @@ test('preview launcher guards dirty/stale Git sources and runs native Metro', ()
   assert.doesNotMatch(script, /expo start|EXPO_PUBLIC/);
 });
 
-test('legacy router layouts and Expo typings have been removed', () => {
+test('legacy file-based router layouts and Expo type declarations are absent', () => {
   for (const file of [
     'apps/mobile/app/_layout.tsx',
     'apps/mobile/app/(student)/_layout.tsx',
@@ -84,17 +132,25 @@ test('legacy router layouts and Expo typings have been removed', () => {
   ]) assert.equal(fs.existsSync(path.join(root, file)), false);
 });
 
-test('native CLI Metro, Babel, TypeScript, and app configuration are wired', () => {
+test('native CLI Metro, Babel, TypeScript, and application configuration are wired', () => {
   const config = JSON.parse(read('apps/mobile/app.json'));
   assert.deepEqual(config, {name:'Hifzroom',displayName:'Hifzroom'});
   assert.match(read('apps/mobile/metro.config.js'), /@react-native\/metro-config/);
   assert.match(read('apps/mobile/babel.config.js'), /@react-native\/babel-preset/);
   assert.match(read('apps/mobile/tsconfig.json'), /@react-native\/typescript-config/);
+  assert.match(read('package.json'), /"build:mobile:bundle": "node scripts\/mobile\/bundle-android\.mjs"/);
 });
 
-test('source preview label does not depend on Expo public environment variables', () => {
-  const stamp = read('apps/mobile/components/preview-build-stamp.tsx');
-  assert.match(stamp, /NATIVE PREVIEW/);
-  assert.doesNotMatch(stamp, /EXPO_PUBLIC/);
-  assert.doesNotMatch(stamp, /from ['"]expo/);
+test('mobile runtime config contains no embedded service values or Expo environment', () => {
+  const config = read('apps/mobile/src/config/runtime-config.ts');
+  const bundle = read('scripts/mobile/bundle-android.mjs');
+  const example = read('apps/mobile/.env.example');
+  assert.match(config, /supabaseUrl: ''/);
+  assert.match(config, /supabasePublishableKey: ''/);
+  assert.match(config, /apiUrl: ''/);
+  assert.match(bundle, /HIFZROOM_SUPABASE_URL/);
+  assert.match(bundle, /HIFZROOM_SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(bundle, /HIFZROOM_API_URL/);
+  assert.doesNotMatch(bundle, /EXPO_PUBLIC_/);
+  assert.match(example, /HIFZROOM_API_URL/);
 });

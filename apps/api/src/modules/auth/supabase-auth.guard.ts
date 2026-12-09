@@ -11,6 +11,7 @@ import type { AuthenticatedRequest } from './auth-context';
 
 interface SupabaseAuthUser {
   id?: unknown;
+  email_confirmed_at?: unknown;
 }
 
 const UUID_PATTERN =
@@ -105,6 +106,13 @@ export class SupabaseAuthGuard implements CanActivate {
       !UUID_PATTERN.test(user.id)
     ) {
       throw new UnauthorizedException('The access token has no valid subject.');
+    }
+
+    if (
+      typeof user.email_confirmed_at !== 'string' ||
+      !Number.isFinite(Date.parse(user.email_confirmed_at))
+    ) {
+      throw new UnauthorizedException('The email address must be verified before platform access.');
     }
 
     // This is an external identity only. Platform roles and permissions must
