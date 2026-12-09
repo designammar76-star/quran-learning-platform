@@ -141,7 +141,7 @@ function TeacherTabs() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar barStyle="dark-content" />
       <NavigationContainer theme={navigationTheme}>
         <RootStack.Navigator initialRouteName="Entry" screenOptions={{
           headerShown: false,

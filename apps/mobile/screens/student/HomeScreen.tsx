@@ -109,7 +109,7 @@ export default function StudentHomeScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar barStyle="light-content" backgroundColor={C.deep} />
+      <StatusBar barStyle="light-content" />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -216,7 +216,7 @@ export default function StudentHomeScreen() {
                 badge={task.badge}
                 name={task.icon}
                 tone={task.tone}
-                onPress={() => router.push(task.id === 'recitation' ? '/(student)/quran' : '/(student)/journey')}
+                onPress={() => navigation.navigate(task.id === 'recitation' ? 'Quran' : 'Journey')}
               />
             ))}
           </View>
