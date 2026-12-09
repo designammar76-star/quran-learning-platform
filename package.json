@@ -20,7 +20,7 @@
     "check": "npm run validate && npm run check:security && npm run typecheck",
     "test": "node --test tests/*.test.mjs",
     "smoke:api": "node scripts/smoke-api.mjs",
-    "build:mobile:bundle": "npm --workspace apps/mobile exec -- react-native bundle --platform android --dev false --entry-file index.js --bundle-output /tmp/hifzroom.android.bundle --assets-dest /tmp/hifzroom-assets",
+    "build:mobile:bundle": "node scripts/mobile/bundle-android.mjs",
     "db:migrate": "npm --workspace apps/api run migrate"
   },
   "engines": {
