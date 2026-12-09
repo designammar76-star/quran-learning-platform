@@ -221,6 +221,7 @@ test('teacher approval activates the account only after verified approval metada
     assert.deepEqual(update.values, [
       TEACHER_ID,
       'approved',
+      true,
       'Identity and qualification review completed.',
     ]);
     assert.ok(database.calls.some((call) =>
@@ -247,6 +248,7 @@ test('teacher rejection suspends the account and does not grant teacher access',
     const update = database.calls.find((call) => call.statement.includes('UPDATE teacher_profiles'));
     assert.ok(update);
     assert.equal(update.values[1], 'rejected');
+    assert.equal(update.values[2], false);
   });
 });
 

@@ -203,6 +203,10 @@ test('admin consent and teacher review workflows activate only verified accounts
   } finally {
     if (createdIds.length > 0) {
       await pool.query(
+        'DELETE FROM guardian_consents WHERE student_id = ANY($1::uuid[]) OR verified_by_user_id = ANY($1::uuid[])',
+        [createdIds],
+      );
+      await pool.query(
         'DELETE FROM audit_logs WHERE actor_id = ANY($1::uuid[]) OR target_id = ANY($1::uuid[])',
         [createdIds],
       );
