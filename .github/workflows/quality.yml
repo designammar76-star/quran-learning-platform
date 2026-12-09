@@ -165,12 +165,40 @@ jobs:
             "platform-tools" \
             "platforms;android-37.0" \
             "build-tools;37.0.0" \
-            "ndk;27.1.12297006"
+            "ndk;28.2.13676358"
 
           test -d "$SDK_ROOT/platforms/android-37.0"
           test -x "$SDK_ROOT/build-tools/37.0.0/aapt"
           test -x "$SDK_ROOT/build-tools/37.0.0/apksigner"
-          test -d "$SDK_ROOT/ndk/27.1.12297006"
+          test -d "$SDK_ROOT/ndk/28.2.13676358"
+
+      - name: Prepare Android project and preflight toolchain
+        if: ${{ steps.preview_request.outputs.requested == 'true' && github.ref == 'refs/heads/integration/native-app-account-flow' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/native/bootstrap-android-project.sh
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT"
+          test -d "$SDK_ROOT/platforms/android-37.0"
+          test -x "$SDK_ROOT/build-tools/37.0.0/aapt"
+          test -x "$SDK_ROOT/build-tools/37.0.0/apksigner"
+          test -d "$SDK_ROOT/ndk/28.2.13676358"
+          test -x node_modules/hermes-compiler/hermesc/linux64-bin/hermesc
+
+          java -version
+          node --version
+          npm --version
+
+          GRADLE_OUTPUT="$(cd apps/mobile/android && ./gradlew --no-daemon --version)"
+          printf '%s\\n' "$GRADLE_OUTPUT"
+          grep -Fq 'Gradle 9.4.1' <<< "$GRADLE_OUTPUT"
+          grep -Eq 'JVM: 17([.]|[+]|$)' <<< "$GRADLE_OUTPUT"
+
+          # Resolve and configure AGP, Kotlin, React Native Gradle plugin and Android SDK
+          # before the expensive assembleDebug task starts.
+          (cd apps/mobile/android && ./gradlew --no-daemon help)
 
       - name: Build and verify internal preview APK
         if: ${{ steps.preview_request.outputs.requested == 'true' && github.ref == 'refs/heads/integration/native-app-account-flow' }}
@@ -181,7 +209,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bash scripts/native/bootstrap-android-project.sh
           npm run build:mobile:apk
 
       - name: Upload internal preview APK and provenance
