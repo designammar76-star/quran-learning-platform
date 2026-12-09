@@ -61,7 +61,9 @@ test('native build setup is pinned and signing files stay outside the source tre
   assert.match(bootstrap, /@react-native-community\/cli/);
   assert.match(bootstrap, /0\.88\.2/);
   assert.match(configure, /\.android\/debug\.keystore/);
-  assert.match(configure, /\.\.\/\.\.\/\.\.\/\.\.\/node_modules/);
+  assert.match(configure, /includeBuild\\\(["']\\.\\.\\/\\.\\.\\/\\.\\.\\/node_modules\\\/@react-native\\\/gradle-plugin["']\\\)/);
+  assert.match(configure, /pluginBuilds\.length !== 2/);
+  assert.match(configure, /path\.resolve\(android, '\.\.\/\.\.\/\.\.\/node_modules/);
   assert.doesNotMatch(bootstrap, /expo prebuild|eas build/i);
 });
 

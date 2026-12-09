@@ -13,10 +13,19 @@ function read(file) {
   return fs.readFileSync(file, 'utf8');
 }
 
-let settings = read(settingsPath).replaceAll(
-  '../node_modules/@react-native/gradle-plugin',
-  '../../../../node_modules/@react-native/gradle-plugin',
+let settings = read(settingsPath);
+settings = settings.replace(
+  /includeBuild\(["'][^"']*node_modules\\/@react-native\\/gradle-plugin["']\)/g,
+  'includeBuild("../../../node_modules/@react-native/gradle-plugin")',
 );
+const pluginBuilds = settings.match(/includeBuild\(["'][^"']*node_modules\\/@react-native\\/gradle-plugin["']\)/g) ?? [];
+if (pluginBuilds.length !== 2) {
+  throw new Error('Expected exactly two React Native Gradle plugin includeBuild entries.');
+}
+const pluginPath = path.resolve(android, '../../../node_modules/@react-native/gradle-plugin');
+if (!fs.existsSync(pluginPath)) {
+  throw new Error('React Native Gradle plugin not found at repository-root node_modules.');
+}
 fs.writeFileSync(settingsPath, settings);
 
 let gradle = read(gradlePath);
