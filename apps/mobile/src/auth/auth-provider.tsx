@@ -172,6 +172,8 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
 
   const signUp = useCallback(async (email: string, password: string): Promise<boolean> => {
     if (!supabase || !hasSupabaseRuntimeConfig()) throw new Error('AUTH_NOT_CONFIGURED');
+    if (!hasPlatformApiRuntimeConfig()) throw new Error('PLATFORM_API_NOT_CONFIGURED');
+    if (!MOBILE_RUNTIME_CONFIG.accountOnboardingEnabled) throw new Error('ONBOARDING_DISABLED');
     const { data, error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
       password,
@@ -189,7 +191,8 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   }, [syncAccount]);
 
   const signIn = useCallback(async (email: string, password: string): Promise<void> => {
-    if (!supabase) throw new Error('AUTH_NOT_CONFIGURED');
+    if (!supabase || !hasSupabaseRuntimeConfig()) throw new Error('AUTH_NOT_CONFIGURED');
+    if (!hasPlatformApiRuntimeConfig()) throw new Error('PLATFORM_API_NOT_CONFIGURED');
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim().toLowerCase(),
       password,
@@ -225,7 +228,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     accountFlowState,
     isLoading,
     canRegister: hasSupabaseRuntimeConfig() && hasPlatformApiRuntimeConfig() && MOBILE_RUNTIME_CONFIG.accountOnboardingEnabled,
-    canSignIn: hasSupabaseRuntimeConfig(),
+    canSignIn: hasSupabaseRuntimeConfig() && hasPlatformApiRuntimeConfig(),
     signUp,
     signIn,
     signOut,

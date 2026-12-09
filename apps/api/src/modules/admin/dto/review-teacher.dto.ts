@@ -16,6 +16,6 @@ export class ReviewTeacherDto {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @Length(1, 1000)
-  @Matches(/^[^\\u0000-\\u001F\\u007F]+$/u)
+  @Matches(/^[^\x00-\x1F\x7F]+$/u)
   privateNotes?: string;
 }

@@ -193,3 +193,11 @@ test('unauthenticated design preview requires an explicit internal preview build
   assert.match(entry, /إنشاء حساب جديد/);
   assert.match(entry, /تسجيل الدخول/);
 });
+
+
+test('login and signup actions fail closed when API or onboarding is not configured', () => {
+  const provider = read('apps/mobile/src/auth/auth-provider.tsx');
+  assert.match(provider, /canSignIn: hasSupabaseRuntimeConfig\(\) && hasPlatformApiRuntimeConfig\(\)/);
+  assert.match(provider, /if \(!hasPlatformApiRuntimeConfig\(\)\) throw new Error\('PLATFORM_API_NOT_CONFIGURED'\)/);
+  assert.match(provider, /if \(!MOBILE_RUNTIME_CONFIG\.accountOnboardingEnabled\) throw new Error\('ONBOARDING_DISABLED'\)/);
+});

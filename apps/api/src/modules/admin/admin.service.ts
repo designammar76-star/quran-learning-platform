@@ -271,17 +271,17 @@ export class AdminService {
       }
 
       const approved = input.decision === 'approved';
-    if (approved && !input.evidenceReference) {
-      throw new BadRequestException({
-        code: 'TEACHER_EVIDENCE_REFERENCE_REQUIRED',
-        message: 'A verified external review reference is required before approving a teacher.',
-      });
-    }
+      if (approved && !input.evidenceReference) {
+        throw new BadRequestException({
+          code: 'TEACHER_EVIDENCE_REFERENCE_REQUIRED',
+          message: 'A verified external review reference is required before approving a teacher.',
+        });
+      }
       await transaction.query(
         [
           'UPDATE teacher_profiles',
           'SET verification_status = $2,',
-          'verified_at = CASE WHEN $2 = \\'approved\\' THEN now() ELSE NULL END,',
+          "verified_at = CASE WHEN $2 = 'approved' THEN now() ELSE NULL END,",
           'verification_notes_private = $3',
           'WHERE user_id = $1::uuid',
         ].join(' '),
