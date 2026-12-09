@@ -194,7 +194,7 @@ jobs:
           GRADLE_OUTPUT="$(cd apps/mobile/android && ./gradlew --no-daemon --version)"
           printf '%s\n' "$GRADLE_OUTPUT"
           grep -Fq 'Gradle 9.4.1' <<< "$GRADLE_OUTPUT"
-          grep -Eq 'JVM: 17([.]|[+]|$)' <<< "$GRADLE_OUTPUT"
+          grep -Eq 'Launcher JVM: 17([.]|[+]|$)' <<< "$GRADLE_OUTPUT"
 
           # Resolve and configure AGP, Kotlin, React Native Gradle plugin and Android SDK
           # before the expensive assembleDebug task starts.
