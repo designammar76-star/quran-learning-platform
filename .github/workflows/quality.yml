@@ -6,6 +6,17 @@ on:
       - integration/native-app-account-flow
     paths:
       - ".github/workflows/quality.yml"
+      - "scripts/native/**"
+      - "scripts/mobile/**"
+      - "apps/mobile/**"
+      - "apps/mobile/android/**"
+      - "apps/api/**"
+      - "packages/**"
+      - "infra/**"
+      - "tests/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".nvmrc"
   workflow_dispatch:
     inputs:
       build_internal_preview_apk:

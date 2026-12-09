@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { normalizeGradleSettings } from '../scripts/native/configure-android-project.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -200,4 +201,31 @@ test('login and signup actions fail closed when API or onboarding is not configu
   assert.match(provider, /canSignIn: hasSupabaseRuntimeConfig\(\) && hasPlatformApiRuntimeConfig\(\)/);
   assert.match(provider, /if \(!hasPlatformApiRuntimeConfig\(\)\) throw new Error\('PLATFORM_API_NOT_CONFIGURED'\)/);
   assert.match(provider, /if \(!MOBILE_RUNTIME_CONFIG\.accountOnboardingEnabled\) throw new Error\('ONBOARDING_DISABLED'\)/);
+});
+
+
+test('native Gradle setup normalizes nested and top-level includeBuild calls idempotently', () => {
+  const original = [
+    'pluginManagement { includeBuild("../node_modules/@react-native/gradle-plugin") }',
+    "includeBuild('../node_modules/@react-native/gradle-plugin')",
+  ].join('\n');
+
+  const normalized = normalizeGradleSettings(original);
+  const pattern = /includeBuild\(\s*["'][^"']*@react-native\/gradle-plugin["']\s*\)/g;
+  const matches = [...normalized.matchAll(pattern)];
+
+  assert.equal(matches.length, 2);
+  assert.match(
+    normalized,
+    /pluginManagement \{ includeBuild\("\.\.\/\.\.\/\.\.\/node_modules\/@react-native\/gradle-plugin"\) \}/,
+  );
+  assert.match(
+    normalized,
+    /^includeBuild\("\.\.\/\.\.\/\.\.\/node_modules\/@react-native\/gradle-plugin"\)$/m,
+  );
+  assert.equal(normalizeGradleSettings(normalized), normalized);
+  assert.throws(
+    () => normalizeGradleSettings("includeBuild('../node_modules/@react-native/gradle-plugin')"),
+    /Expected exactly two React Native Gradle plugin includeBuild entries/,
+  );
 });
