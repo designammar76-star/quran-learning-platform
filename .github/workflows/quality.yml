@@ -192,7 +192,7 @@ jobs:
           npm --version
 
           GRADLE_OUTPUT="$(cd apps/mobile/android && ./gradlew --no-daemon --version)"
-          printf '%s\\n' "$GRADLE_OUTPUT"
+          printf '%s\n' "$GRADLE_OUTPUT"
           grep -Fq 'Gradle 9.4.1' <<< "$GRADLE_OUTPUT"
           grep -Eq 'JVM: 17([.]|[+]|$)' <<< "$GRADLE_OUTPUT"
 
