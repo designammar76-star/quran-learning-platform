@@ -62,7 +62,7 @@ test('internal preview APK cannot be built as a production bundle', () => {
       HIFZROOM_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_public_test_key_123456789',
       HIFZROOM_API_URL: 'https://api.example.com',
     }),
-    /Design preview fixtures are forbidden in production builds/,
+    /Internal preview APK requires NODE_ENV=test/,
   );
 });
 
