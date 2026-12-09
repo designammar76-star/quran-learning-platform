@@ -140,3 +140,14 @@ test('searchable local previews use component state only', () => {
     assert.doesNotMatch(source, /AsyncStorage|SecureStore|fetch\s*\(/);
   }
 });
+
+
+test('all reusable preview icons are registered in the shared Lucide icon map', () => {
+  const registry = read('apps/mobile/components/app-icon.tsx');
+  for (const iconName of ['clock', 'lock', 'search', 'shield', 'clipboard', 'check']) {
+    assert.match(registry, new RegExp('\\b' + iconName + ':'));
+  }
+  const preview = read('apps/mobile/components/preview-ui.tsx');
+  assert.match(preview, /icon: 'users'.*'clipboard'/);
+  assert.match(preview, /icon\\?: 'calendar'.*'check'/);
+});
