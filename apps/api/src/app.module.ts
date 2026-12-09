@@ -10,6 +10,7 @@ import { MessagingModule } from './modules/messaging/messaging.module';
 import { TasksModule } from './modules/tasks/tasks.module';
 import { AssessmentsModule } from './modules/assessments/assessments.module';
 import { SafetyModule } from './modules/safety/safety.module';
+import { AdminModule } from './modules/admin/admin.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { SafetyModule } from './modules/safety/safety.module';
     TasksModule,
     AssessmentsModule,
     SafetyModule,
+    AdminModule,
   ],
 })
 export class AppModule {}

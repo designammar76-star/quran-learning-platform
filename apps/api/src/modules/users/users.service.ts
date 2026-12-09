@@ -10,23 +10,31 @@ interface CurrentAccountRow {
   guardian_consent_verified: boolean;
 }
 
-function resolveReadiness(row: CurrentAccountRow): AccountReadiness {
+export function resolveReadiness(row: CurrentAccountRow): AccountReadiness {
   if (row.account_status === 'suspended') return 'suspended';
   if (row.account_status === 'closed') return 'closed';
-  if (row.account_status !== 'active') return 'pending_account';
+
   if (row.role === 'student') {
     if (!row.has_student_profile) return 'profile_incomplete';
     if (!row.guardian_consent_verified) return 'guardian_consent_required';
-    return 'ready_for_role_authorization';
+    return row.account_status === 'active'
+      ? 'ready_for_role_authorization'
+      : 'pending_account';
   }
+
   if (row.role === 'teacher') {
     if (!row.has_teacher_profile) return 'profile_incomplete';
     if (row.teacher_verification_status !== 'approved' || !row.teacher_verified) {
       return 'teacher_verification_pending';
     }
-    return 'ready_for_role_authorization';
+    return row.account_status === 'active'
+      ? 'ready_for_role_authorization'
+      : 'pending_account';
   }
-  return 'unsupported_role';
+
+  return row.account_status === 'active'
+    ? 'unsupported_role'
+    : 'pending_account';
 }
 
 @Injectable()
