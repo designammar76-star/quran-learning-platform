@@ -3,6 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  containsEmbeddedMetroBundle,
   validateInternalPreviewEnvironment,
 } from '../scripts/mobile/build-android-apk.mjs';
 
@@ -29,9 +30,7 @@ test('internal preview APK requires explicit preview mode and no external servic
 
 test('internal preview APK refuses a disabled preview flag', () => {
   assert.throws(
-    () => validateInternalPreviewEnvironment(previewEnvironment({
-      HIFZROOM_DESIGN_PREVIEW: 'false',
-    })),
+    () => validateInternalPreviewEnvironment(previewEnvironment({ HIFZROOM_DESIGN_PREVIEW: 'false' })),
     /HIFZROOM_DESIGN_PREVIEW=true/,
   );
 });
@@ -49,7 +48,7 @@ test('internal preview APK refuses live services and account onboarding', () => 
     () => validateInternalPreviewEnvironment(previewEnvironment({
       HIFZROOM_ACCOUNT_ONBOARDING_ENABLED: 'true',
     })),
-    /Account onboarding cannot be enabled/,
+    /Account onboarding must remain disabled/,
   );
 });
 
@@ -68,9 +67,7 @@ test('internal preview APK cannot be built as a production bundle', () => {
 
 test('GitHub internal preview APK is restricted to the native integration branch', () => {
   assert.throws(
-    () => validateInternalPreviewEnvironment(previewEnvironment({
-      GITHUB_REF: 'refs/heads/main',
-    })),
+    () => validateInternalPreviewEnvironment(previewEnvironment({ GITHUB_REF: 'refs/heads/main' })),
     /only be built from integration\/native-app-account-flow/,
   );
 });
@@ -82,7 +79,23 @@ test('Gradle embeds Metro only for the explicit internal APK build', () => {
   assert.match(gradle, /debuggableVariants\s*=/);
   assert.match(builder, /HIFZROOM_EMBED_JS_BUNDLE:\s*'true'/);
   assert.match(builder, /assembleDebug/);
-  assert.match(builder, /createBundleDebugJsAndAssets\/index\.android\.bundle/);
+  assert.match(builder, /app\/build\/generated\/assets\/react\/debug\/index\.android\.bundle/);
+  assert.doesNotMatch(builder, /generated\/assets\/createBundleDebugJsAndAssets\/index\.android\.bundle/);
+});
+
+test('APK bundle verification requires the Metro asset inside the APK archive', () => {
+  assert.equal(
+    containsEmbeddedMetroBundle('AndroidManifest.xml\nassets/index.android.bundle\nclasses.dex\n'),
+    true,
+  );
+  assert.equal(
+    containsEmbeddedMetroBundle('AndroidManifest.xml\nassets/other.bundle\nclasses.dex\n'),
+    false,
+  );
+  assert.equal(containsEmbeddedMetroBundle('AndroidManifest.xml\nclasses.dex\n'), false);
+  const builder = read('scripts/mobile/build-android-apk.mjs');
+  assert.match(builder, /\['list', apkPath\]/);
+  assert.match(builder, /assets\/index\.android\.bundle/);
 });
 
 test('APK build verifies application id, debug signature, and SHA-256 provenance', () => {
@@ -94,6 +107,7 @@ test('APK build verifies application id, debug signature, and SHA-256 provenance
   assert.match(builder, /createHash\('sha256'\)/);
   assert.match(builder, /manifest\.json/);
   assert.match(builder, /SHA256SUMS\.txt/);
+  assert.match(builder, /javascriptBundleApkEntry/);
   assert.match(builder, /deviceInstallationVerified:\s*false/);
   assert.match(builder, /Android debug signing key/);
 });
@@ -114,7 +128,6 @@ test('root package exposes the native Android internal preview build command', (
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['build:mobile:apk'], 'node scripts/mobile/build-android-apk.mjs');
 });
-
 
 test('Hermes compiler resolves from the npm workspace root and matches React Native', () => {
   const gradle = read('apps/mobile/android/app/build.gradle');
