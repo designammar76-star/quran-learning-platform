@@ -15,10 +15,10 @@ function read(file) {
 
 let settings = read(settingsPath);
 settings = settings.replace(
-  /includeBuild\(["'][^"']*node_modules\\/@react-native\\/gradle-plugin["']\)/g,
+  /^\s*includeBuild\(["'][^"']*@react-native\/gradle-plugin["']\)\s*$/gm,
   'includeBuild("../../../node_modules/@react-native/gradle-plugin")',
 );
-const pluginBuilds = settings.match(/includeBuild\(["'][^"']*node_modules\\/@react-native\\/gradle-plugin["']\)/g) ?? [];
+const pluginBuilds = settings.match(/^\s*includeBuild\(["'][^"']*@react-native\/gradle-plugin["']\)\s*$/gm) ?? [];
 if (pluginBuilds.length !== 2) {
   throw new Error('Expected exactly two React Native Gradle plugin includeBuild entries.');
 }
