@@ -24,6 +24,8 @@ import TeacherRecitationsScreen from './screens/teacher/RecitationsScreen';
 import TeacherProfileScreen from './screens/teacher/ProfileScreen';
 import TeacherTasksScreen from './screens/teacher/TasksScreen';
 import { AuthProvider, useAuth } from './src/auth/auth-provider';
+import { MOBILE_RUNTIME_CONFIG } from './src/config/runtime-config';
+import DesignPreviewHubScreen from './screens/DesignPreviewHubScreen';
 import type { RootStackParamList, StudentTabParamList, TeacherTabParamList } from './navigation/types';
 
 I18nManager.allowRTL(true);
@@ -128,6 +130,11 @@ function AppNavigator() {
           <RootStack.Screen name="Entry" component={EntryScreen} />
           <RootStack.Screen name="SignIn" component={SignInScreen} />
           <RootStack.Screen name="SignUp" component={SignUpScreen} />
+          {MOBILE_RUNTIME_CONFIG.designPreviewEnabled ? <>
+            <RootStack.Screen name="DesignPreview" component={DesignPreviewHubScreen} />
+            <RootStack.Screen name="Student" component={StudentTabs} />
+            <RootStack.Screen name="Teacher" component={TeacherTabs} />
+          </> : null}
         </> : null}
         {mode === 'setup' ? <RootStack.Screen name="AccountSetup" component={AccountSetupScreen} /> : null}
         {mode === 'pending' ? <RootStack.Screen name="Pending" component={PendingAccountScreen} /> : null}

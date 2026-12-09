@@ -18,7 +18,7 @@ import type {
   CreatePlatformAccountInput,
   CurrentPlatformAccount,
 } from '../api/platform-account';
-import { hasPlatformApiRuntimeConfig, hasSupabaseRuntimeConfig } from '../config/runtime-config';
+import { hasPlatformApiRuntimeConfig, hasSupabaseRuntimeConfig, MOBILE_RUNTIME_CONFIG } from '../config/runtime-config';
 import { bindSupabaseAppLifecycle, supabase } from './supabase-client';
 
 export type AccountFlowState =
@@ -224,7 +224,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     account,
     accountFlowState,
     isLoading,
-    canRegister: hasSupabaseRuntimeConfig() && hasPlatformApiRuntimeConfig(),
+    canRegister: hasSupabaseRuntimeConfig() && hasPlatformApiRuntimeConfig() && MOBILE_RUNTIME_CONFIG.accountOnboardingEnabled,
     canSignIn: hasSupabaseRuntimeConfig(),
     signUp,
     signIn,

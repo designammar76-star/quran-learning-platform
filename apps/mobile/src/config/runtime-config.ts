@@ -2,6 +2,8 @@ export type MobileRuntimeConfig = {
   supabaseUrl: string;
   supabasePublishableKey: string;
   apiUrl: string;
+  accountOnboardingEnabled: boolean;
+  designPreviewEnabled: boolean;
 };
 
 /**
@@ -12,6 +14,8 @@ export const MOBILE_RUNTIME_CONFIG: Readonly<MobileRuntimeConfig> = Object.freez
   supabaseUrl: '',
   supabasePublishableKey: '',
   apiUrl: '',
+  accountOnboardingEnabled: false,
+  designPreviewEnabled: false,
 });
 
 export function hasSupabaseRuntimeConfig(): boolean {

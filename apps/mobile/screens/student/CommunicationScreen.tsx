@@ -1,60 +1,83 @@
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { StudentTabParamList } from '../../navigation/types';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '../../components/app-icon';
-import { BrandLogo } from '../../components/brand-logo';
+import {
+  PreviewCard,
+  PreviewPage,
+  PreviewPill,
+  PreviewRow,
+  PreviewSection,
+} from '../../components/preview-ui';
+import { StyleSheet, Text, View } from 'react-native';
 
-const C = {
-  deep: '#064C40',
-  emerald: '#087C68',
-  text: '#173A32',
-  secondary: '#64756F',
-  border: '#E2ECE7',
-  surface: '#F8FCFA',
-  white: '#FFFFFF',
-  mint: '#EAF5F1',
-};
+const messages = [
+  {
+    id: 'message-1',
+    author: 'المعلمة سارة',
+    time: 'اليوم · ٤:١٥ م',
+    body: 'أحسنت في متابعة وردك اليومي. خصص وقتًا قصيرًا للمراجعة قبل اللقاء القادم.',
+    kind: 'توجيه تعليمي',
+  },
+  {
+    id: 'message-2',
+    author: 'إدارة الحلقة',
+    time: 'أمس · ٧:٠٠ م',
+    body: 'موعد اللقاء القادم مخصص لمراجعة المحفوظ والاستماع إلى أسئلة الطلاب.',
+    kind: 'إعلان الحلقة',
+  },
+];
 
 export default function StudentCommunicationScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.header}>
-        <BrandLogo surface="dark" orientation="horizontal" width={142} height={44} />
-        <Text style={styles.title}>التواصل مع معلمك</Text>
-        <Text style={styles.subtitle}>تابع رسائل معلمك وتواصل معه من مساحة واحدة.</Text>
-      </View>
-      <View style={styles.emptyCard}>
-        <View style={styles.iconCircle}><AppIcon name="message" color={C.emerald} size={32} /></View>
-        <Text style={styles.emptyTitle}>لا توجد رسائل جديدة</Text>
-        <Text style={styles.emptyBody}>
-          ستظهر رسائل معلمك هنا عند تفعيل خدمة المحادثات وربط حسابك بحلقة.
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => navigation.navigate('Classrooms')}
-          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-        >
-          <AppIcon name="book" color={C.white} size={16} />
-          <Text style={styles.buttonText}>عرض حلقاتي</Text>
-        </Pressable>
-      </View>
-    </View>
+    <PreviewPage
+      role="student"
+      title="التواصل مع معلمك"
+      subtitle="إعلانات الحلقة والتوجيهات التعليمية في مكان واحد."
+      onBack={() => navigation.navigate('Home')}
+    >
+      <PreviewSection title="صندوق الرسائل" subtitle="أمثلة محلية لتوضيح شكل المحادثة.">
+        <PreviewCard tone="mint">
+          <View style={styles.summary}>
+            <View style={styles.iconCircle}>
+              <AppIcon name="message" color="#087C68" size={22} />
+            </View>
+            <View style={styles.summaryCopy}>
+              <Text style={styles.summaryTitle}>التواصل مرتبط بالحلقات</Text>
+              <Text style={styles.summaryBody}>في النسخة الفعلية ستظهر هنا محادثات المعلم والطالب وفق العلاقة التعليمية وصلاحياتها.</Text>
+            </View>
+          </View>
+          <PreviewRow label="الرسائل الخاصة" value="طالب ↔ معلمه فقط" />
+          <PreviewRow label="رسائل الحلقة" value="ضمن أعضاء الحلقة" />
+        </PreviewCard>
+      </PreviewSection>
+
+      <PreviewSection title="أمثلة على الرسائل" subtitle="لا يوجد إرسال أو استقبال حقيقي في هذه المعاينة.">
+        {messages.map((message) => (
+          <PreviewCard key={message.id}>
+            <View style={styles.messageTop}>
+              <PreviewPill label={message.kind} tone="blue" />
+              <Text style={styles.author}>{message.author}</Text>
+            </View>
+            <Text style={styles.messageBody}>{message.body}</Text>
+            <Text style={styles.time}>{message.time}</Text>
+          </PreviewCard>
+        ))}
+      </PreviewSection>
+    </PreviewPage>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.surface, padding: 18, gap: 18 },
-  header: { backgroundColor: C.deep, borderRadius: 24, padding: 20, gap: 8 },
-  title: { color: C.white, fontSize: 23, fontWeight: '900', textAlign: 'right' },
-  subtitle: { color: '#E2F3EC', fontSize: 13, lineHeight: 22, textAlign: 'right' },
-  emptyCard: { flex: 1, minHeight: 250, alignItems: 'center', justifyContent: 'center', backgroundColor: C.white, borderColor: C.border, borderWidth: 1, borderRadius: 24, padding: 24, gap: 12 },
-  iconCircle: { width: 72, height: 72, borderRadius: 38, backgroundColor: C.mint, alignItems: 'center', justifyContent: 'center' },
-  emptyTitle: { color: C.text, fontSize: 17, fontWeight: '900', textAlign: 'center' },
-  emptyBody: { color: C.secondary, fontSize: 12, lineHeight: 21, textAlign: 'center' },
-  button: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.deep, paddingHorizontal: 20, paddingVertical: 11, borderRadius: 18, marginTop: 4 },
-  buttonText: { color: C.white, fontSize: 12, fontWeight: '800' },
-  pressed: { opacity: 0.75 },
+  summary: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12 },
+  iconCircle: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  summaryCopy: { flex: 1, alignItems: 'flex-end', gap: 4 },
+  summaryTitle: { color: '#173A32', fontSize: 13, fontWeight: '900', textAlign: 'right' },
+  summaryBody: { color: '#64756F', fontSize: 10, lineHeight: 18, textAlign: 'right' },
+  messageTop: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
+  author: { color: '#173A32', fontSize: 13, fontWeight: '900', textAlign: 'right' },
+  messageBody: { color: '#465A52', fontSize: 12, lineHeight: 22, textAlign: 'right' },
+  time: { color: '#8B9A93', fontSize: 9, textAlign: 'left' },
 });

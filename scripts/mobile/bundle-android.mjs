@@ -33,6 +33,14 @@ function validateHttpUrl(raw, name, allowLocalHttp = false) {
   return url.origin;
 }
 
+function readBoolean(environment, name, defaultValue = false) {
+  const raw = (environment[name] ?? String(defaultValue)).trim().toLowerCase();
+  if (raw !== 'true' && raw !== 'false') {
+    throw new Error(name + ' must be exactly true or false.');
+  }
+  return raw === 'true';
+}
+
 export function validateRuntimeEnvironment(environment = process.env) {
   const supabaseUrl = validateHttpUrl(
     (environment.HIFZROOM_SUPABASE_URL ?? '').trim(),
@@ -58,11 +66,37 @@ export function validateRuntimeEnvironment(environment = process.env) {
     throw new Error('Provide all three HIFZROOM runtime settings together, or leave all three empty for source-only checks.');
   }
 
+  const accountOnboardingEnabled = readBoolean(
+    environment,
+    'HIFZROOM_ACCOUNT_ONBOARDING_ENABLED',
+    false,
+  );
+  const designPreviewEnabled = readBoolean(
+    environment,
+    'HIFZROOM_DESIGN_PREVIEW',
+    false,
+  );
+
+  if (accountOnboardingEnabled && configuredValues !== 3) {
+    throw new Error('Account onboarding cannot be enabled without Supabase and platform API settings.');
+  }
+  if (environment.NODE_ENV === 'production' && configuredValues !== 3) {
+    throw new Error('Production Android bundles require all three HIFZROOM service settings.');
+  }
+  if (designPreviewEnabled && environment.NODE_ENV === 'production') {
+    throw new Error('Design preview fixtures are forbidden in production builds.');
+  }
   if (publishableKey && publishableKey.length < 20) {
     throw new Error('HIFZROOM_SUPABASE_PUBLISHABLE_KEY is too short to be valid.');
   }
 
-  return { supabaseUrl, supabasePublishableKey: publishableKey, apiUrl };
+  return {
+    supabaseUrl,
+    supabasePublishableKey: publishableKey,
+    apiUrl,
+    accountOnboardingEnabled,
+    designPreviewEnabled,
+  };
 }
 
 export function renderRuntimeConfig(config) {
@@ -71,6 +105,8 @@ export function renderRuntimeConfig(config) {
     '  supabaseUrl: string;',
     '  supabasePublishableKey: string;',
     '  apiUrl: string;',
+    '  accountOnboardingEnabled: boolean;',
+    '  designPreviewEnabled: boolean;',
     '};',
     '',
     '/** Generated for a single Metro bundle; never put server-only secrets here. */',
@@ -118,7 +154,12 @@ export async function buildAndroidBundle(environment = process.env) {
     const { size } = await (await import('node:fs/promises')).stat(bundlePath);
     if (size < 1024) throw new Error('Generated Android bundle is unexpectedly small.');
 
-    return { bundleSize: size, runtimeConfigured: configured(runtimeConfig) };
+    return {
+      bundleSize: size,
+      runtimeConfigured: configured(runtimeConfig),
+      accountOnboardingEnabled: runtimeConfig.accountOnboardingEnabled,
+      designPreviewEnabled: runtimeConfig.designPreviewEnabled,
+    };
   } finally {
     await writeFile(runtimeConfigPath, originalConfig, 'utf8');
     await rm(temporaryDirectory, { recursive: true, force: true });
@@ -132,10 +173,12 @@ function configured(config) {
 const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : '';
 if (invokedPath && import.meta.url === pathToFileURL(invokedPath).href) {
   buildAndroidBundle()
-    .then(({ bundleSize, runtimeConfigured }) => {
+    .then(({ bundleSize, runtimeConfigured, accountOnboardingEnabled, designPreviewEnabled }) => {
       process.stdout.write(
         'Native Android JavaScript bundle verified (' + bundleSize +
-        ' bytes; service configuration: ' + (runtimeConfigured ? 'complete' : 'source-only') + ').\n',
+        ' bytes; service configuration: ' + (runtimeConfigured ? 'complete' : 'source-only') +
+        '; account onboarding: ' + (accountOnboardingEnabled ? 'enabled' : 'disabled') +
+        '; design preview: ' + (designPreviewEnabled ? 'enabled' : 'disabled') + ').\n',
       );
     })
     .catch((error) => {

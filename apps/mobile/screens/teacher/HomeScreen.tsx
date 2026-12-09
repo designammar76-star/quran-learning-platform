@@ -13,6 +13,7 @@ import type { TeacherTabParamList } from '../../navigation/types';
 import { AppIcon, type AppIconName } from '../../components/app-icon';
 import { BrandLogo } from '../../components/brand-logo';
 import { TEACHER_HOME_PREVIEW } from '../../data/home-preview-data';
+import { MOBILE_RUNTIME_CONFIG } from '../../src/config/runtime-config';
 import { TeacherIslamicArchitecture } from '../../components/teacher-islamic-architecture';
 import { PreviewBuildStamp } from '../../components/preview-build-stamp';
 
@@ -112,7 +113,7 @@ export default function TeacherHomeScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<TeacherTabParamList>>();
 
   // Synthetic values are restricted to native development preview only.
-  const preview = __DEV__ ? TEACHER_HOME_PREVIEW : null;
+  const preview = MOBILE_RUNTIME_CONFIG.designPreviewEnabled ? TEACHER_HOME_PREVIEW : null;
   const metrics: Metric[] = preview?.metrics ?? [
     { icon: 'users', label: 'طالبًا', value: '—', accent: COLORS.emerald },
     { icon: 'calendar', label: 'حلقات', value: '—', accent: COLORS.emerald },

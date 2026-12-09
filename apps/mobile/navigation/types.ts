@@ -2,6 +2,7 @@ export type RootStackParamList = {
   Entry: undefined;
   SignIn: undefined;
   SignUp: undefined;
+  DesignPreview: undefined;
   AccountSetup: undefined;
   Pending: undefined;
   Unavailable: undefined;

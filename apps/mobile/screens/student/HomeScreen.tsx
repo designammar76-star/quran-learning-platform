@@ -4,6 +4,7 @@ import type { StudentTabParamList } from '../../navigation/types';
 import { AppIcon, type AppIconName } from '../../components/app-icon';
 import { BrandLogo } from '../../components/brand-logo';
 import { STUDENT_HOME_PREVIEW } from '../../data/home-preview-data';
+import { MOBILE_RUNTIME_CONFIG } from '../../src/config/runtime-config';
 import { ProgressRing } from '../../components/progress-ring';
 import { PreviewBuildStamp } from '../../components/preview-build-stamp';
 import { Alert,
@@ -101,7 +102,7 @@ function TaskCard({
 
 export default function StudentHomeScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
-  const preview = __DEV__ ? STUDENT_HOME_PREVIEW : null;
+  const preview = MOBILE_RUNTIME_CONFIG.designPreviewEnabled ? STUDENT_HOME_PREVIEW : null;
   const previewTasks = preview?.tasks ?? [
     { id: 'review', title: 'مراجعة الحفظ', subtitle: 'نشاط مقترح', badge: 'ثبّت ما تعلمته', icon: 'book' as const, tone: 'gold' as const },
     { id: 'recitation', title: 'التسميع', subtitle: 'نشاط مقترح', badge: 'اختبر تلاوتك', icon: 'mic' as const, tone: 'mint' as const },

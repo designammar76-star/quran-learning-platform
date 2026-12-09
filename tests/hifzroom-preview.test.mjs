@@ -154,3 +154,42 @@ test('mobile runtime config contains no embedded service values or Expo environm
   assert.doesNotMatch(bundle, /EXPO_PUBLIC_/);
   assert.match(example, /HIFZROOM_API_URL/);
 });
+
+
+test('secondary screens are native React Navigation previews with explicit local-data labels', () => {
+  const screens = [
+    'apps/mobile/screens/student/ClassroomsScreen.tsx',
+    'apps/mobile/screens/student/CommunicationScreen.tsx',
+    'apps/mobile/screens/student/JourneyScreen.tsx',
+    'apps/mobile/screens/student/ProfileScreen.tsx',
+    'apps/mobile/screens/student/QuranScreen.tsx',
+    'apps/mobile/screens/teacher/ClassroomsScreen.tsx',
+    'apps/mobile/screens/teacher/ProfileScreen.tsx',
+    'apps/mobile/screens/teacher/RecitationsScreen.tsx',
+    'apps/mobile/screens/teacher/StudentsScreen.tsx',
+    'apps/mobile/screens/teacher/TasksScreen.tsx',
+  ];
+  for (const file of screens) {
+    const source = read(file);
+    assert.match(source, /PreviewPage/);
+    assert.match(source, /navigation\.navigate\('Home'\)/);
+    assert.doesNotMatch(source, /expo-router|useRouter/);
+  }
+  const preview = read('apps/mobile/components/preview-ui.tsx');
+  assert.match(preview, /designPreviewEnabled/);
+  assert.match(preview, /لا تأتي من خادم ولا تُحفظ/);
+  assert.doesNotMatch(preview, /from ['"]expo/);
+});
+
+test('unauthenticated design preview requires an explicit internal preview build flag', () => {
+  const app = read('apps/mobile/App.tsx');
+  const entry = read('apps/mobile/screens/EntryScreen.tsx');
+  const hub = read('apps/mobile/screens/DesignPreviewHubScreen.tsx');
+  assert.match(app, /MOBILE_RUNTIME_CONFIG\.designPreviewEnabled/);
+  assert.match(entry, /MOBILE_RUNTIME_CONFIG\.designPreviewEnabled/);
+  assert.match(entry, /navigation\.navigate\('DesignPreview'\)/);
+  assert.match(hub, /بيانات توضيحية محلية/);
+  assert.match(hub, /لا تنشئ حسابات أو تحفظ تغييرات/);
+  assert.match(entry, /إنشاء حساب جديد/);
+  assert.match(entry, /تسجيل الدخول/);
+});

@@ -6,6 +6,7 @@ import type { RootStackParamList } from '../navigation/types';
 import { AppIcon } from '../components/app-icon';
 import { BrandLogo } from '../components/brand-logo';
 import { useAuth } from '../src/auth/auth-provider';
+import { MOBILE_RUNTIME_CONFIG } from '../src/config/runtime-config';
 
 const C = {
   deep: '#064C40',
@@ -67,6 +68,15 @@ export default function EntryScreen() {
           style={({pressed}) => [styles.secondaryButton, !canSignIn && styles.disabled, pressed && styles.pressed]}>
           <Text style={styles.secondaryButtonText}>تسجيل الدخول</Text>
         </Pressable>
+        {MOBILE_RUNTIME_CONFIG.designPreviewEnabled ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('DesignPreview')}
+            style={({pressed}) => [styles.previewButton, pressed && styles.pressed]}>
+            <AppIcon name="eye" color={C.emerald} size={16} />
+            <Text style={styles.previewButtonText}>معاينة الواجهات · بيانات تجريبية فقط</Text>
+          </Pressable>
+        ) : null}
         {!canRegister ? (
           <View style={styles.configNotice}>
             <AppIcon name="info" color={C.emerald} size={18} />
@@ -107,6 +117,8 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: C.white, fontSize: 14, fontWeight: '900' },
   secondaryButton: { minHeight: 54, borderRadius: 17, backgroundColor: C.white, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center', marginTop: 11 },
   secondaryButtonText: { color: C.emerald, fontSize: 14, fontWeight: '900' },
+  previewButton: { minHeight: 46, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10, borderRadius: 15, borderWidth: 1, borderStyle: 'dashed', borderColor: '#A8C9BB', backgroundColor: '#EEF6F2' },
+  previewButtonText: { color: C.emerald, fontSize: 11, fontWeight: '800' },
   disabled: { opacity: 0.48 },
   pressed: { opacity: 0.8, transform: [{scale: 0.99}] },
   configNotice: { flexDirection: 'row-reverse', alignItems: 'flex-start', gap: 9, backgroundColor: C.mint, borderRadius: 15, padding: 12, marginTop: 16 },
