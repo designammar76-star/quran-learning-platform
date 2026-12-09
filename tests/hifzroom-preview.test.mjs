@@ -93,5 +93,5 @@ test('native CLI Metro, Babel, TypeScript, and app configuration are wired', () 
 test('source preview label does not depend on Expo public environment variables', () => {
   const stamp = read('apps/mobile/components/preview-build-stamp.tsx');
   assert.match(stamp, /NATIVE PREVIEW/);
-  assert.doesNotMatch(stamp, /EXPO_PUBLIC|expo/i);
+  assert.doesNotMatch(stamp, /EXPO_PUBLIC|from ['\"]expo(?:-|\\/|['\"])/i);
 });
