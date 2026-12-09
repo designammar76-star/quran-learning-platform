@@ -23,7 +23,7 @@
 | إدارة الحزم | npm workspaces |
 | الأيقونات والرسوم | Lucide React Native وreact-native-svg |
 
-يعتمد التطبيق على React Native الأصلي مباشرة. مشروع Android محفوظ ضمن المستودع ويُبنى عبر Gradle. Metro جزء من سلسلة React Native لتجميع JavaScript والأصول، وليس إطار Expo.
+يعتمد التطبيق على React Native الأصلي مباشرة. مشروع Android محفوظ ضمن المستودع ويُبنى عبر Gradle، بينما يتولى Metro تجميع JavaScript والأصول.
 
 ## هيكل الهاتف
 
@@ -44,7 +44,7 @@
 bash scripts/native/bootstrap-android-project.sh
 ```
 
-يضبط السكربت مسارات Gradle داخل monorepo ومعرف التطبيق `com.hifzroom.app`. مفتاح Debug ينشأ خارج المستودع ولا يُرفع إلى Git.
+يضبط السكربت مسارات Gradle داخل monorepo ومعرف التطبيق `com.hifzroom.app`. تُحل اعتماديات React Native وCodegen وCLI وHermes من `node_modules` في جذر المستودع؛ ويتحقق السكربت من تطابق نسخة Hermes قبل البناء. مفتاح Debug ينشأ خارج المستودع ولا يُرفع إلى Git.
 
 ## معاينة التطوير
 

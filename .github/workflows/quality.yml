@@ -120,7 +120,7 @@ jobs:
         uses: actions/setup-java@60d2c8e17ef7d5b15559388ab6e3266c0092e942
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "17"
           cache: gradle
           cache-dependency-path: apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
 

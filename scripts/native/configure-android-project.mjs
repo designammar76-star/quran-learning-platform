@@ -80,6 +80,18 @@ export function configureAndroidProject() {
   if (!fs.existsSync(pluginPath)) {
     throw new Error('React Native Gradle plugin not found at repository-root node_modules.');
   }
+
+  const hermesCompilerRoot = path.join(root, 'node_modules/hermes-compiler');
+  const hermesCompilerManifest = path.join(hermesCompilerRoot, 'package.json');
+  const reactNativeManifest = path.join(root, 'node_modules/react-native/package.json');
+  if (!fs.existsSync(hermesCompilerManifest) || !fs.existsSync(reactNativeManifest)) {
+    throw new Error('React Native or Hermes compiler is missing from repository-root node_modules. Run npm ci from the repository root.');
+  }
+  const hermesVersion = JSON.parse(fs.readFileSync(hermesCompilerManifest, 'utf8')).version;
+  const reactNativePackage = JSON.parse(fs.readFileSync(reactNativeManifest, 'utf8'));
+  if (reactNativePackage.dependencies?.['hermes-compiler'] !== hermesVersion) {
+    throw new Error('hermes-compiler version does not match the version pinned by React Native.');
+  }
   fs.writeFileSync(settingsPath, settings);
 
   let gradle = read(gradlePath);
@@ -108,6 +120,11 @@ export function configureAndroidProject() {
     body,
     'cliFile',
     'file("../../../../node_modules/react-native/cli.js")',
+  );
+  body = setGradleProperty(
+    body,
+    'hermesCommand',
+    'file("../../../../node_modules/hermes-compiler/%OS-BIN%/hermesc").absolutePath',
   );
   gradle = gradle.replace(reactBlock, 'react {' + body + '\n}');
   gradle = gradle.replace(
@@ -143,6 +160,7 @@ export function configureAndroidProject() {
     'reactNativeDir = file("../../../../node_modules/react-native")',
     'codegenDir = file("../../../../node_modules/@react-native/codegen")',
     'cliFile = file("../../../../node_modules/react-native/cli.js")',
+    'hermesCommand = file("../../../../node_modules/hermes-compiler/%OS-BIN%/hermesc").absolutePath',
     '/.android/debug.keystore',
   ]) {
     if (!read(gradlePath).includes(required)) {
@@ -150,7 +168,7 @@ export function configureAndroidProject() {
     }
   }
 
-  for (const property of ['root', 'reactNativeDir', 'codegenDir', 'cliFile']) {
+  for (const property of ['root', 'reactNativeDir', 'codegenDir', 'cliFile', 'hermesCommand']) {
     const matches =
       read(gradlePath).match(new RegExp('^\\s*' + property + '\\s*=', 'gm')) ?? [];
     if (matches.length !== 1) {

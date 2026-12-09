@@ -7,7 +7,7 @@ Status date: 2026-12-09
 - apps/mobile/App.tsx: native stack and role-based bottom-tab navigation.
 - apps/mobile/screens: entry, email authentication, account setup, pending state, internal design preview, student and teacher screens.
 - apps/mobile/components: Hifzroom identity, UI primitives, progress visualizations, and local preview components.
-- apps/mobile/android: native Android Gradle project; applicationId com.hifzroom.app.
+- apps/mobile/android: native Android Gradle project; applicationId com.hifzroom.app; Hermes compiler is resolved from root node_modules/hermes-compiler using the host OS selector.
 - apps/mobile/src/auth: Supabase email/password, PKCE callback handling, and native secure session storage.
 - apps/mobile/src/api: authenticated account-linking and readiness requests to the NestJS API.
 - apps/mobile/src/config/runtime-config.ts: public mobile runtime configuration, generated temporarily by build scripts.
@@ -23,7 +23,7 @@ Status date: 2026-12-09
 - Admin review stores a reference to separately secured evidence; the source repository does not contain guardian identity documents or teacher verification documents.
 
 ## Build, tests, and CI
-- scripts/native: Android project bootstrap, Gradle path normalization, and external debug keystore creation.
+- scripts/native: Android project bootstrap, Monorepo Gradle path normalization (React Native, Codegen, CLI, Hermes), Hermes version validation, and external debug keystore creation.
 - scripts/mobile/bundle-android.mjs: runtime configuration validation and Metro JavaScript bundling.
 - scripts/mobile/build-android-apk.mjs: gated internal arm64 Debug APK build, embedded-bundle verification, application ID check, debug-signature verification, SHA-256, and provenance manifest.
 - .github/workflows/android-native-preview.yml: automated source, security, PostgreSQL integration, TypeScript, regression, API/contracts build, and Metro gates on the integration branch.

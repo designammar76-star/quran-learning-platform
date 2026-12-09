@@ -114,3 +114,24 @@ test('root package exposes the native Android internal preview build command', (
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['build:mobile:apk'], 'node scripts/mobile/build-android-apk.mjs');
 });
+
+
+test('Hermes compiler resolves from the npm workspace root and matches React Native', () => {
+  const gradle = read('apps/mobile/android/app/build.gradle');
+  const configure = read('scripts/native/configure-android-project.mjs');
+  const lock = JSON.parse(read('package-lock.json'));
+  const reactNative = lock.packages['node_modules/react-native'];
+  const hermesCompiler = lock.packages['node_modules/hermes-compiler'];
+
+  assert.ok(reactNative?.dependencies?.['hermes-compiler'], 'React Native must pin hermes-compiler');
+  assert.equal(hermesCompiler?.version, reactNative.dependencies['hermes-compiler']);
+  assert.ok(gradle.includes('hermesCommand = file("../../../../node_modules/hermes-compiler/%OS-BIN%/hermesc").absolutePath'));
+  assert.match(configure, /node_modules\/hermes-compiler/);
+  assert.match(configure, /hermesVersion/);
+  assert.match(configure, /hermesCommand/);
+});
+
+test('Android CI uses the React Native 0.88 supported JDK baseline', () => {
+  const workflow = read('.github/workflows/quality.yml');
+  assert.match(workflow, /java-version:\s*"17"/);
+});
