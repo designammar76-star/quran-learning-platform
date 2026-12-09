@@ -1,33 +1,27 @@
 # مصدر الحقيقة لمعاينة Hifzroom عبر Expo
 
 ## المشكلة التي عالجتها هذه الوثيقة
-ظهرت للمستخدم شاشة الطالب القديمة الموجودة على `main` بدل تصميم Hifzroom المعتمد. محتوى لقطة الشاشة القديمة موجود حرفيًا في `apps/mobile/app/(student)/index.tsx` على `main` (التحية القديمة، عبارة «خطوة صغيرة كل يوم»، وبطاقتا «حلقتي» و«مهامي القادمة»). لذلك كان سبب المشكلة تشغيل مصدر قديم، لا فشل رسم الواجهة الجديدة.
+تم اعتماد واجهتي Hifzroom على `main` عبر PR #17. لذلك أصبح `main` المصدر الوحيد للمعاينة والتطوير بعد الدمج. لا تستخدم فرع التكامل القديم أو جلسة Metro سابقة.
 
 ## قاعدة مصدر الحقيقة
-خلال مرحلة المعاينة، مصدر الواجهات المعتمد هو الفرع:
-`feature/hifzroom-home-screens-integration`
+مصدر الواجهات المعتمد بعد الدمج هو الفرع الرئيسي:
+`main`
 
 ولا يُعتمد على أي Expo Metro server قديم أو تشغيل مباشر من مجلد آخر.
 
-## أول انتقال من main إلى فرع المعاينة
-إذا كانت نسخة Termux الحالية على `main`، نفّذ من جذر المستودع بعد التأكد أن `git status --short` لا يعرض تعديلات محلية:
+## تجهيز النسخة المحلية
+تأكد من أن `git status --short` لا يعرض تعديلات محلية غير محفوظة. إذا كانت هناك تعديلات، لا تحذفها؛ افحصها واحفظها أو انقلها إلى stash بعد مراجعتها.
+
+نفّذ من جذر مستودع `Quran-Learning-Platform`:
 
 ```bash
-git fetch --prune origin "+refs/heads/feature/hifzroom-home-screens-integration:refs/remotes/origin/feature/hifzroom-home-screens-integration"
-
-if git show-ref --verify --quiet refs/heads/feature/hifzroom-home-screens-integration; then
-  git switch feature/hifzroom-home-screens-integration
-else
-  git switch --track -c feature/hifzroom-home-screens-integration origin/feature/hifzroom-home-screens-integration
-fi
-
-git pull --ff-only origin feature/hifzroom-home-screens-integration
+git fetch origin main
+git switch main
+git pull --ff-only origin main
 ```
 
-إذا كان `git status --short` يعرض ملفات، لا تبدّل الفرع ولا تحذفها؛ افحصها واحفظها أو انقلها إلى stash بعد مراجعتها.
-
 ## طريقة التشغيل الوحيدة المدعومة
-بعد الانتقال إلى فرع المعاينة، ومن جذر مستودع `Quran-Learning-Platform`:
+من جذر مستودع `Quran-Learning-Platform`:
 
 ```bash
 npm run dev:mobile
@@ -38,7 +32,7 @@ npm run dev:mobile
 2. أن `origin` يشير إلى المستودع الصحيح.
 3. عدم وجود تعديلات محلية غير محفوظة.
 4. جلب الفرع المعتمد والتبديل إليه دون فقد تعديلات.
-5. تطابق HEAD المحلي تمامًا مع `origin/feature/hifzroom-home-screens-integration`.
+5. تطابق HEAD المحلي تمامًا مع `origin/main`.
 6. أن نقطة دخول Expo هي `expo-router/entry`.
 7. وجود شاشة البداية والطالب والمعلم ورسم رحلة الحفظ.
 8. وجود علامات معاينة المصدر وإعدادات إخفاء رؤوس Tabs القديمة.
