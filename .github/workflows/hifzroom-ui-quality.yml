@@ -1,6 +1,17 @@
 name: Hifzroom UI quality
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "scripts/dev/**"
+      - "tests/**"
+      - "packages/**"
+      - "docs/04-design/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/hifzroom-ui-quality.yml"
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
