@@ -1,0 +1,111 @@
+name: Hifzroom Android Preview APK
+
+on:
+  push:
+    branches:
+      - preview/android-apk-main-ui
+    paths:
+      - ".github/workflows/android-preview-apk.yml"
+      - "apps/mobile/**"
+      - "scripts/verify-android-preview-apk.sh"
+      - "package.json"
+      - "package-lock.json"
+      - ".nvmrc"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hifzroom-android-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-preview-apk:
+    name: Build and verify internal Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+          package-manager-cache: false
+
+      - name: Select JDK 17 and verify Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${JAVA_HOME_17_X64:-}" || { echo "JDK 17 is unavailable."; exit 1; }
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          test -d "$ANDROID_HOME/platforms/android-37.0"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/aapt"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          "$JAVA_HOME_17_X64/bin/java" -version
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck mobile and verify Expo dependencies
+        run: |
+          npm --workspace apps/mobile run typecheck
+          npm --workspace apps/mobile exec -- expo install --check
+
+      - name: Validate Expo Android configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm --workspace apps/mobile exec -- expo config --type prebuild --json > "$RUNNER_TEMP/expo-config.json"
+          node - "$RUNNER_TEMP/expo-config.json" <<'NODE'
+          const fs = require('node:fs');
+          const config = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const app = config.expo ?? config;
+          if (!app.plugins?.includes('expo-router')) throw new Error('Expo Router plugin is missing.');
+          if (!app.android?.package) throw new Error('Android application ID is missing.');
+          console.log('Validated:', app.name, app.android.package, app.version);
+          NODE
+
+      - name: Generate native Android project
+        env:
+          CI: "1"
+        run: npm --workspace apps/mobile exec -- expo prebuild --platform android --no-install
+
+      - name: Assemble release APK with embedded JavaScript
+        working-directory: apps/mobile/android
+        env:
+          CI: "1"
+        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+
+      - name: Verify APK and create provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_PATH="apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK_PATH"
+          EXPECTED_APP_ID="$(node -e "const c=require(process.argv[1]); process.stdout.write((c.expo||c).android.package)" "$RUNNER_TEMP/expo-config.json")"
+          mkdir -p artifacts
+          bash scripts/verify-android-preview-apk.sh "$APK_PATH" "$EXPECTED_APP_ID" artifacts 37.0.0
+          {
+            echo "source_commit=$(git rev-parse HEAD)"
+            echo "run_id=$GITHUB_RUN_ID"
+            echo "node=$(node --version)"
+            echo "java=$("$JAVA_HOME/bin/java" -version 2>&1 | head -n 1)"
+            echo "signing=debug-keystore"
+            echo "supabase=not_configured"
+            echo "device_installation=not_performed"
+            echo "runtime_verification=not_performed"
+          } > artifacts/BUILD-PROVENANCE.txt
+
+      - name: Upload internal preview artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: hifzroom-android-preview
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6
