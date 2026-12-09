@@ -1,0 +1,112 @@
+name: Hifzroom native Android preview APK
+on:
+  push:
+    branches: [architecture/no-expo-react-native-cli]
+    paths: ["apps/mobile/**", "scripts/native/**", "package.json", "package-lock.json", ".nvmrc", ".github/workflows/android-native-preview.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: hifzroom-native-apk-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build-preview-apk:
+    name: Build and verify native Android preview APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+          package-manager-cache: false
+      - name: Select JDK 17 and verify Android SDK
+        run: |
+          set -euo pipefail
+          test -n "${JAVA_HOME_17_X64:-}" || { echo "JDK 17 unavailable."; exit 1; }
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          test -d "$ANDROID_HOME/platforms/android-37.0"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/aapt"
+          test -x "$ANDROID_HOME/build-tools/37.0.0/apksigner"
+          "$JAVA_HOME_17_X64/bin/java" -version
+      - name: Resolve native dependency lock
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore(mobile): sync native dependency lock"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run all source and regression gates
+        run: |
+          npm run check
+          npm test
+          npm run build
+      - name: Bundle Android JavaScript
+        run: |
+          cd apps/mobile
+          npx react-native bundle --platform android --dev false --entry-file index.js \
+            --bundle-output "$RUNNER_TEMP/hifzroom.android.bundle" \
+            --assets-dest "$RUNNER_TEMP/hifzroom-assets"
+          test -s "$RUNNER_TEMP/hifzroom.android.bundle"
+      - name: Generate native Android project
+        run: bash scripts/native/bootstrap-android-project.sh
+      - name: Commit native Android project
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet -- apps/mobile/android; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add apps/mobile/android
+            if git diff --cached --name-only | grep -Eq 'debug\.keystore|\.jks$|\.keystore$'; then
+              echo "Signing material must never be committed." >&2
+              exit 1
+            fi
+            git commit -m "build(android): add native React Native project"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+      - name: Build APK
+        working-directory: apps/mobile/android
+        env:
+          CI: "1"
+        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
+      - name: Verify APK and provenance
+        run: |
+          set -euo pipefail
+          APK="apps/mobile/android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          mkdir -p artifacts
+          unzip -t "$APK" > artifacts/APK-ARCHIVE-CHECK.txt
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" > artifacts/APK-BADGING.txt
+          grep -q "package: name='com.hifzroom.app'" artifacts/APK-BADGING.txt
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$APK" > artifacts/APK-SIGNATURE.txt
+          cp "$APK" artifacts/Hifzroom-Android-Preview.apk
+          sha256sum artifacts/Hifzroom-Android-Preview.apk > artifacts/SHA256SUMS.txt
+          {
+            echo "application_id=com.hifzroom.app"
+            echo "react_native=0.88.2"
+            echo "navigation=react-navigation-7"
+            echo "source_commit=$(git rev-parse HEAD)"
+            echo "run_id=$GITHUB_RUN_ID"
+            echo "signing=CI_DEBUG_KEY_INTERNAL_PREVIEW_ONLY"
+            echo "device_installation=not_performed"
+            echo "runtime_verification=not_performed"
+          } > artifacts/BUILD-PROVENANCE.txt
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: hifzroom-native-android-preview
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 6

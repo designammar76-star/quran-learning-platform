@@ -2,86 +2,96 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-
 const root = process.cwd();
-const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 
-test('mobile app uses Expo Router as its only entry point', () => {
+test('mobile app uses React Native Community CLI and no Expo packages', () => {
   const pkg = JSON.parse(read('apps/mobile/package.json'));
-  assert.equal(pkg.main, 'expo-router/entry');
+  assert.equal(pkg.main, 'index.js');
+  assert.equal(pkg.scripts.start, 'react-native start');
+  assert.equal(pkg.dependencies['react-native'], '0.88.2');
+  assert.equal(pkg.dependencies['@react-navigation/native'].split('.')[0], '7');
+  assert.ok(!Object.keys(pkg.dependencies).some((name) => /^expo($|-)/i.test(name)));
 });
 
-test('the preview root is the Hifzroom role gateway, not the legacy placeholder', () => {
-  const entry = read('apps/mobile/app/index.tsx');
-  assert.match(entry, /BrandLogo/);
-  assert.match(entry, /مساحة الطالب/);
-  assert.match(entry, /مساحة المعلم/);
-  assert.doesNotMatch(entry, /شاشة تأسيسية لاختيار المسار/);
+test('App.tsx owns the typed native stack, tabs, and safe area provider', () => {
+  const app = read('apps/mobile/App.tsx');
+  for (const token of ['NavigationContainer', 'createNativeStackNavigator', 'createBottomTabNavigator', 'SafeAreaProvider']) {
+    assert.ok(app.includes(token), 'Missing navigation feature: ' + token);
+  }
+  for (const screen of ['Entry', 'Student', 'Teacher', 'Room']) assert.ok(app.includes('name="' + screen + '"'));
 });
 
-test('student preview screen uses the Hifzroom logo, fixtures, and local journey art', () => {
-  const screen = read('apps/mobile/app/(student)/index.tsx');
-  assert.match(screen, /BrandLogo/);
-  assert.match(screen, /STUDENT_HOME_PREVIEW/);
-  assert.match(screen, /student-journey-landscape\.jpg/);
-  assert.match(screen, /ProgressRing/);
+test('role screens use typed React Navigation rather than file-based routing', () => {
+  const screens = [
+    'apps/mobile/screens/EntryScreen.tsx',
+    'apps/mobile/screens/student/HomeScreen.tsx',
+    'apps/mobile/screens/student/CommunicationScreen.tsx',
+    'apps/mobile/screens/teacher/HomeScreen.tsx',
+  ];
+  for (const file of screens) assert.doesNotMatch(read(file), /expo-router|expo-status-bar|useRouter/);
+  assert.match(read(screens[0]), /navigation\.replace\('Student'\)/);
+  assert.match(read(screens[1]), /navigation\.navigate\('Journey'\)/);
+  assert.match(read(screens[2]), /navigation\.navigate\('Classrooms'\)/);
+  assert.match(read(screens[3]), /navigation\.navigate\('Recitations'\)/);
 });
 
-test('teacher preview screen uses Hifzroom fixtures and Islamic architectural artwork', () => {
-  const screen = read('apps/mobile/app/(teacher)/index.tsx');
-  assert.match(screen, /BrandLogo/);
-  assert.match(screen, /TEACHER_HOME_PREVIEW/);
-  assert.match(screen, /TeacherIslamicArchitecture/);
-});
-
-test('student and teacher tab navigators suppress the default React Navigation header', () => {
-  assert.match(read('apps/mobile/app/(student)/_layout.tsx'), /headerShown:\s*false/);
-  assert.match(read('apps/mobile/app/(teacher)/_layout.tsx'), /headerShown:\s*false/);
-});
-
-test('all required Hifzroom preview visual assets are present', () => {
-  for (const file of [
-    'apps/mobile/assets/brand/dark/hifzroom-logo-horizontal.png',
-    'apps/mobile/assets/illustrations/student/home/student-journey-landscape.jpg',
-  ]) {
-    assert.ok(fs.existsSync(path.join(root, file)), `Missing preview asset: ${file}`);
+test('student and teacher tab sets preserve the current product navigation', () => {
+  const app = read('apps/mobile/App.tsx');
+  for (const name of ['Quran','Journey','Communication','Profile','Classrooms','Students','Recitations','Tasks']) {
+    assert.ok(app.includes('name="' + name + '"'), 'Missing tab: ' + name);
   }
 });
 
-test('APK workflow remains disabled during UI and backend development', () => {
-  assert.equal(fs.existsSync(path.join(root, '.github/workflows/android-hifzroom-preview.yml')), false);
+test('Hifzroom home visual system and preview fixtures are retained', () => {
+  const student = read('apps/mobile/screens/student/HomeScreen.tsx');
+  const teacher = read('apps/mobile/screens/teacher/HomeScreen.tsx');
+  assert.match(student, /BrandLogo/);
+  assert.match(student, /STUDENT_HOME_PREVIEW/);
+  assert.match(student, /ProgressRing/);
+  assert.match(student, /student-journey-landscape\.jpg/);
+  assert.match(teacher, /BrandLogo/);
+  assert.match(teacher, /TEACHER_HOME_PREVIEW/);
+  assert.match(teacher, /TeacherIslamicArchitecture/);
 });
 
-
-test('root npm mobile preview command uses the guarded Hifzroom launcher only', () => {
-  const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.scripts['dev:mobile'], 'bash scripts/dev/preview-hifzroom.sh');
-  assert.equal(pkg.scripts['dev:mobile:raw'], undefined);
+test('native build setup is pinned and signing files stay outside the source tree', () => {
+  const bootstrap = read('scripts/native/bootstrap-android-project.sh');
+  const configure = read('scripts/native/configure-android-project.mjs');
+  assert.match(bootstrap, /@react-native\/community\/cli/);
+  assert.match(bootstrap, /0\.88\.2/);
+  assert.match(configure, /\.android\/debug\.keystore/);
+  assert.match(configure, /\.\.\/\.\.\/\.\.\/\.\.\/node_modules/);
+  assert.doesNotMatch(bootstrap, /expo prebuild|eas build/i);
 });
 
-test('preview launcher verifies repository, remote branch, and exact source commit', () => {
-  const launcher = read('scripts/dev/preview-hifzroom.sh');
-  assert.match(launcher, /main/);
-  assert.match(launcher, /git remote get-url origin/);
-  assert.match(launcher, /git rev-parse "origin\/\$EXPECTED_BRANCH"/);
-  assert.match(launcher, /\[\[ "\$LOCAL_SHA" == "\$REMOTE_SHA" \]\]/);
-  assert.match(launcher, /git status --porcelain/);
-  assert.match(launcher, /EXPO_PUBLIC_HIFZROOM_PREVIEW_ID/);
-  assert.match(launcher, /--clear --port "\$PREVIEW_PORT" --localhost/);
+test('preview launcher guards dirty/stale Git sources and runs native Metro', () => {
+  const script = read('scripts/dev/preview-hifzroom.sh');
+  assert.match(script, /git status --porcelain/);
+  assert.match(script, /git rev-parse "origin\/\$EXPECTED_BRANCH"/);
+  assert.match(script, /react-native start/);
+  assert.doesNotMatch(script, /expo start|EXPO_PUBLIC/);
 });
 
-test('preview launcher rejects legacy student placeholder content', () => {
-  const launcher = read('scripts/dev/preview-hifzroom.sh');
-  assert.match(launcher, /Legacy placeholder student UI detected/);
-  assert.match(launcher, /PreviewBuildStamp/);
-});
-
-test('preview source identity stamp is wired into all three visible entry surfaces', () => {
+test('legacy router layouts and Expo typings have been removed', () => {
   for (const file of [
-    'apps/mobile/app/index.tsx',
-    'apps/mobile/app/(student)/index.tsx',
-    'apps/mobile/app/(teacher)/index.tsx',
-  ]) {
-    assert.match(read(file), /PreviewBuildStamp/);
-  }
+    'apps/mobile/app/_layout.tsx',
+    'apps/mobile/app/(student)/_layout.tsx',
+    'apps/mobile/app/(teacher)/_layout.tsx',
+    'apps/mobile/expo-env.d.ts',
+  ]) assert.equal(fs.existsSync(path.join(root, file)), false);
+});
+
+test('native CLI Metro, Babel, TypeScript, and app configuration are wired', () => {
+  const config = JSON.parse(read('apps/mobile/app.json'));
+  assert.deepEqual(config, {name:'Hifzroom',displayName:'Hifzroom'});
+  assert.match(read('apps/mobile/metro.config.js'), /@react-native\/metro-config/);
+  assert.match(read('apps/mobile/babel.config.js'), /@react-native\/babel-preset/);
+  assert.match(read('apps/mobile/tsconfig.json'), /@react-native\/typescript-config/);
+});
+
+test('source preview label does not depend on Expo public environment variables', () => {
+  const stamp = read('apps/mobile/components/preview-build-stamp.tsx');
+  assert.match(stamp, /NATIVE PREVIEW/);
+  assert.doesNotMatch(stamp, /EXPO_PUBLIC|expo/i);
 });

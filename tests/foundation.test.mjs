@@ -176,9 +176,11 @@ test('release safety check rejects private signing material', () => {
   }
 });
 
-test('mobile app configuration retains Expo Router and the app scheme', () => {
-  const appConfig = JSON.parse(read('apps/mobile/app.json')).expo;
-  assert.equal(appConfig.scheme, 'quranlearning');
-  assert.ok(appConfig.plugins.includes('expo-router'));
-  assert.equal(appConfig.android.package, 'org.example.quranlearning');
+test('mobile app configuration is a native React Native Community CLI app', () => {
+  const appConfig = JSON.parse(read('apps/mobile/app.json'));
+  const mobile = JSON.parse(read('apps/mobile/package.json'));
+  assert.deepEqual(appConfig, { name: 'Hifzroom', displayName: 'Hifzroom' });
+  assert.equal(mobile.main, 'index.js');
+  assert.equal(mobile.dependencies['react-native'], '0.88.2');
+  assert.ok(!Object.keys(mobile.dependencies).some((name) => /^expo($|-)/i.test(name)));
 });
