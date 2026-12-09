@@ -282,7 +282,7 @@ export class AdminService {
           'UPDATE teacher_profiles',
           'SET verification_status = $2,',
           'verified_at = CASE WHEN $3::boolean THEN now() ELSE NULL END,',
-          'verification_notes_private = $3',
+          'verification_notes_private = $4',
           'WHERE user_id = $1::uuid',
         ].join(' '),
         [teacherId, input.decision, approved, input.privateNotes ?? null],
