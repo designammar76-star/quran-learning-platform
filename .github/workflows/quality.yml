@@ -141,13 +141,22 @@ jobs:
           yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
           set -o pipefail
 
-          "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --install \
+          # Android 17 / API 37 is currently published as the Cinnamon Bun preview.
+          # The package uses the .0 suffix and is available through the Canary channel.
+          "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --channel=3 --list > "$RUNNER_TEMP/android-sdk-packages.txt"
+          if ! grep -Fq "platforms;android-37.0" "$RUNNER_TEMP/android-sdk-packages.txt"; then
+            echo "Android 17 SDK package platforms;android-37.0 was not present in the SDK repository." >&2
+            grep -E "platforms;android-37|build-tools;37" "$RUNNER_TEMP/android-sdk-packages.txt" || true
+            exit 1
+          fi
+
+          "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --channel=3 --install \
             "platform-tools" \
-            "platforms;android-37" \
+            "platforms;android-37.0" \
             "build-tools;37.0.0" \
             "ndk;27.1.12297006"
 
-          test -d "$SDK_ROOT/platforms/android-37"
+          test -d "$SDK_ROOT/platforms/android-37.0"
           test -x "$SDK_ROOT/build-tools/37.0.0/aapt"
           test -x "$SDK_ROOT/build-tools/37.0.0/apksigner"
           test -d "$SDK_ROOT/ndk/27.1.12297006"
