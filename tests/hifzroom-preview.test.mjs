@@ -44,14 +44,13 @@ test('all required Hifzroom preview visual assets are present', () => {
     'apps/mobile/assets/brand/dark/hifzroom-logo-horizontal.png',
     'apps/mobile/assets/illustrations/student/home/student-journey-landscape.jpg',
   ]) {
-    assert.ok(fs.existsSync(path.join(root, file)), `Missing preview asset: ${file}`);
+    assert.ok(fs.existsSync(path.join(root, file)), 'Missing preview asset: ' + file);
   }
 });
 
 test('APK workflow remains disabled during UI and backend development', () => {
   assert.equal(fs.existsSync(path.join(root, '.github/workflows/android-hifzroom-preview.yml')), false);
 });
-
 
 test('root npm mobile preview command uses the guarded Hifzroom launcher only', () => {
   const pkg = JSON.parse(read('package.json'));
@@ -84,4 +83,71 @@ test('preview source identity stamp is wired into all three visible entry surfac
   ]) {
     assert.match(read(file), /PreviewBuildStamp/);
   }
+});
+
+test('secondary screens share one preview shell and carry a visible synthetic-data notice', () => {
+  const screens = [
+    'apps/mobile/app/(student)/classrooms.tsx',
+    'apps/mobile/app/(student)/communication.tsx',
+    'apps/mobile/app/(student)/journey.tsx',
+    'apps/mobile/app/(student)/quran.tsx',
+    'apps/mobile/app/(student)/profile.tsx',
+    'apps/mobile/app/(teacher)/classrooms.tsx',
+    'apps/mobile/app/(teacher)/students.tsx',
+    'apps/mobile/app/(teacher)/tasks.tsx',
+    'apps/mobile/app/(teacher)/recitations.tsx',
+    'apps/mobile/app/(teacher)/profile.tsx',
+  ];
+
+  for (const screenPath of screens) {
+    const source = read(screenPath);
+    assert.match(source, /PreviewPage/, screenPath + ' must use the shared preview shell');
+    assert.doesNotMatch(source, /\bfetch\s*\(|createClient|SecureStore|AsyncStorage|EXPO_PUBLIC_API_URL/, screenPath + ' must remain local-only');
+  }
+
+  const shell = read('apps/mobile/components/preview-ui.tsx');
+  assert.match(shell, /if \(!__DEV__\)/);
+  assert.match(shell, /لا تأتي من خادم ولا تُحفظ/);
+});
+
+test('the Quran directory is metadata-only and does not embed verse text', () => {
+  const screen = read('apps/mobile/app/(student)/quran.tsx');
+  assert.match(screen, /عدد آياتها/);
+  assert.match(screen, /فهرس تجريبي/);
+  assert.doesNotMatch(screen, /بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ|الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ/);
+  assert.match(screen, /مصدر النص القرآني قيد الاعتماد/);
+});
+
+test('journey preview keeps the approved 114-stage order and does not claim learner completion', () => {
+  const seed = JSON.parse(read('infra/database/seeds/journey-stage-map.json'));
+  assert.equal(seed.length, 114);
+  assert.deepEqual(seed.slice(0, 6).map((item) => [item.stageNumber, item.surahNumber]), [
+    [1, 1], [2, 114], [3, 113], [4, 112], [5, 111], [6, 110],
+  ]);
+  const screen = read('apps/mobile/app/(student)/journey.tsx');
+  assert.match(screen, /ليست سجلاً لإنجاز طالب/);
+  assert.match(screen, /اجتياز الاختبار واعتماد المعلم/);
+});
+
+test('searchable local previews use component state only', () => {
+  for (const screenPath of [
+    'apps/mobile/app/(student)/quran.tsx',
+    'apps/mobile/app/(teacher)/students.tsx',
+  ]) {
+    const source = read(screenPath);
+    assert.match(source, /useState/);
+    assert.match(source, /onChangeText/);
+    assert.doesNotMatch(source, /AsyncStorage|SecureStore|fetch\s*\(/);
+  }
+});
+
+
+test('all reusable preview icons are registered in the shared Lucide icon map', () => {
+  const registry = read('apps/mobile/components/app-icon.tsx');
+  for (const iconName of ['clock', 'lock', 'search', 'shield', 'clipboard', 'check']) {
+    assert.match(registry, new RegExp('\\b' + iconName + ':'));
+  }
+  const preview = read('apps/mobile/components/preview-ui.tsx');
+  assert.match(preview, /icon: 'users'.*'clipboard'/);
+  assert.ok(preview.includes("icon?: 'calendar'") && preview.includes("'check';"));
 });
