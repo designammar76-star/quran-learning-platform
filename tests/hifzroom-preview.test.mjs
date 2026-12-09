@@ -106,7 +106,7 @@ test('native build setup is pinned, correct, and idempotent', () => {
   assert.match(configure, /\.android\/debug\.keystore/);
   assert.match(configure, /setGradleProperty/);
   assert.match(configure, /includeBuild\("\.\.\/\.\.\/\.\.\/node_modules\/@react-native\/gradle-plugin"\)/);
-  const includeBuilds = settings.match(/includeBuild\("\.\.\/\.\.\/\.\.\/node_modules\/@react-native\/gradle-plugin"\)/g) ?? [];
+  const includeBuilds = settings.match(/includeBuild\(['"]\.\.\/\.\.\/\.\.\/node_modules\/@react-native\/gradle-plugin['"]\)/g) ?? [];
   assert.equal(includeBuilds.length, 2);
   for (const property of ['root','reactNativeDir','codegenDir','cliFile']) {
     const matches = gradle.match(new RegExp('^\\s*' + property + '\\s*=', 'gm')) ?? [];
