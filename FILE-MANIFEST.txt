@@ -7,7 +7,7 @@ Status date: 2026-12-09
 - apps/mobile/App.tsx: native stack and role-based bottom-tab navigation.
 - apps/mobile/screens: entry, email authentication, account setup, pending state, internal design preview, student and teacher screens.
 - apps/mobile/components: Hifzroom identity, UI primitives, progress visualizations, and local preview components.
-- apps/mobile/android: native Android Gradle project; applicationId com.hifzroom.app; Hermes compiler is resolved from root node_modules/hermes-compiler using the host OS selector.
+- apps/mobile/android: native Android Gradle project; applicationId com.hifzroom.app; Hermes compiler is resolved from root node_modules/hermes-compiler/hermesc/<host-bin>/ using the host OS selector.
 - apps/mobile/src/auth: Supabase email/password, PKCE callback handling, and native secure session storage.
 - apps/mobile/src/api: authenticated account-linking and readiness requests to the NestJS API.
 - apps/mobile/src/config/runtime-config.ts: public mobile runtime configuration, generated temporarily by build scripts.

@@ -9,7 +9,7 @@
 
 ## الإعداد
 يُنشأ مشروع Android مرة واحدة من قالب React Native الرسمي المثبت. يشغّل المطور `scripts/native/bootstrap-android-project.sh`، ثم تُحفظ ملفات Android الأصلية في Git بعد مراجعتها.
-يضبط السكربت مسارات React Native وCodegen وCLI وHermes في monorepo ومعرف التطبيق `com.hifzroom.app`. تُثبّت npm workspaces اعتماديات الهاتف في `node_modules` بجذر المستودع؛ لذلك يوجّه `hermesCommand` صراحةً إلى `node_modules/hermes-compiler/%OS-BIN%/hermesc` ويترك React Native Gradle Plugin يختار ملف النظام المضيف. يتحقق السكربت من تطابق إصدار `hermes-compiler` مع الإصدار الذي يطلبه React Native قبل تشغيل Gradle. تُنشأ مفاتيح Debug خارج المستودع ولا تُرفع أبدًا.
+يضبط السكربت مسارات React Native وCodegen وCLI وHermes في monorepo ومعرف التطبيق `com.hifzroom.app`. تُثبّت npm workspaces اعتماديات الهاتف في `node_modules` بجذر المستودع؛ لذلك يوجّه `hermesCommand` صراحةً إلى `node_modules/hermes-compiler/hermesc/%OS-BIN%/hermesc` ويترك React Native Gradle Plugin يختار ملف النظام المضيف. يتحقق السكربت من تطابق إصدار `hermes-compiler` مع الإصدار الذي يطلبه React Native قبل تشغيل Gradle. تُنشأ مفاتيح Debug خارج المستودع ولا تُرفع أبدًا.
 
 ## بوابات البناء
 1. تثبيت الاعتماديات من `package-lock.json`.

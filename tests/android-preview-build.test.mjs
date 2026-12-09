@@ -125,10 +125,13 @@ test('Hermes compiler resolves from the npm workspace root and matches React Nat
 
   assert.ok(reactNative?.dependencies?.['hermes-compiler'], 'React Native must pin hermes-compiler');
   assert.equal(hermesCompiler?.version, reactNative.dependencies['hermes-compiler']);
-  assert.ok(gradle.includes('hermesCommand = file("../../../../node_modules/hermes-compiler/%OS-BIN%/hermesc").absolutePath'));
+  assert.ok(gradle.includes('hermesCommand = file("../../../../node_modules/hermes-compiler/hermesc/%OS-BIN%/${hermesCompilerExecutable}").absolutePath'));
   assert.match(configure, /node_modules\/hermes-compiler/);
   assert.match(configure, /hermesVersion/);
   assert.match(configure, /hermesCommand/);
+  assert.match(configure, /hermesCompilerRoot, 'hermesc', hermesHostDirectory/);
+  assert.match(configure, /Hermes compiler binary is missing at/);
+  assert.match(gradle, /hermesCompilerExecutable.*hermesc\.exe/);
 });
 
 test('Android CI uses the React Native 0.88 supported JDK baseline', () => {

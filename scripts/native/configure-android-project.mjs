@@ -92,6 +92,22 @@ export function configureAndroidProject() {
   if (reactNativePackage.dependencies?.['hermes-compiler'] !== hermesVersion) {
     throw new Error('hermes-compiler version does not match the version pinned by React Native.');
   }
+  const hermesHostDirectory = process.platform === 'win32'
+    ? 'win64-bin'
+    : process.platform === 'darwin'
+      ? 'osx-bin'
+      : process.platform === 'linux' && process.arch === 'x64'
+        ? 'linux64-bin'
+        : null;
+  if (hermesHostDirectory) {
+    const hermesBinaryName = process.platform === 'win32' ? 'hermesc.exe' : 'hermesc';
+    const hermesBinary = path.join(hermesCompilerRoot, 'hermesc', hermesHostDirectory, hermesBinaryName);
+    if (!fs.existsSync(hermesBinary)) {
+      throw new Error('Hermes compiler binary is missing at ' + path.relative(root, hermesBinary) + '. Reinstall locked dependencies with npm ci.');
+    }
+  } else if (process.env.CI === 'true') {
+    throw new Error('The prebuilt Hermes compiler is unsupported on CI host ' + process.platform + '/' + process.arch + '. Use a supported x64 GitHub runner.');
+  }
   fs.writeFileSync(settingsPath, settings);
 
   let gradle = read(gradlePath);
@@ -124,7 +140,7 @@ export function configureAndroidProject() {
   body = setGradleProperty(
     body,
     'hermesCommand',
-    'file("../../../../node_modules/hermes-compiler/%OS-BIN%/hermesc").absolutePath',
+    'file("../../../../node_modules/hermes-compiler/hermesc/%OS-BIN%/${hermesCompilerExecutable}").absolutePath',
   );
   gradle = gradle.replace(reactBlock, 'react {' + body + '\n}');
   gradle = gradle.replace(
@@ -160,7 +176,7 @@ export function configureAndroidProject() {
     'reactNativeDir = file("../../../../node_modules/react-native")',
     'codegenDir = file("../../../../node_modules/@react-native/codegen")',
     'cliFile = file("../../../../node_modules/react-native/cli.js")',
-    'hermesCommand = file("../../../../node_modules/hermes-compiler/%OS-BIN%/hermesc").absolutePath',
+    'hermesCommand = file("../../../../node_modules/hermes-compiler/hermesc/%OS-BIN%/${hermesCompilerExecutable}").absolutePath',
     '/.android/debug.keystore',
   ]) {
     if (!read(gradlePath).includes(required)) {
