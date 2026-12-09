@@ -156,8 +156,8 @@ jobs:
         if: \${{ steps.preview_request.outputs.requested == 'true' && github.ref == 'refs/heads/integration/native-app-account-flow' }}
         env:
           NODE_ENV: test
-          HIFZROOM_DESIGN_PREVIEW: "true"
-          HIFZROOM_ACCOUNT_ONBOARDING_ENABLED: "false"
+          HIFZROOM_DESIGN_PREVIEW: 'true'
+          HIFZROOM_ACCOUNT_ONBOARDING_ENABLED: 'false'
         shell: bash
         run: |
           set -euo pipefail
