@@ -35,6 +35,6 @@
 3. `npm test` لاختبارات الانحدار التأسيسية.
 4. `npm run build` لبناء API والعقود المشتركة.
 5. `npm run smoke:api` لتشغيل API المبني وفحص نقطة الصحة ورؤوس Helmet ورفض منح CORS لأصل غير موثوق.
-6. Expo config validation للتحقق من إعدادات مشروع الهاتف.
+6. React Native CLI configuration and Metro bundle validation للتحقق من إعدادات الهاتف وتجميع JavaScript.
 
 تُنشأ حزمة المصدر وبصمتها وبيانات مصدر البناء فقط بعد نجاح البوابة. لا تمثل هذه الاختبارات بعدُ اختباراً لتفويض API أو تكامل PostgreSQL أو اختبارات E2E على Android.

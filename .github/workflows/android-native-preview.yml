@@ -2,7 +2,7 @@ name: Hifzroom native Android preview APK
 on:
   push:
     branches: [architecture/no-expo-react-native-cli]
-    paths: ["apps/mobile/**", "scripts/native/**", "package.json", "package-lock.json", ".nvmrc", ".github/workflows/android-native-preview.yml"]
+    paths: ["apps/mobile/**", "scripts/native/**", "tests/**", "package.json", "package-lock.json", ".nvmrc", ".github/workflows/android-native-preview.yml"]
   workflow_dispatch:
 permissions:
   contents: write

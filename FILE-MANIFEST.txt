@@ -10,7 +10,7 @@ ROOT
 - BUILD-PROVENANCE.txt: local source snapshot provenance and verification limits for this handoff.
 
 APPS
-- apps/mobile: Expo SDK 58 / React Native / TypeScript starter with student and teacher route groups; student tabs include Home/Classrooms/Quran/Journey/Profile and teacher tabs include Home/Classrooms/Students/Tasks/Profile.
+- apps/mobile: React Native 0.88.2 + Community CLI + TypeScript + React Navigation 7 native screens and tabs.
 - apps/api: NestJS 12 starter API, health endpoint, and feature module boundaries.
 - packages/contracts: shared TypeScript contracts foundation.
 
@@ -36,7 +36,7 @@ SCRIPTS
 - scripts/validate-foundation.mjs: validates required files, JSON, stage map parity, and SQL media constraints.
 - scripts/check-release-safety.mjs: blocks local environment files and private signing material from source packages.
 - scripts/smoke-api.mjs: starts the built API and checks health, security headers, and CORS behavior.
-- tests/foundation.test.mjs: protects memorization, database-schema, ignored local environment handling, release-safety rejection, and Expo configuration invariants.
+- tests/foundation.test.mjs: protects journey data, database invariants, ignored local environment handling, release safety, and native application configuration.
 - .github/workflows/quality.yml: locked Node.js CI checks, builds, smoke tests, and source artifact generation.
 
 IMPORTANT LIMITATIONS
