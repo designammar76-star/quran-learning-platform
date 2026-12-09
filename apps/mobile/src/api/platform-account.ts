@@ -88,7 +88,6 @@ async function request(
         ...init.headers,
       },
       signal: controller.signal,
-      redirect: 'error',
     });
   } catch {
     throw new PlatformApiError('PLATFORM_API_UNAVAILABLE', 0);

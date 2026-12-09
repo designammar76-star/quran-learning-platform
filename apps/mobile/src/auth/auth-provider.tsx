@@ -98,19 +98,20 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    if (!supabase) {
+    const supabaseClient = supabase;
+    if (!supabaseClient) {
       setIsLoading(false);
       return;
     }
 
     const stopLifecycle = bindSupabaseAppLifecycle();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = supabaseClient.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       setIsLoading(false);
       void syncAccount(nextSession);
     });
 
-    void supabase.auth.getSession().then(({ data, error }) => {
+    void supabaseClient.auth.getSession().then(({ data, error }) => {
       if (error) {
         setSession(null);
         setAccountFlowState('unavailable');
@@ -134,7 +135,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
 
         const code = parsed.searchParams.get('code');
         if (code) {
-          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          const { error } = await supabaseClient.auth.exchangeCodeForSession(code);
           if (error) throw error;
           return;
         }
@@ -142,7 +143,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
         const tokenHash = parsed.searchParams.get('token_hash');
         const type = parsed.searchParams.get('type');
         if (tokenHash && allowedOtpType(type)) {
-          const { error } = await supabase.auth.verifyOtp({
+          const { error } = await supabaseClient.auth.verifyOtp({
             token_hash: tokenHash,
             type,
           });

@@ -50,7 +50,6 @@ export function AuthField({
         selectionColor={authColors.emerald}
         style={styles.input}
         textAlign="right"
-        writingDirection="rtl"
         autoCorrect={false}
       />
     </View>
