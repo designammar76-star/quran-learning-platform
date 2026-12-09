@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { BrandLogo } from './brand-logo';
 import { AppIcon } from './app-icon';
 
@@ -56,6 +57,7 @@ export function PreviewPage({
 
   return (
     <View style={styles.screen}>
+      <StatusBar style="light" />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
