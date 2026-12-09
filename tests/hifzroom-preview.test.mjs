@@ -149,5 +149,5 @@ test('all reusable preview icons are registered in the shared Lucide icon map', 
   }
   const preview = read('apps/mobile/components/preview-ui.tsx');
   assert.match(preview, /icon: 'users'.*'clipboard'/);
-  assert.match(preview, /icon\\?: 'calendar'.*'check'/);
+  assert.ok(preview.includes("icon?: 'calendar'") && preview.includes("'check';"));
 });
