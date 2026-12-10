@@ -51,6 +51,16 @@ for (const ayah of quran.ayahs) {
 
 type SurahFilter = 'all' | RevelationType;
 
+const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+
+function toArabicDigits(value: string | number): string {
+  return String(value).replace(/[0-9]/g, (digit) => ARABIC_DIGITS[Number(digit)]);
+}
+
+function normalizeSearchDigits(value: string): string {
+  return value.replace(/[٠-٩]/g, (digit) => String(ARABIC_DIGITS.indexOf(digit)));
+}
+
 const COLORS = {
   deep: '#064C40',
   emerald: '#087C68',
@@ -75,13 +85,13 @@ export default function StudentQuranScreen() {
     : null;
 
   const filteredSurahs = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase();
+    const normalizedQuery = normalizeSearchDigits(query.trim()).toLowerCase();
     return surahs.filter((surah) => {
       const matchesQuery =
         !normalizedQuery ||
         surah.name_arabic.includes(normalizedQuery) ||
-        surah.name_transliteration.toLocaleLowerCase().includes(normalizedQuery) ||
-        surah.name_english.toLocaleLowerCase().includes(normalizedQuery) ||
+        surah.name_transliteration.toLowerCase().includes(normalizedQuery) ||
+        surah.name_english.toLowerCase().includes(normalizedQuery) ||
         String(surah.number).includes(normalizedQuery);
       const matchesFilter = filter === 'all' || surah.revelation_type === filter;
       return matchesQuery && matchesFilter;
@@ -171,7 +181,7 @@ export default function StudentQuranScreen() {
                     <Text style={styles.ayahText}>{ayah.text}</Text>
                     <View style={styles.ayahNumberWrap}>
                       <View style={styles.ayahNumberRing}>
-                        <Text style={styles.ayahNumber}>{ayahNumber.toLocaleString('ar')}</Text>
+                        <Text style={styles.ayahNumber}>{toArabicDigits(ayahNumber)}</Text>
                       </View>
                     </View>
                   </View>
@@ -288,7 +298,7 @@ export default function StudentQuranScreen() {
                   >
                     <View style={styles.surahCardTop}>
                       <View style={styles.surahNumber}>
-                        <Text style={styles.surahNumberText}>{surah.number.toLocaleString('ar')}</Text>
+                        <Text style={styles.surahNumberText}>{toArabicDigits(surah.number)}</Text>
                       </View>
                       <AppIcon name="chevronLeft" color="#9BAAA3" size={17} />
                     </View>
