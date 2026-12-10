@@ -256,3 +256,15 @@ test('React and SVG resolve to one physical runtime from the mobile workspace', 
   assert.match(verifier, /React Native 0\.88 peer range/);
   assert.match(workflow, /node scripts\/mobile\/verify-native-runtime\.mjs/);
 });
+
+
+test('student and teacher home headers use the compact horizontal brand logo size', () => {
+  for (const screen of [
+    'apps/mobile/screens/student/HomeScreen.tsx',
+    'apps/mobile/screens/teacher/HomeScreen.tsx',
+  ]) {
+    const source = read(screen);
+    assert.match(source, /BrandLogo surface="dark" orientation="horizontal" width=\{124\} height=\{40\}/);
+    assert.doesNotMatch(source, /BrandLogo surface="dark" orientation="horizontal" width=\{150\} height=\{48\}/);
+  }
+});
