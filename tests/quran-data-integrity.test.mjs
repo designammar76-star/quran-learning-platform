@@ -10,6 +10,8 @@ const juzData = JSON.parse(await readFile(new URL('quran-juz.json', dataDirector
 const hizbData = JSON.parse(await readFile(new URL('quran-hizb.json', dataDirectory), 'utf8'));
 const manzilData = JSON.parse(await readFile(new URL('quran-manzil.json', dataDirectory), 'utf8'));
 const sajdaData = JSON.parse(await readFile(new URL('quran-sajda.json', dataDirectory), 'utf8'));
+const hizbQuarterData = JSON.parse(await readFile(new URL('quran-hizb-quarter.json', dataDirectory), 'utf8'));
+const rukuData = JSON.parse(await readFile(new URL('quran-ruku.json', dataDirectory), 'utf8'));
 
 test('Quran corpus contains the complete 114-surah, 6,236-ayah structure', () => {
   assert.equal(surahs.length, 114);
@@ -179,4 +181,36 @@ test('reader exposes verified hizb, manzil, and sajda navigation', async () => {
   assert.match(reader, /quran-sajda\.json/);
   assert.match(reader, /openReadingBoundary/);
   assert.match(reader, /sajdaMarkers\.has\(ayah\.verse_key\)/);
+});
+
+
+test('Tanzil hizb-quarter and ruku metadata contain all 240 and 556 ordered boundaries', () => {
+  const verseIndexes = new Map(quran.ayahs.map((ayah, index) => [ayah.verse_key, index]));
+  const validate = (items, expectedCount, label) => {
+    assert.equal(items.length, expectedCount, `${label} count`);
+    assert.deepEqual(items.map((item) => item.index), Array.from({ length: expectedCount }, (_, index) => index + 1));
+    const indexes = items.map((item) => {
+      assert.equal(item.verse_key, `${item.sura}:${item.aya}`);
+      assert.ok(verseIndexes.has(item.verse_key), `unknown ${label} boundary: ${item.verse_key}`);
+      return verseIndexes.get(item.verse_key);
+    });
+    assert.equal(indexes[0], 0);
+    assert.ok(indexes.every((value, index) => index === 0 || value > indexes[index - 1]), `${label} boundaries must be strictly ordered`);
+  };
+
+  assert.equal(hizbQuarterData.source, 'Tanzil Quran Metadata v1.0');
+  assert.equal(hizbQuarterData.license, 'CC BY 3.0');
+  validate(hizbQuarterData.quarters, 240, 'hizb quarter');
+  validate(rukuData.rukus, 556, 'ruku');
+  assert.equal(hizbQuarterData.quarters.at(-1).verse_key, '100:9');
+  assert.equal(rukuData.rukus.at(-1).verse_key, '114:1');
+});
+
+test('reader exposes hizb-quarter and ruku navigation using canonical verse boundaries', async () => {
+  const reader = await readFile(new URL('../apps/mobile/screens/student/QuranScreen.tsx', import.meta.url), 'utf8');
+  assert.match(reader, /quran-hizb-quarter\\.json/);
+  assert.match(reader, /quran-ruku\\.json/);
+  assert.match(reader, /التصفح حسب ربع الحزب/);
+  assert.match(reader, /التصفح حسب الركوع/);
+  assert.match(reader, /onPress=\{\(\) => openReadingBoundary\(item\)\}/);
 });
