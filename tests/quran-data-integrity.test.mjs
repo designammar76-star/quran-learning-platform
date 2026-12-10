@@ -5,6 +5,7 @@ import test from 'node:test';
 const dataDirectory = new URL('../apps/mobile/data/', import.meta.url);
 const quran = JSON.parse(await readFile(new URL('quran-uthmani.json', dataDirectory), 'utf8'));
 const surahs = JSON.parse(await readFile(new URL('quran-surahs.json', dataDirectory), 'utf8'));
+const pages = JSON.parse(await readFile(new URL('quran-pages.json', dataDirectory), 'utf8'));
 
 test('Quran corpus contains the complete 114-surah, 6,236-ayah structure', () => {
   assert.equal(surahs.length, 114);
@@ -48,4 +49,40 @@ test('reader is wired to local Quran data and retains source attribution', async
   assert.match(notice, /CC BY 3\.0/);
   assert.match(reader, /const BASMALA_TEXT = quran\.ayahs\[0\]\.text/);
   assert.match(reader, /selectedSurah\.number !== 1 && selectedSurah\.number !== 9/);
+});
+
+test('Madinah Mushaf mapping contains 604 ordered, valid page boundaries', () => {
+  assert.equal(pages.length, 604);
+  assert.deepEqual(pages.map((item) => item.page), Array.from({ length: 604 }, (_, index) => index + 1));
+  assert.deepEqual(pages[0], { page: 1, sura: 1, aya: 1 });
+  assert.equal(pages.at(-1).page, 604);
+
+  const surahCounts = new Map(surahs.map((surah) => [surah.number, surah.ayah_count]));
+  const offsets = new Map();
+  let offset = 0;
+  for (const surah of surahs) {
+    offsets.set(surah.number, offset);
+    offset += surah.ayah_count;
+  }
+
+  const indexes = pages.map((item) => {
+    assert.ok(surahCounts.has(item.sura));
+    assert.ok(item.aya >= 1 && item.aya <= surahCounts.get(item.sura));
+    return offsets.get(item.sura) + item.aya - 1;
+  });
+
+  assert.equal(indexes[0], 0);
+  assert.ok(indexes.every((value, index) => index === 0 || value > indexes[index - 1]));
+});
+
+test('reader uses the verified page map and supports page navigation', async () => {
+  const reader = await readFile(new URL('../apps/mobile/screens/student/QuranScreen.tsx', import.meta.url), 'utf8');
+  const notice = await readFile(new URL('../apps/mobile/data/QURAN-DATA-SOURCES.md', import.meta.url), 'utf8');
+
+  assert.match(reader, /quran-pages\\.json/);
+  assert.match(reader, /mushafPages/);
+  assert.match(reader, /goToAdjacentPage/);
+  assert.match(reader, /الصفحة التالية/);
+  assert.match(reader, /الصفحة السابقة/);
+  assert.match(notice, /604 ordered page starts/);
 });
