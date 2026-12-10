@@ -45,9 +45,14 @@ const BASMALA_TEXT = quran.ayahs[0].text;
 
 type PageBoundary = { page: number; sura: number; aya: number };
 type JuzBoundary = { juz: number; sura: number; aya: number; verse_key: string };
+type ReadingBoundary = { sura: number; aya: number; verse_key: string };
+type SajdaMarker = ReadingBoundary & { type: 'recommended' | 'obligatory' };
 
 const pageBoundaries = require('../../data/quran-pages.json') as PageBoundary[];
 const juzBoundaries = (require('../../data/quran-juz.json') as { juz: JuzBoundary[] }).juz;
+const hizbBoundaries = (require('../../data/quran-hizb.json') as { hizbs: (ReadingBoundary & { hizb: number })[] }).hizbs;
+const manzilBoundaries = (require('../../data/quran-manzil.json') as { manzils: (ReadingBoundary & { index: number })[] }).manzils;
+const sajdaMarkers = new Set((require('../../data/quran-sajda.json') as { sajdas: SajdaMarker[] }).sajdas.map((item) => item.verse_key));
 const ayahIndexByKey = new Map<string, number>();
 quran.ayahs.forEach((ayah, index) => {
   ayahIndexByKey.set(ayah.verse_key, index);
@@ -127,8 +132,7 @@ export default function StudentQuranScreen() {
     });
   }, [filter, query]);
 
-  const openJuz = (juzNumber: number) => {
-    const boundary = juzBoundaries[juzNumber - 1];
+  const openReadingBoundary = (boundary: ReadingBoundary) => {
     const targetAyahIndex = ayahIndexByKey.get(boundary.verse_key);
     if (targetAyahIndex === undefined) return;
     const targetPage = mushafPages.find((page) => {
@@ -142,6 +146,8 @@ export default function StudentQuranScreen() {
     setPageJumpValue(String(targetPage.page));
     setPageJumpError(false);
   };
+
+  const openJuz = (juzNumber: number) => openReadingBoundary(juzBoundaries[juzNumber - 1]);
 
   const openSurah = (number: number) => {
     const surah = surahs[number - 1];
@@ -298,6 +304,7 @@ export default function StudentQuranScreen() {
                         <View style={styles.ayahNumberRing}>
                           <Text style={styles.ayahNumber}>{toArabicDigits(ayahNumber)}</Text>
                         </View>
+                        {sajdaMarkers.has(ayah.verse_key) ? <Text accessibilityLabel="موضع سجدة تلاوة" style={styles.sajdaMarker}>۩ سجدة</Text> : null}
                       </View>
                     </View>
                   </View>
@@ -370,6 +377,34 @@ export default function StudentQuranScreen() {
                     style={({ pressed }) => [styles.juzChip, pressed && styles.pressed]}
                   >
                     <Text style={styles.juzChipText}>{toArabicDigits(item.juz)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.juzSection}>
+              <View style={styles.juzHeading}>
+                <Text style={styles.juzTitle}>التصفح حسب الحزب</Text>
+                <Text style={styles.juzSubtitle}>٦٠ حزباً · بداية كل حزب</Text>
+              </View>
+              <View style={styles.juzGrid}>
+                {hizbBoundaries.map((item) => (
+                  <Pressable key={item.hizb} accessibilityRole="button" accessibilityLabel={`فتح الحزب ${item.hizb}`} onPress={() => openReadingBoundary(item)} style={({ pressed }) => [styles.juzChip, pressed && styles.pressed]}>
+                    <Text style={styles.juzChipText}>{toArabicDigits(item.hizb)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.juzSection}>
+              <View style={styles.juzHeading}>
+                <Text style={styles.juzTitle}>منازل التلاوة</Text>
+                <Text style={styles.juzSubtitle}>سبع منازل</Text>
+              </View>
+              <View style={styles.juzGrid}>
+                {manzilBoundaries.map((item) => (
+                  <Pressable key={item.index} accessibilityRole="button" accessibilityLabel={`فتح المنزلة ${item.index}`} onPress={() => openReadingBoundary(item)} style={({ pressed }) => [styles.juzChip, pressed && styles.pressed]}>
+                    <Text style={styles.juzChipText}>{toArabicDigits(item.index)}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -502,6 +537,7 @@ const styles = StyleSheet.create({
   statValue: { color: COLORS.deep, fontSize: 20, fontWeight: '900' },
   statLabel: { color: COLORS.muted, fontSize: 10, fontWeight: '700' },
   statDivider: { width: 1, height: 42, backgroundColor: COLORS.border },
+  sajdaMarker: { color: COLORS.gold, fontSize: 10, fontWeight: '800', marginTop: 4 },
   juzSection: { backgroundColor: COLORS.paper, borderWidth: 1, borderColor: COLORS.border, borderRadius: 18, padding: 12, gap: 10 },
   juzHeading: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 5 },
   juzTitle: { color: COLORS.text, fontSize: 12, fontWeight: '900' },
