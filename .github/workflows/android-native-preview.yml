@@ -5,6 +5,7 @@ on:
     branches:
       - architecture/no-expo-react-native-cli
       - integration/native-app-account-flow
+      - fix/stability-runtime-icons-release
     paths:
       - "apps/**"
       - "packages/**"
