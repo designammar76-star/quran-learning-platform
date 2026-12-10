@@ -123,7 +123,7 @@ export default function StudentHomeScreen() {
           <View pointerEvents="none" style={styles.heroLeafTwo} />
 
           <View style={styles.topBar}>
-            <BrandLogo surface="dark" orientation="horizontal" width={150} height={48} />
+            <BrandLogo surface="dark" orientation="horizontal" width={124} height={40} />
             <View style={styles.topActions}>
               <Pressable
                 accessibilityRole="button"
