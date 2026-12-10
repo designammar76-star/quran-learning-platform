@@ -40,10 +40,10 @@ def load_mark():
     return mark
 
 
-def compose_icon(mark, size, scale=0.68):
-    # Android launchers may render transparent legacy icon pixels as black.
-    # Use an explicit white canvas for the complete launcher icon.
-    canvas = Image.new("RGBA", (size, size), (255, 255, 255, 255))
+def compose_icon(mark, size, scale=0.68, background=(255, 255, 255, 255)):
+    # Legacy launchers can render transparent pixels as black; their canvas
+    # must be explicitly white. Adaptive foregrounds pass a transparent canvas.
+    canvas = Image.new("RGBA", (size, size), background)
     safe_size = round(size * scale)
     fitted = mark.copy()
     fitted.thumbnail((safe_size, safe_size), Image.Resampling.LANCZOS)
@@ -87,7 +87,7 @@ def main():
     # Adaptive icon foreground remains transparent; Android applies its mask.
     drawable_dir = RES / "drawable-nodpi"
     drawable_dir.mkdir(parents=True, exist_ok=True)
-    foreground = compose_icon(mark, 432, scale=0.60)
+    foreground = compose_icon(mark, 432, scale=0.60, background=(0, 0, 0, 0))
     foreground_path = drawable_dir / "hifzroom_launcher_foreground.png"
     foreground.save(foreground_path, format="PNG", optimize=True)
     verify_transparent_foreground(foreground_path)
