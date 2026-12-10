@@ -67,3 +67,14 @@ Required Tanzil notice (retain this notice with every redistributed copy of the 
 - The app includes the 30 ordered juz start positions (`sura`, `aya`, and `verse_key`) without modifying Quran ayah text.
 - Juz navigation resolves each canonical start verse to the containing one of the 604 verified Madinah Mushaf pages. The reader opens that page and keeps the verse boundary as the navigation target.
 - The 30 boundaries are validated against the local 6,236-ayah corpus for valid keys, order, and the first and final boundaries.
+
+
+## Hizb, manzil, and sajda metadata
+
+- Source: Tanzil Quran Metadata v1.0, XML snapshot at `https://tanzil.net/res/text/metadata/quran-data.xml`, mirrored in the upstream `Mushaf-Learning/quran-text` repository.
+- License: Creative Commons Attribution 3.0 (CC BY 3.0); retain the Tanzil attribution notice above.
+- Hizb index: 60 starts, derived from every fourth entry of the 240 Tanzil hizb-quarter boundaries. The app labels each complete hizb and navigates to its first quarter.
+- Manzil index: 7 canonical starts.
+- Sajda index: 15 locations with the source-provided `recommended` / `obligatory` type retained in data. The reader marks these ayahs with a sajda indicator.
+- These indexes are separate metadata; they do not alter or normalize Quran ayah text.
+- Ruku navigation is not included in this release because the currently imported metadata snapshot does not contain the complete 556 ruku boundaries. Do not infer ruku starts from surah-level ruku counts.
