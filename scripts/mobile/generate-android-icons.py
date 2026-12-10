@@ -40,9 +40,9 @@ def load_mark():
     return mark
 
 
-def compose_icon(mark, size, background):
+def compose_icon(mark, size, background, scale=0.68):
     canvas = Image.new("RGBA", (size, size), background + (255,) if len(background) == 3 else background)
-    safe_size = round(size * 0.68)
+    safe_size = round(size * scale)
     fitted = mark.copy()
     fitted.thumbnail((safe_size, safe_size), Image.Resampling.LANCZOS)
     x = (size - fitted.width) // 2
@@ -65,7 +65,7 @@ def main():
     # Adaptive icon foreground remains transparent; Android applies its mask.
     drawable_dir = RES / "drawable-nodpi"
     drawable_dir.mkdir(parents=True, exist_ok=True)
-    foreground = compose_icon(mark, 432, (0, 0, 0, 0))
+    foreground = compose_icon(mark, 432, (0, 0, 0, 0), scale=0.60)
     foreground.save(drawable_dir / "hifzroom_launcher_foreground.png", format="PNG", optimize=True)
 
     adaptive_dir = RES / "mipmap-anydpi-v26"
