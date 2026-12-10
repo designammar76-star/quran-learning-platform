@@ -27,6 +27,7 @@ test('Android launcher icons are generated from the approved Hifzroom mark befor
   assert.ok(builder.includes('generate-android-icons.py'));
   assert.ok(generator.includes('hifzroom-logo-vertical.png'));
   assert.ok(generator.includes('height * 0.77'));
+  assert.ok(generator.includes('scale=0.60'));
   for (const density of ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi']) {
     assert.ok(generator.includes(density), 'Missing launcher density: ' + density);
   }
