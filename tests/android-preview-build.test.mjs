@@ -34,6 +34,10 @@ test('Android launcher icons are generated from the approved Hifzroom mark befor
   assert.ok(generator.includes('mipmap-anydpi-v26'));
   assert.ok(generator.includes('hifzroom_launcher_foreground'));
   assert.ok(generator.includes('drawable_dir.mkdir(parents=True, exist_ok=True)'));
+  assert.ok(generator.includes('Image.new("RGBA", (size, size), (0, 0, 0, 0))'));
+  assert.ok(generator.includes('@android:color/transparent'));
+  assert.ok(!generator.includes('#064C40'));
+  assert.ok(generator.includes('mark.getchannel("A").getextrema()'));
   assert.ok(manifest.includes('android:icon="@mipmap/ic_launcher"'));
   assert.ok(manifest.includes('android:roundIcon="@mipmap/ic_launcher_round"'));
   assert.ok(workflow.includes('sudo apt-get install --yes python3-pil'));
@@ -186,4 +190,25 @@ test('Android toolchain pins match React Native 0.88.2 requirements', () => {
 test('Android CI uses the React Native 0.88 supported JDK baseline', () => {
   const workflow = read('.github/workflows/quality.yml');
   assert.match(workflow, /java-version:\s*"17"/);
+});
+
+
+test('React Native SVG resolves to one pinned workspace runtime', () => {
+  const rootPackage = JSON.parse(read('package.json'));
+  const mobilePackage = JSON.parse(read('apps/mobile/package.json'));
+  const lock = JSON.parse(read('package-lock.json'));
+  const svgEntries = Object.entries(lock.packages)
+    .filter(([packagePath]) => packagePath.endsWith('node_modules/react-native-svg'));
+
+  assert.equal(rootPackage.overrides?.['react-native-svg'], '15.16.0');
+  assert.equal(mobilePackage.dependencies['react-native-svg'], '15.16.0');
+  assert.equal(svgEntries.length, 1, 'react-native-svg must exist at exactly one physical lockfile path');
+  assert.equal(svgEntries[0][1].version, '15.16.0');
+});
+
+test('Metro aliases every react-native-svg import to the mobile workspace copy', () => {
+  const metro = read('apps/mobile/metro.config.js');
+  assert.match(metro, /extraNodeModules/);
+  assert.match(metro, /['"]react-native-svg['"]:\s*path\.join\(mobileNodeModules, ['"]react-native-svg['"]\)/);
+  assert.match(metro, /nodeModulesPaths/);
 });
