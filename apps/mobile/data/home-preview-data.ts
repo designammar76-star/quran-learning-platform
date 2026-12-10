@@ -1,5 +1,5 @@
 /**
- * Explicitly synthetic fixture data for visual preview in Expo development.
+ * Explicitly synthetic fixture data for visual preview in native React Native development.
  * Never use these values as production or account data.
  */
 export const STUDENT_HOME_PREVIEW = {

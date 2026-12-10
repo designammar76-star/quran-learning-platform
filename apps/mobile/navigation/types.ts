@@ -1,0 +1,30 @@
+export type RootStackParamList = {
+  Entry: undefined;
+  SignIn: undefined;
+  SignUp: undefined;
+  DesignPreview: undefined;
+  AccountSetup: undefined;
+  Pending: undefined;
+  Unavailable: undefined;
+  Student: undefined;
+  Teacher: undefined;
+  Room: undefined;
+};
+
+export type StudentTabParamList = {
+  Home: undefined;
+  Quran: undefined;
+  Journey: undefined;
+  Communication: undefined;
+  Profile: undefined;
+  Classrooms: undefined;
+};
+
+export type TeacherTabParamList = {
+  Home: undefined;
+  Students: undefined;
+  Classrooms: undefined;
+  Recitations: undefined;
+  Profile: undefined;
+  Tasks: undefined;
+};

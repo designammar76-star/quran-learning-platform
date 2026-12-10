@@ -9,8 +9,6 @@ const excludedDirectories = new Set([
   'node_modules',
   'dist',
   'build',
-  '.expo',
-  '.expo-shared',
   'coverage',
 ]);
 const allowedEnvironmentTemplates = new Set([

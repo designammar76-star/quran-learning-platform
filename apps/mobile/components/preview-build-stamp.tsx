@@ -1,22 +1,14 @@
-import { StyleSheet, Text } from 'react-native';
+import {StyleSheet, Text} from 'react-native';
 
-/**
- * Development-only source identity.
- * The preview launcher injects the current Git commit SHA into Expo's public env.
- * A missing ID means Metro was not started through the supported Hifzroom launcher.
- */
 export function PreviewBuildStamp() {
   if (!__DEV__) return null;
 
-  const buildId = process.env.EXPO_PUBLIC_HIFZROOM_PREVIEW_ID ?? 'UNVERIFIED';
-
   return (
     <Text
-      accessibilityLabel={`Hifzroom UI preview build ${buildId}`}
+      accessibilityLabel="Hifzroom native Android preview"
       testID="hifzroom-preview-build-stamp"
-      style={styles.label}
-    >
-      UI PREVIEW · {buildId}
+      style={styles.label}>
+      NATIVE PREVIEW · ANDROID
     </Text>
   );
 }
