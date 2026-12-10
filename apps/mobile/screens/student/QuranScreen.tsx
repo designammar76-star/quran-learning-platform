@@ -46,7 +46,10 @@ const BASMALA_TEXT = quran.ayahs[0].text;
 type PageBoundary = { page: number; sura: number; aya: number };
 
 const pageBoundaries = require('../../data/quran-pages.json') as PageBoundary[];
-const ayahIndexByKey = new Map(quran.ayahs.map((ayah, index) => [ayah.verse_key, index]));
+const ayahIndexByKey = new Map<string, number>();
+quran.ayahs.forEach((ayah, index) => {
+  ayahIndexByKey.set(ayah.verse_key, index);
+});
 const mushafPages = pageBoundaries.map((boundary, index) => {
   const startIndex = ayahIndexByKey.get(`${boundary.sura}:${boundary.aya}`);
   const nextBoundary = pageBoundaries[index + 1];
