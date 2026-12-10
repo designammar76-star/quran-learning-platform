@@ -16,10 +16,7 @@ const config = {
     extraNodeModules: {
       'react-native-svg': path.join(workspaceNodeModules, 'react-native-svg'),
     },
-    nodeModulesPaths: [
-      workspaceNodeModules,
-      path.resolve(workspaceRoot, 'node_modules'),
-    ],
+    nodeModulesPaths: [workspaceNodeModules],
   },
 };
 

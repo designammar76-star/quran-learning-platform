@@ -208,10 +208,21 @@ test('React Native SVG resolves to one pinned workspace runtime', () => {
   assert.equal(rootPackage.devDependencies?.['react-native-svg'], '15.16.0');
 });
 
-test('Metro aliases every react-native-svg import to the mobile workspace copy', () => {
+test('Metro aliases every react-native-svg import to the single hoisted workspace copy', () => {
   const metro = read('apps/mobile/metro.config.js');
   assert.match(metro, /disableHierarchicalLookup:\s*true/);
   assert.match(metro, /extraNodeModules/);
   assert.match(metro, /['"]react-native-svg['"]:\s*path\.join\(mobileNodeModules, ['"]react-native-svg['"]\)/);
   assert.match(metro, /nodeModulesPaths/);
+});
+
+
+test('Android release packaging never falls back to the debug signing key', () => {
+  const gradle = read('apps/mobile/android/app/build.gradle');
+  assert.match(gradle, /releaseSigningConfigured/);
+  assert.match(gradle, /signingConfig signingConfigs\.release/);
+  assert.match(gradle, /Release signing is not configured/);
+  assert.doesNotMatch(gradle, /release\s*\{[^}]*signingConfig signingConfigs\.debug/s);
+  assert.match(gradle, /versionCode configuredVersionCode/);
+  assert.match(gradle, /versionName configuredVersionName/);
 });
