@@ -115,6 +115,7 @@ export default function StudentQuranScreen() {
   const [selectedPageNumber, setSelectedPageNumber] = useState<number | null>(null);
   const [pageJumpValue, setPageJumpValue] = useState('');
   const [pageJumpError, setPageJumpError] = useState(false);
+  const [selectedBoundaryVerseKey, setSelectedBoundaryVerseKey] = useState<string | null>(null);
 
   const selectedSurah = selectedSurahNumber
     ? surahs.find((surah) => surah.number === selectedSurahNumber) ?? null
@@ -143,6 +144,7 @@ export default function StudentQuranScreen() {
       return start !== undefined && end !== undefined && targetAyahIndex >= start && targetAyahIndex <= end;
     });
     if (!targetPage) return;
+    setSelectedBoundaryVerseKey(boundary.verse_key);
     setSelectedSurahNumber(boundary.sura);
     setSelectedPageNumber(targetPage.page);
     setPageJumpValue(String(targetPage.page));
@@ -153,6 +155,7 @@ export default function StudentQuranScreen() {
 
   const openSurah = (number: number) => {
     const surah = surahs[number - 1];
+    setSelectedBoundaryVerseKey(null);
     setSelectedSurahNumber(number);
     setSelectedPageNumber(surah.page_start);
     setPageJumpValue(String(surah.page_start));
@@ -161,12 +164,19 @@ export default function StudentQuranScreen() {
   const selectedPage = selectedPageNumber
     ? mushafPages[selectedPageNumber - 1] ?? null
     : null;
+  const selectedBoundaryAyah = selectedBoundaryVerseKey
+    ? quran.ayahs[ayahIndexByKey.get(selectedBoundaryVerseKey) ?? -1] ?? null
+    : null;
+  const selectedBoundarySurah = selectedBoundaryAyah
+    ? surahs[Number(selectedBoundaryAyah.verse_key.split(':')[0]) - 1]
+    : null;
 
   const goToAdjacentPage = (direction: -1 | 1) => {
     if (!selectedPageNumber) return;
     const nextPageNumber = selectedPageNumber + direction;
     if (nextPageNumber < 1 || nextPageNumber > 604) return;
     const nextPage = mushafPages[nextPageNumber - 1];
+    setSelectedBoundaryVerseKey(null);
     setSelectedPageNumber(nextPageNumber);
     setPageJumpValue(String(nextPageNumber));
     setSelectedSurahNumber(Number(nextPage.startVerseKey.split(':')[0]));
@@ -183,6 +193,7 @@ export default function StudentQuranScreen() {
 
     const target = mushafPages[targetPage - 1];
     if (!target) return;
+    setSelectedBoundaryVerseKey(null);
     setSelectedPageNumber(targetPage);
     setPageJumpValue(String(targetPage));
     setSelectedSurahNumber(Number(target.startVerseKey.split(':')[0]));
@@ -280,6 +291,15 @@ export default function StudentQuranScreen() {
               </Pressable>
             </View>
 
+            {selectedBoundaryAyah && selectedBoundarySurah ? (
+              <View accessibilityLiveRegion="polite" style={styles.boundaryNotice}>
+                <Text style={styles.boundaryNoticeTitle}>موضع البداية المحدد</Text>
+                <Text style={styles.boundaryNoticeText}>
+                  سورة {selectedBoundarySurah.name_arabic} · الآية {toArabicDigits(selectedBoundaryAyah.verse_key.split(':')[1])}
+                </Text>
+              </View>
+            ) : null}
+
             <View style={styles.ayahList}>
               {selectedPage.ayahs.map((ayah) => {
                 const [surahPart, ayahPart] = ayah.verse_key.split(':');
@@ -300,7 +320,7 @@ export default function StudentQuranScreen() {
                         ) : null}
                       </View>
                     ) : null}
-                    <View style={styles.ayahBlock}>
+                    <View style={[styles.ayahBlock, ayah.verse_key === selectedBoundaryVerseKey && styles.ayahBlockTarget]}>
                       <Text style={styles.ayahText}>{ayah.text}</Text>
                       <View style={styles.ayahNumberWrap}>
                         <View style={styles.ayahNumberRing}>
@@ -618,8 +638,12 @@ const styles = StyleSheet.create({
   surahPageMeta: { color: COLORS.muted, fontSize: 10, fontWeight: '700' },
   bismillahWrap: { borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 14, alignItems: 'center' },
   bismillah: { color: COLORS.deep, fontSize: 22, lineHeight: 40, fontWeight: '700', textAlign: 'center' },
+  boundaryNotice: { marginBottom: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: '#FFF8E8', borderWidth: 1, borderColor: '#EAD39A', alignItems: 'center', gap: 3 },
+  boundaryNoticeTitle: { color: '#80601C', fontSize: 10, fontWeight: '900' },
+  boundaryNoticeText: { color: COLORS.text, fontSize: 12, fontWeight: '700' },
   ayahList: { backgroundColor: COLORS.paper, borderWidth: 1, borderColor: COLORS.border, borderRadius: 20, paddingHorizontal: 15, paddingVertical: 5 },
   ayahBlock: { paddingVertical: 17, borderBottomWidth: 1, borderBottomColor: '#EEF2EF', alignItems: 'center', gap: 12 },
+  ayahBlockTarget: { backgroundColor: '#FFF8E8', borderWidth: 1, borderColor: '#E4C66F', borderRadius: 14, paddingHorizontal: 10 },
   ayahText: { width: '100%', color: '#163D33', fontSize: 25, lineHeight: 52, textAlign: 'center', writingDirection: 'rtl', includeFontPadding: true },
   ayahNumberWrap: { alignItems: 'center', justifyContent: 'center' },
   ayahNumberRing: { minWidth: 28, height: 28, borderRadius: 14, borderWidth: 1, borderColor: '#C9DFD4', backgroundColor: '#F4FAF6', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
