@@ -97,11 +97,11 @@ function normalizeSearchDigits(value: string): string {
 function normalizeArabicSearchText(value: string): string {
   return normalizeSearchDigits(value.trim())
     .normalize('NFKD')
-    .replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]/g, '')
-    .replace(/\\u0640/g, '')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/\u0640/g, '')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ى/g, 'ي')
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .toLocaleLowerCase();
 }
 

@@ -247,11 +247,14 @@ test('large Quran navigation indexes are collapsed and mounted on demand', async
 
 test('Quran surah search normalizes Arabic diacritics, alef variants, and Arabic digits', async () => {
   const reader = await readFile(new URL('../apps/mobile/screens/student/QuranScreen.tsx', import.meta.url), 'utf8');
-  assert.match(reader, /function normalizeArabicSearchText\(value: string\): string/);
-  assert.match(reader, /\\.normalize\('NFKD'\)/);
-  assert.match(reader, /\\.replace\(\/\[\\\\u064B-\\\\u065F\\\\u0670\\\\u06D6-\\\\u06ED\]\/g, ''\)/);
-  assert.match(reader, /\\.replace\(\/\[أإآٱ\]\/g, 'ا'\)/);
-  assert.match(reader, /normalizeArabicSearchText\(surah\.name_arabic\)\.includes\(normalizedQuery\)/);
-  assert.match(reader, /const normalizedQuery = normalizeArabicSearchText\(query\)/);
-  assert.match(reader, /function normalizeSearchDigits\(value: string\): string/);
+  const slash = String.fromCharCode(92);
+  assert.ok(reader.includes('function normalizeArabicSearchText(value: string): string'));
+  assert.ok(reader.includes(".normalize('NFKD')"));
+  assert.ok(reader.includes(slash + 'u064B-'));
+  assert.ok(reader.includes(slash + 'u0640'));
+  assert.ok(reader.includes(slash + 's+'));
+  assert.ok(reader.includes('[أإآٱ]'));
+  assert.ok(reader.includes('normalizeArabicSearchText(surah.name_arabic).includes(normalizedQuery)'));
+  assert.ok(reader.includes('const normalizedQuery = normalizeArabicSearchText(query)'));
+  assert.ok(reader.includes('function normalizeSearchDigits(value: string): string'));
 });
