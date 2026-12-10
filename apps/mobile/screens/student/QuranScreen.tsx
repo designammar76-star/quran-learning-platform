@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Linking,
   Pressable,
@@ -116,6 +116,10 @@ export default function StudentQuranScreen() {
   const [pageJumpValue, setPageJumpValue] = useState('');
   const [pageJumpError, setPageJumpError] = useState(false);
   const [selectedBoundaryVerseKey, setSelectedBoundaryVerseKey] = useState<string | null>(null);
+  const scrollViewRef = useRef<ScrollView | null>(null);
+  const [readerContentY, setReaderContentY] = useState(0);
+  const [ayahListY, setAyahListY] = useState(0);
+  const [selectedBoundaryAyahY, setSelectedBoundaryAyahY] = useState<number | null>(null);
 
   const selectedSurah = selectedSurahNumber
     ? surahs.find((surah) => surah.number === selectedSurahNumber) ?? null
@@ -144,6 +148,7 @@ export default function StudentQuranScreen() {
       return start !== undefined && end !== undefined && targetAyahIndex >= start && targetAyahIndex <= end;
     });
     if (!targetPage) return;
+    setSelectedBoundaryAyahY(null);
     setSelectedBoundaryVerseKey(boundary.verse_key);
     setSelectedSurahNumber(boundary.sura);
     setSelectedPageNumber(targetPage.page);
@@ -170,6 +175,14 @@ export default function StudentQuranScreen() {
   const selectedBoundarySurah = selectedBoundaryAyah
     ? surahs[Number(selectedBoundaryAyah.verse_key.split(':')[0]) - 1]
     : null;
+
+  useEffect(() => {
+    if (!selectedBoundaryVerseKey || selectedBoundaryAyahY === null) return;
+    scrollViewRef.current?.scrollTo({
+      y: Math.max(0, readerContentY + ayahListY + selectedBoundaryAyahY - 110),
+      animated: true,
+    });
+  }, [ayahListY, readerContentY, selectedBoundaryAyahY, selectedBoundaryVerseKey]);
 
   const goToAdjacentPage = (direction: -1 | 1) => {
     if (!selectedPageNumber) return;
@@ -212,6 +225,7 @@ export default function StudentQuranScreen() {
     <View style={styles.screen}>
       <StatusBar barStyle="light-content" />
       <ScrollView
+        ref={scrollViewRef}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -245,7 +259,7 @@ export default function StudentQuranScreen() {
         </View>
 
         {selectedSurah && selectedPage ? (
-          <View style={styles.readerContent}>
+          <View style={styles.readerContent} onLayout={(event) => setReaderContentY(event.nativeEvent.layout.y)}>
             <View style={styles.surahBanner}>
               <View style={styles.surahBannerTop}>
                 <View style={styles.surahBadge}>
@@ -300,7 +314,7 @@ export default function StudentQuranScreen() {
               </View>
             ) : null}
 
-            <View style={styles.ayahList}>
+            <View style={styles.ayahList} onLayout={(event) => setAyahListY(event.nativeEvent.layout.y)}>
               {selectedPage.ayahs.map((ayah) => {
                 const [surahPart, ayahPart] = ayah.verse_key.split(':');
                 const surahNumber = Number(surahPart);
@@ -308,7 +322,14 @@ export default function StudentQuranScreen() {
                 const ayahSurah = surahs[surahNumber - 1];
                 const beginsSurah = ayahNumber === 1 && surahNumber !== 1;
                 return (
-                  <View key={ayah.verse_key}>
+                  <View
+                    key={ayah.verse_key}
+                    onLayout={(event) => {
+                      if (ayah.verse_key === selectedBoundaryVerseKey) {
+                        setSelectedBoundaryAyahY(event.nativeEvent.layout.y);
+                      }
+                    }}
+                  >
                     {beginsSurah ? (
                       <View style={styles.surahPageDivider}>
                         <Text style={styles.surahPageName}>{ayahSurah.name_arabic}</Text>
