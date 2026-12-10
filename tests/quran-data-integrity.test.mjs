@@ -6,6 +6,7 @@ const dataDirectory = new URL('../apps/mobile/data/', import.meta.url);
 const quran = JSON.parse(await readFile(new URL('quran-uthmani.json', dataDirectory), 'utf8'));
 const surahs = JSON.parse(await readFile(new URL('quran-surahs.json', dataDirectory), 'utf8'));
 const pages = JSON.parse(await readFile(new URL('quran-pages.json', dataDirectory), 'utf8'));
+const juzData = JSON.parse(await readFile(new URL('quran-juz.json', dataDirectory), 'utf8'));
 
 test('Quran corpus contains the complete 114-surah, 6,236-ayah structure', () => {
   assert.equal(surahs.length, 114);
@@ -108,8 +109,36 @@ test('reader uses the verified page map and supports page navigation', async () 
   assert.ok(reader.includes("codePoint >= 0x06f0"));
   assert.ok(reader.includes("codePoint - 0x06f0"));
   assert.ok(reader.includes("codePoint - 0x0660"));
-  assert.ok(reader.includes("/^\\\\d{1,3}$/"));
+  assert.ok(reader.includes("/^\\d{1,3}$/"));
+  assert.ok(reader.includes("quran-juz.json"));
+  assert.ok(reader.includes("openJuz"));
+  assert.match(reader, /التصفح حسب الجزء/);
   assert.match(reader, /الصفحة التالية/);
   assert.match(reader, /الصفحة السابقة/);
   assert.match(notice, /604 ordered page starts/);
+});
+
+
+test('Tanzil juz boundaries contain 30 ordered, valid Quran positions', () => {
+  assert.equal(juzData.source, 'Tanzil Quran Metadata v1.0');
+  assert.equal(juzData.license, 'CC BY 3.0');
+  assert.equal(juzData.juz.length, 30);
+  assert.deepEqual(juzData.juz.map((item) => item.juz), Array.from({ length: 30 }, (_, index) => index + 1));
+
+  const verseIndexes = new Map(quran.ayahs.map((ayah, index) => [ayah.verse_key, index]));
+  const indexes = juzData.juz.map((item) => {
+    assert.equal(item.verse_key, `${item.sura}:${item.aya}`);
+    assert.ok(verseIndexes.has(item.verse_key), `unknown juz boundary: ${item.verse_key}`);
+    return verseIndexes.get(item.verse_key);
+  });
+  assert.equal(indexes[0], 0);
+  assert.ok(indexes.every((value, index) => index === 0 || value > indexes[index - 1]));
+  assert.equal(juzData.juz.at(-1).verse_key, '78:1');
+});
+
+test('reader maps each selected juz boundary to a valid mushaf page', async () => {
+  const reader = await readFile(new URL('../apps/mobile/screens/student/QuranScreen.tsx', import.meta.url), 'utf8');
+  assert.match(reader, /const juzBoundaries = .*quran-juz\.json/);
+  assert.match(reader, /targetAyahIndex >= start && targetAyahIndex <= end/);
+  assert.match(reader, /setSelectedPageNumber\(targetPage\.page\)/);
 });
