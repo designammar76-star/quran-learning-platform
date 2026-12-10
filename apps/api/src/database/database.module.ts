@@ -9,7 +9,12 @@ import { DatabaseService } from './database.service';
     provide: DATABASE_POOL,
     useFactory: (): Pool | null => {
       const connectionString = process.env.DATABASE_URL?.trim();
-      if (!connectionString) return null;
+      if (!connectionString) {
+        if (process.env.NODE_ENV === 'production') {
+          throw new Error('DATABASE_URL is required when NODE_ENV=production.');
+        }
+        return null;
+      }
       let parsed: URL;
       try { parsed = new URL(connectionString); }
       catch { throw new Error('DATABASE_URL is not a valid PostgreSQL connection URL.'); }
