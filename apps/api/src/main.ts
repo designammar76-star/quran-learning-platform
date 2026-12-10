@@ -33,7 +33,7 @@ async function bootstrap(): Promise<void> {
 
   app.enableCors(corsOptions);
 
-  app.setGlobalPrefix(process.env.API_PREFIX?.replace(/^\\/+/, '') || 'api/v1');
+  app.setGlobalPrefix(process.env.API_PREFIX?.replace(/^\/+/, '') || 'api/v1');
 
   app.useGlobalPipes(
     new ValidationPipe({
