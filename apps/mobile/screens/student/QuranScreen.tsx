@@ -94,6 +94,17 @@ function normalizeSearchDigits(value: string): string {
   });
 }
 
+function normalizeArabicSearchText(value: string): string {
+  return normalizeSearchDigits(value.trim())
+    .normalize('NFKD')
+    .replace(/[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]/g, '')
+    .replace(/\\u0640/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/\\s+/g, ' ')
+    .toLocaleLowerCase();
+}
+
 const COLORS = {
   white: '#FFFFFF',
   deep: '#064C40',
@@ -128,13 +139,13 @@ export default function StudentQuranScreen() {
     : null;
 
   const filteredSurahs = useMemo(() => {
-    const normalizedQuery = normalizeSearchDigits(query.trim()).toLowerCase();
+    const normalizedQuery = normalizeArabicSearchText(query);
     return surahs.filter((surah) => {
       const matchesQuery =
         !normalizedQuery ||
-        surah.name_arabic.includes(normalizedQuery) ||
-        surah.name_transliteration.toLowerCase().includes(normalizedQuery) ||
-        surah.name_english.toLowerCase().includes(normalizedQuery) ||
+        normalizeArabicSearchText(surah.name_arabic).includes(normalizedQuery) ||
+        normalizeArabicSearchText(surah.name_transliteration).includes(normalizedQuery) ||
+        normalizeArabicSearchText(surah.name_english).includes(normalizedQuery) ||
         String(surah.number).includes(normalizedQuery);
       const matchesFilter = filter === 'all' || surah.revelation_type === filter;
       return matchesQuery && matchesFilter;

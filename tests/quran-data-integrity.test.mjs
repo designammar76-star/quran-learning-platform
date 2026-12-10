@@ -243,3 +243,15 @@ test('large Quran navigation indexes are collapsed and mounted on demand', async
   assert.equal((reader.match(/accessibilityState=\{\{ expanded: activeBrowseSection ===/g) ?? []).length, 5);
   assert.equal((reader.match(/\? <View style=\{styles\.juzGrid\}>/g) ?? []).length, 5);
 });
+
+
+test('Quran surah search normalizes Arabic diacritics, alef variants, and Arabic digits', async () => {
+  const reader = await readFile(new URL('../apps/mobile/screens/student/QuranScreen.tsx', import.meta.url), 'utf8');
+  assert.match(reader, /function normalizeArabicSearchText\(value: string\): string/);
+  assert.match(reader, /\\.normalize\('NFKD'\)/);
+  assert.match(reader, /\\.replace\(\/\[\\\\u064B-\\\\u065F\\\\u0670\\\\u06D6-\\\\u06ED\]\/g, ''\)/);
+  assert.match(reader, /\\.replace\(\/\[أإآٱ\]\/g, 'ا'\)/);
+  assert.match(reader, /normalizeArabicSearchText\(surah\.name_arabic\)\.includes\(normalizedQuery\)/);
+  assert.match(reader, /const normalizedQuery = normalizeArabicSearchText\(query\)/);
+  assert.match(reader, /function normalizeSearchDigits\(value: string\): string/);
+});
