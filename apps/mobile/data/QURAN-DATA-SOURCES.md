@@ -35,6 +35,13 @@ Required Tanzil notice (retain this notice with every redistributed copy of the 
 - License: Creative Commons Attribution 3.0 (CC BY 3.0).
 - Metadata is used for Arabic names, surah number, ayah count, revelation type/order, ruku count, and start positions.
 
+## Madinah Mushaf page metadata
+
+- Source: Tanzil Quran metadata `pages` boundaries, distributed through `Mushaf-Learning/quran-text` as `metadata/pages.json`.
+- Upstream: https://tanzil.net/docs/quran_metadata
+- License: Creative Commons Attribution 3.0 (CC BY 3.0).
+- The imported mapping contains 604 ordered page starts for the Madinah Mushaf. The app derives each page's ending ayah from the next page boundary; it does not infer page numbers from surah starts.
+
 ## Integrity checks performed before importing
 
 - 114 surahs.
