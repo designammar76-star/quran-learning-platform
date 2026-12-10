@@ -183,7 +183,6 @@ test('secondary screens are native React Navigation previews with explicit local
     'apps/mobile/screens/student/CommunicationScreen.tsx',
     'apps/mobile/screens/student/JourneyScreen.tsx',
     'apps/mobile/screens/student/ProfileScreen.tsx',
-    'apps/mobile/screens/student/QuranScreen.tsx',
     'apps/mobile/screens/teacher/ClassroomsScreen.tsx',
     'apps/mobile/screens/teacher/ProfileScreen.tsx',
     'apps/mobile/screens/teacher/RecitationsScreen.tsx',
@@ -196,6 +195,17 @@ test('secondary screens are native React Navigation previews with explicit local
     assert.match(source, /navigation\.navigate\('Home'\)/);
     assert.doesNotMatch(source, /expo-router|useRouter/);
   }
+  const quranReader = read('apps/mobile/screens/student/QuranScreen.tsx');
+  assert.match(quranReader, /export default function StudentQuranScreen\(\)/);
+  assert.match(quranReader, /quran-pages\.json/);
+  assert.match(quranReader, /quran-surahs\.json/);
+  assert.match(quranReader, /quran-uthmani\.json/);
+  assert.match(quranReader, /goToAdjacentPage/);
+  assert.match(quranReader, /selectedPage\.ayahs\.map/);
+  assert.match(quranReader, /navigation\.navigate\('Home'\)/);
+  assert.doesNotMatch(quranReader, /PreviewPage/);
+  assert.doesNotMatch(quranReader, /expo-router|useRouter/);
+
   const preview = read('apps/mobile/components/preview-ui.tsx');
   assert.match(preview, /designPreviewEnabled/);
   assert.match(preview, /لا تأتي من خادم ولا تُحفظ/);
