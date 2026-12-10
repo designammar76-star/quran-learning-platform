@@ -101,6 +101,7 @@ export default function StudentQuranScreen() {
   const [filter, setFilter] = useState<SurahFilter>('all');
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(null);
   const [selectedPageNumber, setSelectedPageNumber] = useState<number | null>(null);
+  const [pageJumpValue, setPageJumpValue] = useState('');
 
   const selectedSurah = selectedSurahNumber
     ? surahs.find((surah) => surah.number === selectedSurahNumber) ?? null
@@ -124,6 +125,7 @@ export default function StudentQuranScreen() {
     const surah = surahs[number - 1];
     setSelectedSurahNumber(number);
     setSelectedPageNumber(surah.page_start);
+    setPageJumpValue(String(surah.page_start));
   };
 
   const selectedPage = selectedPageNumber
@@ -136,7 +138,20 @@ export default function StudentQuranScreen() {
     if (nextPageNumber < 1 || nextPageNumber > 604) return;
     const nextPage = mushafPages[nextPageNumber - 1];
     setSelectedPageNumber(nextPageNumber);
+    setPageJumpValue(String(nextPageNumber));
     setSelectedSurahNumber(Number(nextPage.startVerseKey.split(':')[0]));
+  };
+
+  const handlePageJump = () => {
+    const normalized = normalizeSearchDigits(pageJumpValue.trim());
+    const targetPage = Number(normalized);
+    if (!Number.isInteger(targetPage) || targetPage < 1 || targetPage > 604) return;
+
+    const target = mushafPages[targetPage - 1];
+    if (!target) return;
+    setSelectedPageNumber(targetPage);
+    setPageJumpValue(String(targetPage));
+    setSelectedSurahNumber(Number(target.startVerseKey.split(':')[0]));
   };
 
   const handleBack = () => {
@@ -198,6 +213,31 @@ export default function StudentQuranScreen() {
                   </Text>
                 </View>
               </View>
+            </View>
+
+            <View style={styles.pageJumpBar}>
+              <Text style={styles.pageJumpLabel}>انتقال إلى صفحة</Text>
+              <TextInput
+                accessibilityLabel="رقم الصفحة من 1 إلى 604"
+                value={pageJumpValue}
+                onChangeText={setPageJumpValue}
+                keyboardType="number-pad"
+                maxLength={3}
+                placeholder="رقم الصفحة"
+                placeholderTextColor="#98A59F"
+                style={styles.pageJumpInput}
+                textAlign="center"
+                returnKeyType="go"
+                onSubmitEditing={handlePageJump}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="الانتقال إلى الصفحة المدخلة"
+                onPress={handlePageJump}
+                style={({ pressed }) => [styles.pageJumpButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.pageJumpButtonText}>انتقال</Text>
+              </Pressable>
             </View>
 
             <View style={styles.ayahList}>
@@ -441,6 +481,11 @@ const styles = StyleSheet.create({
   surahBannerCopy: { flex: 1, alignItems: 'flex-end', gap: 4 },
   surahBannerName: { color: COLORS.deep, fontSize: 21, fontWeight: '900' },
   surahBannerMeta: { color: COLORS.muted, fontSize: 10, textAlign: 'right' },
+  pageJumpBar: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 11, borderRadius: 16, backgroundColor: COLORS.paper, borderWidth: 1, borderColor: COLORS.border },
+  pageJumpLabel: { color: COLORS.text, fontSize: 10, fontWeight: '800' },
+  pageJumpInput: { minWidth: 74, minHeight: 40, paddingHorizontal: 8, borderRadius: 11, borderWidth: 1, borderColor: COLORS.border, color: COLORS.deep, fontSize: 13, fontWeight: '900', backgroundColor: '#FAFCFA' },
+  pageJumpButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 15, borderRadius: 11, backgroundColor: COLORS.emerald },
+  pageJumpButtonText: { color: COLORS.white, fontSize: 10, fontWeight: '900' },
   surahPageDivider: { alignItems: 'center', gap: 5, paddingVertical: 17, borderBottomWidth: 1, borderBottomColor: COLORS.border, marginBottom: 5 },
   surahPageName: { color: COLORS.deep, fontSize: 22, fontWeight: '900' },
   surahPageMeta: { color: COLORS.muted, fontSize: 10, fontWeight: '700' },
