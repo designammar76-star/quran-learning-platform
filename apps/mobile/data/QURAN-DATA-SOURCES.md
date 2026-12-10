@@ -9,6 +9,7 @@
 - Source dataset snapshot: https://github.com/Abdelrhman1326/Quran-DB
 - The source dataset identifies Tanzil as the text source and reports a letter-level cross-check against Quran.com API v4 for all 6,236 ayahs with zero differing consonantal skeletons.
 - The source snapshot stores the basmala as Al-Fatiha 1:1 and separates the repeated basmala heading from ayah 1 in surahs 2–8 and 10–114. The reader displays that heading separately; it does not append it to the stored ayah text.
+- The upstream builder documents that its independent comparison checks consonantal skeletons, not every diacritic. A publication release must therefore include a direct checksum-pinned Tanzil download and a diacritic-level review against a printed Madinah Mushaf before claiming scholarly-grade verification.
 
 Required Tanzil notice (retain this notice with every redistributed copy of the text):
 
