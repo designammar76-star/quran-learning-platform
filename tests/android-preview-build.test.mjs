@@ -209,7 +209,7 @@ test('React Native SVG resolves to one pinned workspace runtime', () => {
 
   assert.equal(rootPackage.overrides?.['react-native-svg'], '15.16.0');
   assert.equal(mobilePackage.dependencies['react-native-svg'], '15.16.0');
-  assert.ok(svgEntries.length >= 1, 'react-native-svg must be present in the lockfile');
+  assert.equal(svgEntries.length, 1, 'react-native-svg must have exactly one physical lockfile installation');
   assert.ok(svgEntries.every(([, entry]) => entry.version === '15.16.0'),
     'all installed SVG peer locations must use the same pinned version');
   assert.equal(rootPackage.devDependencies?.['react-native-svg'], '15.16.0');
@@ -240,4 +240,14 @@ test('internal preview APK permits the dedicated stability branch only', () => {
     GITHUB_REF: 'refs/heads/fix/stability-runtime-icons-release',
   }));
   assert.equal(config.designPreviewEnabled, true);
+});
+
+test('React and SVG resolve to one physical runtime from the mobile workspace', () => {
+  const verifier = read('scripts/mobile/verify-native-runtime.mjs');
+  const workflow = read('.github/workflows/quality.yml');
+  assert.match(verifier, /exactly one lockfile installation/);
+  assert.match(verifier, /assertSameResolution\('react'\)/);
+  assert.match(verifier, /assertSameResolution\('react-native-svg'\)/);
+  assert.match(verifier, /React Native 0\.88 peer range/);
+  assert.match(workflow, /node scripts\/mobile\/verify-native-runtime\.mjs/);
 });
