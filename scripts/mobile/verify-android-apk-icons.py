@@ -21,7 +21,7 @@ ADAPTIVE_XML = (
 FOREGROUND = "res/drawable-nodpi-v4/hifzroom_launcher_foreground.png"
 
 
-def verify_png(archive: ZipFile, name: str, expected_size: int) -> None:
+def verify_png(archive: ZipFile, name: str, expected_size: int, *, white_background: bool) -> None:
     try:
         data = archive.read(name)
     except KeyError as error:
@@ -36,8 +36,17 @@ def verify_png(archive: ZipFile, name: str, expected_size: int) -> None:
         raise ValueError(f"Unexpected launcher dimensions for {name}: {image.size}")
 
     alpha_min, alpha_max = image.getchannel("A").getextrema()
-    if alpha_min != 0 or alpha_max == 0:
-        raise ValueError(f"Launcher PNG must retain transparent and visible pixels: {name}")
+    if white_background:
+        if (alpha_min, alpha_max) != (255, 255):
+            raise ValueError(f"Launcher icon must have a fully opaque white background: {name}")
+        corners = (
+            image.getpixel((0, 0)), image.getpixel((expected_size - 1, 0)),
+            image.getpixel((0, expected_size - 1)), image.getpixel((expected_size - 1, expected_size - 1)),
+        )
+        if any(pixel != (255, 255, 255, 255) for pixel in corners):
+            raise ValueError(f"Launcher icon background is not white: {name}")
+    elif alpha_min != 0 or alpha_max == 0:
+        raise ValueError(f"Adaptive foreground must retain transparent and visible pixels: {name}")
 
 
 def verify_apk(apk_path: Path) -> None:
@@ -52,15 +61,15 @@ def verify_apk(apk_path: Path) -> None:
             if xml not in names:
                 raise ValueError(f"Missing adaptive launcher XML: {xml}")
 
-        verify_png(archive, FOREGROUND, 432)
+        verify_png(archive, FOREGROUND, 432, white_background=False)
         for density, size in DENSITIES.items():
             folder = f"res/mipmap-{density}-v4"
-            verify_png(archive, f"{folder}/ic_launcher.png", size)
-            verify_png(archive, f"{folder}/ic_launcher_round.png", size)
+            verify_png(archive, f"{folder}/ic_launcher.png", size, white_background=True)
+            verify_png(archive, f"{folder}/ic_launcher_round.png", size, white_background=True)
 
     print(
-        "Packaged launcher resources verified: transparent foreground, "
-        "two adaptive XML resources, and 10 density PNGs."
+        "Packaged launcher resources verified: white opaque launcher backgrounds, "
+        "transparent adaptive foreground, two adaptive XML resources, and 10 density PNGs."
     )
 
 
