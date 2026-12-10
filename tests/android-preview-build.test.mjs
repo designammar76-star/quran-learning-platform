@@ -97,7 +97,7 @@ test('internal preview APK cannot be built as a production bundle', () => {
 test('GitHub internal preview APK is restricted to the native integration branch', () => {
   assert.throws(
     () => validateInternalPreviewEnvironment(previewEnvironment({ GITHUB_REF: 'refs/heads/main' })),
-    /only be built from integration\/native-app-account-flow/,
+    /only be built from approved native integration branches/,
   );
 });
 
