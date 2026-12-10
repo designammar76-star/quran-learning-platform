@@ -19,6 +19,26 @@ test('mobile app uses React Native Community CLI without Expo packages', () => {
   assert.ok(!Object.keys(pkg.dependencies).some((name) => /^expo($|-)/i.test(name)));
 });
 
+
+test('React is a single deduplicated runtime shared by the mobile workspace and React Native', () => {
+  const mobile = JSON.parse(read('apps/mobile/package.json'));
+  const lock = JSON.parse(read('package-lock.json'));
+  const reactNative = lock.packages['node_modules/react-native'];
+  const reactRuntimeEntries = Object.entries(lock.packages)
+    .filter(([name]) => name === 'node_modules/react' || name.endsWith('/node_modules/react'));
+
+  assert.equal(mobile.dependencies.react, lock.packages['node_modules/react'].version);
+  assert.equal(lock.packages['apps/mobile'].dependencies.react, mobile.dependencies.react);
+  assert.equal(reactNative.peerDependencies.react, '^19.3.0');
+  assert.deepEqual(reactRuntimeEntries.map(([name]) => name), ['node_modules/react']);
+});
+
+test('pull-request CI never pushes lockfile synchronization to a synthetic merge ref', () => {
+  const workflow = read('.github/workflows/android-native-preview.yml');
+  assert.match(workflow, /Synchronize npm lockfile for workspace changes\\n\\s+if: github\\.event_name == 'push'/);
+  assert.match(workflow, /HEAD:refs\\/heads\/\$\{GITHUB_REF_NAME\}/);
+});
+
 test('native navigation gates role spaces behind account readiness', () => {
   const app = read('apps/mobile/App.tsx');
   const routes = read('apps/mobile/navigation/types.ts');
