@@ -212,7 +212,7 @@ test('Metro aliases every react-native-svg import to the single hoisted workspac
   const metro = read('apps/mobile/metro.config.js');
   assert.match(metro, /disableHierarchicalLookup:\s*true/);
   assert.match(metro, /extraNodeModules/);
-  assert.match(metro, /['"]react-native-svg['"]:\s*path\.join\(mobileNodeModules, ['"]react-native-svg['"]\)/);
+  assert.match(metro, /['"]react-native-svg['"]:\s*path\.join\(workspaceNodeModules, ['"]react-native-svg['"]\)/);
   assert.match(metro, /nodeModulesPaths/);
 });
 
