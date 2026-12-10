@@ -23,16 +23,18 @@ test('Android launcher icons are generated from the approved Hifzroom mark befor
   const builder = read('scripts/mobile/build-android-apk.mjs');
   const generator = read('scripts/mobile/generate-android-icons.py');
   const manifest = read('apps/mobile/android/app/src/main/AndroidManifest.xml');
-  assert.match(builder, /generate-android-icons\\.py/);
-  assert.match(generator, /hifzroom-logo-vertical\\.png/);
-  assert.match(generator, /height \\* 0\\.77/);
+  const workflow = read('.github/workflows/quality.yml');
+  assert.ok(builder.includes('generate-android-icons.py'));
+  assert.ok(generator.includes('hifzroom-logo-vertical.png'));
+  assert.ok(generator.includes('height * 0.77'));
   for (const density of ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi']) {
     assert.ok(generator.includes(density), 'Missing launcher density: ' + density);
   }
-  assert.match(generator, /mipmap-anydpi-v26/);
-  assert.match(generator, /hifzroom_launcher_foreground/);
-  assert.match(manifest, /android:icon="@mipmap\\/ic_launcher"/);
-  assert.match(manifest, /android:roundIcon="@mipmap\\/ic_launcher_round"/);
+  assert.ok(generator.includes('mipmap-anydpi-v26'));
+  assert.ok(generator.includes('hifzroom_launcher_foreground'));
+  assert.ok(manifest.includes('android:icon="@mipmap/ic_launcher"'));
+  assert.ok(manifest.includes('android:roundIcon="@mipmap/ic_launcher_round"'));
+  assert.ok(workflow.includes('sudo apt-get install --yes python3-pil'));
 });
 
 test('internal preview APK requires explicit preview mode and no external services', () => {
