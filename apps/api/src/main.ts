@@ -33,7 +33,7 @@ async function bootstrap(): Promise<void> {
 
   app.enableCors(corsOptions);
 
-  app.setGlobalPrefix(process.env.API_PREFIX?.replace(/^\/+/, '') || 'api/v1');
+  app.setGlobalPrefix(process.env.API_PREFIX?.replace(/^\\/+/, '') || 'api/v1');
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -47,7 +47,10 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   const port = Number(process.env.API_PORT ?? 4000);
-  const host = process.env.API_HOST ?? '127.0.0.1';
+  // Container platforms and reverse proxies need the production API to bind
+  // to a non-loopback interface. Keep localhost as the development default.
+  const host = process.env.API_HOST?.trim() ||
+    (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
 
   await app.listen(port, host);
 }
