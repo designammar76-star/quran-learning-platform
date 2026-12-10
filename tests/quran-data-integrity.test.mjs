@@ -214,3 +214,14 @@ test('reader exposes hizb-quarter and ruku navigation using canonical verse boun
   assert.match(reader, /التصفح حسب الركوع/);
   assert.match(reader, /onPress=\{\(\) => openReadingBoundary\(item\)\}/);
 });
+
+
+test('reader preserves and visibly highlights the exact selected Quran boundary', async () => {
+  const reader = await readFile(new URL('../apps/mobile/screens/student/QuranScreen.tsx', import.meta.url), 'utf8');
+  assert.match(reader, /selectedBoundaryVerseKey/);
+  assert.match(reader, /setSelectedBoundaryVerseKey\(boundary\.verse_key\)/);
+  assert.match(reader, /ayah\.verse_key === selectedBoundaryVerseKey && styles\.ayahBlockTarget/);
+  assert.match(reader, /موضع البداية المحدد/);
+  assert.match(reader, /selectedBoundaryAyah\.verse_key\.split\(': '\)/);
+  assert.match(reader, /setSelectedBoundaryVerseKey\(null\)/);
+});
