@@ -63,8 +63,10 @@ def main():
         icon.save(target / "ic_launcher_round.png", format="PNG", optimize=True)
 
     # Adaptive icon foreground remains transparent; Android applies its mask.
+    drawable_dir = RES / "drawable-nodpi"
+    drawable_dir.mkdir(parents=True, exist_ok=True)
     foreground = compose_icon(mark, 432, (0, 0, 0, 0))
-    foreground.save(RES / "drawable-nodpi/hifzroom_launcher_foreground.png", format="PNG", optimize=True)
+    foreground.save(drawable_dir / "hifzroom_launcher_foreground.png", format="PNG", optimize=True)
 
     adaptive_dir = RES / "mipmap-anydpi-v26"
     adaptive_dir.mkdir(parents=True, exist_ok=True)
