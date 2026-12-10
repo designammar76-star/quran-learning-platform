@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate transparent Hifzroom Android launcher icons from the approved logo mark."""
+"""Generate white-background Hifzroom Android launcher icons from the approved logo mark."""
 from pathlib import Path
 from PIL import Image
 
