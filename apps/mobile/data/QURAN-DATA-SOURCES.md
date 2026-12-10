@@ -74,7 +74,8 @@ Required Tanzil notice (retain this notice with every redistributed copy of the 
 - Source: Tanzil Quran Metadata v1.0, XML snapshot at `https://tanzil.net/res/text/metadata/quran-data.xml`, mirrored in the upstream `Mushaf-Learning/quran-text` repository.
 - License: Creative Commons Attribution 3.0 (CC BY 3.0); retain the Tanzil attribution notice above.
 - Hizb index: 60 starts, derived from every fourth entry of the 240 Tanzil hizb-quarter boundaries. The app labels each complete hizb and navigates to its first quarter.
+- Hizb-quarter index: all 240 ordered quarter starts are retained in `quran-hizb-quarter.json`; the reader exposes direct navigation to each quarter.
 - Manzil index: 7 canonical starts.
+- Ruku index: all 556 ordered ruku starts are retained in `quran-ruku.json`; the reader exposes direct navigation to each ruku. These are source-provided boundaries, not inferred from the per-surah ruku counts.
 - Sajda index: 15 locations with the source-provided `recommended` / `obligatory` type retained in data. The reader marks these ayahs with a sajda indicator.
 - These indexes are separate metadata; they do not alter or normalize Quran ayah text.
-- Ruku navigation is not included in this release because the currently imported metadata snapshot does not contain the complete 556 ruku boundaries. Do not infer ruku starts from surah-level ruku counts.
