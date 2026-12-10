@@ -44,8 +44,10 @@ const quran = require('../../data/quran-uthmani.json') as QuranDataset;
 const BASMALA_TEXT = quran.ayahs[0].text;
 
 type PageBoundary = { page: number; sura: number; aya: number };
+type JuzBoundary = { juz: number; sura: number; aya: number; verse_key: string };
 
 const pageBoundaries = require('../../data/quran-pages.json') as PageBoundary[];
+const juzBoundaries = (require('../../data/quran-juz.json') as { juz: JuzBoundary[] }).juz;
 const ayahIndexByKey = new Map<string, number>();
 quran.ayahs.forEach((ayah, index) => {
   ayahIndexByKey.set(ayah.verse_key, index);
@@ -125,6 +127,22 @@ export default function StudentQuranScreen() {
     });
   }, [filter, query]);
 
+  const openJuz = (juzNumber: number) => {
+    const boundary = juzBoundaries[juzNumber - 1];
+    const targetAyahIndex = ayahIndexByKey.get(boundary.verse_key);
+    if (targetAyahIndex === undefined) return;
+    const targetPage = mushafPages.find((page) => {
+      const start = ayahIndexByKey.get(page.startVerseKey);
+      const end = ayahIndexByKey.get(page.endVerseKey);
+      return start !== undefined && end !== undefined && targetAyahIndex >= start && targetAyahIndex <= end;
+    });
+    if (!targetPage) return;
+    setSelectedSurahNumber(boundary.sura);
+    setSelectedPageNumber(targetPage.page);
+    setPageJumpValue(String(targetPage.page));
+    setPageJumpError(false);
+  };
+
   const openSurah = (number: number) => {
     const surah = surahs[number - 1];
     setSelectedSurahNumber(number);
@@ -149,7 +167,7 @@ export default function StudentQuranScreen() {
   const handlePageJump = () => {
     const normalized = normalizeSearchDigits(pageJumpValue.trim());
     const targetPage = Number(normalized);
-    if (!/^\\d{1,3}$/.test(normalized) || !Number.isInteger(targetPage) || targetPage < 1 || targetPage > 604) {
+    if (!/^\d{1,3}$/.test(normalized) || !Number.isInteger(targetPage) || targetPage < 1 || targetPage > 604) {
       setPageJumpError(true);
       return;
     }
@@ -337,6 +355,26 @@ export default function StudentQuranScreen() {
               </View>
             </View>
 
+            <View style={styles.juzSection}>
+              <View style={styles.juzHeading}>
+                <Text style={styles.juzTitle}>التصفح حسب الجزء</Text>
+                <Text style={styles.juzSubtitle}>٣٠ جزءاً · وفق حدود مصحف المدينة</Text>
+              </View>
+              <View style={styles.juzGrid}>
+                {juzBoundaries.map((item) => (
+                  <Pressable
+                    key={item.juz}
+                    accessibilityRole="button"
+                    accessibilityLabel={`فتح الجزء ${item.juz}`}
+                    onPress={() => openJuz(item.juz)}
+                    style={({ pressed }) => [styles.juzChip, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.juzChipText}>{toArabicDigits(item.juz)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
             <View style={styles.sectionHeading}>
               <View style={styles.sectionCopy}>
                 <Text style={styles.sectionTitle}>فهرس السور</Text>
@@ -464,6 +502,13 @@ const styles = StyleSheet.create({
   statValue: { color: COLORS.deep, fontSize: 20, fontWeight: '900' },
   statLabel: { color: COLORS.muted, fontSize: 10, fontWeight: '700' },
   statDivider: { width: 1, height: 42, backgroundColor: COLORS.border },
+  juzSection: { backgroundColor: COLORS.paper, borderWidth: 1, borderColor: COLORS.border, borderRadius: 18, padding: 12, gap: 10 },
+  juzHeading: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 5 },
+  juzTitle: { color: COLORS.text, fontSize: 12, fontWeight: '900' },
+  juzSubtitle: { color: COLORS.muted, fontSize: 9 },
+  juzGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 7 },
+  juzChip: { width: '14%', minWidth: 35, minHeight: 36, borderRadius: 11, backgroundColor: COLORS.mint, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#D6EAE0' },
+  juzChipText: { color: COLORS.emerald, fontSize: 11, fontWeight: '900' },
   sectionHeading: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
   sectionCopy: { alignItems: 'flex-end', gap: 3 },
   sectionTitle: { color: COLORS.text, fontSize: 17, fontWeight: '900' },
