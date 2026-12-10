@@ -78,7 +78,10 @@ function toArabicDigits(value: string | number): string {
 }
 
 function normalizeSearchDigits(value: string): string {
-  return value.replace(/[٠-٩]/g, (digit) => String(ARABIC_DIGITS.indexOf(digit)));
+  return value.replace(/[٠-٩۰-۹]/g, (digit) => {
+    const codePoint = digit.charCodeAt(0);
+    return String(codePoint >= 0x06f0 ? codePoint - 0x06f0 : codePoint - 0x0660);
+  });
 }
 
 const COLORS = {
@@ -146,7 +149,7 @@ export default function StudentQuranScreen() {
   const handlePageJump = () => {
     const normalized = normalizeSearchDigits(pageJumpValue.trim());
     const targetPage = Number(normalized);
-    if (!Number.isInteger(targetPage) || targetPage < 1 || targetPage > 604) {
+    if (!/^\\d{1,3}$/.test(normalized) || !Number.isInteger(targetPage) || targetPage < 1 || targetPage > 604) {
       setPageJumpError(true);
       return;
     }
