@@ -51,6 +51,8 @@ type SajdaMarker = ReadingBoundary & { type: 'recommended' | 'obligatory' };
 const pageBoundaries = require('../../data/quran-pages.json') as PageBoundary[];
 const juzBoundaries = (require('../../data/quran-juz.json') as { juz: JuzBoundary[] }).juz;
 const hizbBoundaries = (require('../../data/quran-hizb.json') as { hizbs: (ReadingBoundary & { hizb: number })[] }).hizbs;
+const hizbQuarterBoundaries = (require('../../data/quran-hizb-quarter.json') as { quarters: (ReadingBoundary & { index: number })[] }).quarters;
+const rukuBoundaries = (require('../../data/quran-ruku.json') as { rukus: (ReadingBoundary & { index: number })[] }).rukus;
 const manzilBoundaries = (require('../../data/quran-manzil.json') as { manzils: (ReadingBoundary & { index: number })[] }).manzils;
 const sajdaMarkers = new Set((require('../../data/quran-sajda.json') as { sajdas: SajdaMarker[] }).sajdas.map((item) => item.verse_key));
 const ayahIndexByKey = new Map<string, number>();
@@ -391,6 +393,34 @@ export default function StudentQuranScreen() {
                 {hizbBoundaries.map((item) => (
                   <Pressable key={item.hizb} accessibilityRole="button" accessibilityLabel={`فتح الحزب ${item.hizb}`} onPress={() => openReadingBoundary(item)} style={({ pressed }) => [styles.juzChip, pressed && styles.pressed]}>
                     <Text style={styles.juzChipText}>{toArabicDigits(item.hizb)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.juzSection}>
+              <View style={styles.juzHeading}>
+                <Text style={styles.juzTitle}>التصفح حسب ربع الحزب</Text>
+                <Text style={styles.juzSubtitle}>٢٤٠ ربعاً · بداية كل ربع</Text>
+              </View>
+              <View style={styles.juzGrid}>
+                {hizbQuarterBoundaries.map((item) => (
+                  <Pressable key={item.index} accessibilityRole="button" accessibilityLabel={`فتح ربع الحزب ${item.index}`} onPress={() => openReadingBoundary(item)} style={({ pressed }) => [styles.juzChip, pressed && styles.pressed]}>
+                    <Text style={styles.juzChipText}>{toArabicDigits(item.index)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.juzSection}>
+              <View style={styles.juzHeading}>
+                <Text style={styles.juzTitle}>التصفح حسب الركوع</Text>
+                <Text style={styles.juzSubtitle}>٥٥٦ ركوعاً · بداية كل ركوع</Text>
+              </View>
+              <View style={styles.juzGrid}>
+                {rukuBoundaries.map((item) => (
+                  <Pressable key={item.index} accessibilityRole="button" accessibilityLabel={`فتح الركوع ${item.index}`} onPress={() => openReadingBoundary(item)} style={({ pressed }) => [styles.juzChip, pressed && styles.pressed]}>
+                    <Text style={styles.juzChipText}>{toArabicDigits(item.index)}</Text>
                   </Pressable>
                 ))}
               </View>
