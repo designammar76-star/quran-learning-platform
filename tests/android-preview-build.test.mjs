@@ -25,6 +25,11 @@ test('Android launcher icons are generated from the approved Hifzroom mark befor
   const manifest = read('apps/mobile/android/app/src/main/AndroidManifest.xml');
   const workflow = read('.github/workflows/quality.yml');
   assert.ok(builder.includes('generate-android-icons.py'));
+  assert.ok(builder.includes('verify-android-apk-icons.py'));
+  const packagedIconVerifier = read('scripts/mobile/verify-android-apk-icons.py');
+  assert.ok(packagedIconVerifier.includes('res/mipmap-anydpi-v26/ic_launcher.xml'));
+  assert.ok(packagedIconVerifier.includes('res/drawable-nodpi-v4/hifzroom_launcher_foreground.png'));
+  assert.ok(packagedIconVerifier.includes('alpha_min != 0 or alpha_max == 0'));
   assert.ok(generator.includes('hifzroom-logo-vertical.png'));
   assert.ok(generator.includes('height * 0.77'));
   assert.ok(generator.includes('scale=0.60'));

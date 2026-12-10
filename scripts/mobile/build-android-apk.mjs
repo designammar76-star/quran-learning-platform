@@ -107,6 +107,15 @@ export async function buildInternalPreviewApk(environment = process.env) {
 
     run(apksigner, ['verify', '--verbose', apkPath], { cwd: repositoryRoot, env: buildEnvironment });
 
+    // Verify launcher resources after Android packaging, not only before Gradle.
+    run('python3', [
+      path.join(repositoryRoot, 'scripts/mobile/verify-android-apk-icons.py'),
+      apkPath,
+    ], {
+      cwd: repositoryRoot,
+      env: buildEnvironment,
+    });
+
     await rm(artifactDirectory, { recursive: true, force: true });
     await mkdir(artifactDirectory, { recursive: true });
     const outputApk = path.join(artifactDirectory, 'hifzroom-internal-preview-arm64.apk');
