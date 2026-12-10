@@ -26,6 +26,7 @@ import {
   Trophy,
   UserRound,
   Users,
+  X,
 } from 'lucide-react-native';
 
 const ICONS = {
@@ -56,6 +57,7 @@ const ICONS = {
   trophy: Trophy,
   user: UserRound,
   users: Users,
+  x: X,
 } as const;
 
 export type AppIconName = keyof typeof ICONS;
