@@ -139,7 +139,7 @@ export default function TeacherHomeScreen() {
           <View pointerEvents="none" style={styles.heroArcOne} />
           <View pointerEvents="none" style={styles.heroArcTwo} />
           <View style={styles.topBar}>
-            <BrandLogo surface="dark" orientation="horizontal" width={150} height={48} />
+            <BrandLogo surface="dark" orientation="horizontal" width={124} height={40} />
             <View style={styles.topActions}>
               <Pressable
                 accessibilityRole="button"
