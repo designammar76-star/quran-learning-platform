@@ -117,7 +117,7 @@ export default function StudentQuranScreen() {
   const [pageJumpValue, setPageJumpValue] = useState('');
   const [pageJumpError, setPageJumpError] = useState(false);
   const [selectedBoundaryVerseKey, setSelectedBoundaryVerseKey] = useState<string | null>(null);
-  const [activeBrowseSection, setActiveBrowseSection] = useState<'juz' | 'hizb' | 'quarter' | 'ruku' | 'manzil'>('juz');
+  const [activeBrowseSection, setActiveBrowseSection] = useState<'juz' | 'hizb' | 'quarter' | 'ruku' | 'manzil' | null>('juz');
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const [readerContentY, setReaderContentY] = useState(0);
   const [ayahListY, setAyahListY] = useState(0);
@@ -412,7 +412,7 @@ export default function StudentQuranScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ expanded: activeBrowseSection === 'juz' }}
                 accessibilityLabel="إظهار أو إخفاء التصفح حسب الجزء"
-                onPress={() => setActiveBrowseSection(activeBrowseSection === 'juz' ? 'hizb' : 'juz')}
+                onPress={() => setActiveBrowseSection(activeBrowseSection === 'juz' ? null : 'juz')}
                 style={styles.juzHeading}
               >
                 <View style={styles.browseHeadingCopy}>
@@ -441,7 +441,7 @@ export default function StudentQuranScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ expanded: activeBrowseSection === 'hizb' }}
                 accessibilityLabel="إظهار أو إخفاء التصفح حسب الحزب"
-                onPress={() => setActiveBrowseSection(activeBrowseSection === 'hizb' ? 'juz' : 'hizb')}
+                onPress={() => setActiveBrowseSection(activeBrowseSection === 'hizb' ? null : 'hizb')}
                 style={styles.juzHeading}
               >
                 <View style={styles.browseHeadingCopy}>
@@ -464,7 +464,7 @@ export default function StudentQuranScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ expanded: activeBrowseSection === 'quarter' }}
                 accessibilityLabel="إظهار أو إخفاء التصفح حسب ربع الحزب"
-                onPress={() => setActiveBrowseSection(activeBrowseSection === 'quarter' ? 'juz' : 'quarter')}
+                onPress={() => setActiveBrowseSection(activeBrowseSection === 'quarter' ? null : 'quarter')}
                 style={styles.juzHeading}
               >
                 <View style={styles.browseHeadingCopy}>
@@ -487,7 +487,7 @@ export default function StudentQuranScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ expanded: activeBrowseSection === 'ruku' }}
                 accessibilityLabel="إظهار أو إخفاء التصفح حسب الركوع"
-                onPress={() => setActiveBrowseSection(activeBrowseSection === 'ruku' ? 'juz' : 'ruku')}
+                onPress={() => setActiveBrowseSection(activeBrowseSection === 'ruku' ? null : 'ruku')}
                 style={styles.juzHeading}
               >
                 <View style={styles.browseHeadingCopy}>
@@ -510,7 +510,7 @@ export default function StudentQuranScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ expanded: activeBrowseSection === 'manzil' }}
                 accessibilityLabel="إظهار أو إخفاء منازل التلاوة"
-                onPress={() => setActiveBrowseSection(activeBrowseSection === 'manzil' ? 'juz' : 'manzil')}
+                onPress={() => setActiveBrowseSection(activeBrowseSection === 'manzil' ? null : 'manzil')}
                 style={styles.juzHeading}
               >
                 <View style={styles.browseHeadingCopy}>
