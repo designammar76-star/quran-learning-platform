@@ -10,8 +10,9 @@ const config = {
   watchFolders: [workspaceRoot],
   resolver: {
     // Resolve every react-native-svg import (including Lucide's peer import)
-    // to the mobile workspace copy. This prevents Metro from loading a second
-    // copy from the repository root and registering native SVG views twice.
+    // to the mobile workspace copy. Disabling hierarchical lookup prevents
+    // Metro from finding a second copy beside the hoisted Lucide package.
+    disableHierarchicalLookup: true,
     extraNodeModules: {
       'react-native-svg': path.join(mobileNodeModules, 'react-native-svg'),
     },

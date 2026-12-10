@@ -202,12 +202,15 @@ test('React Native SVG resolves to one pinned workspace runtime', () => {
 
   assert.equal(rootPackage.overrides?.['react-native-svg'], '15.16.0');
   assert.equal(mobilePackage.dependencies['react-native-svg'], '15.16.0');
-  assert.equal(svgEntries.length, 1, 'react-native-svg must exist at exactly one physical lockfile path');
-  assert.equal(svgEntries[0][1].version, '15.16.0');
+  assert.ok(svgEntries.length >= 1, 'react-native-svg must be present in the lockfile');
+  assert.ok(svgEntries.every(([, entry]) => entry.version === '15.16.0'),
+    'all installed SVG peer locations must use the same pinned version');
+  assert.equal(rootPackage.devDependencies?.['react-native-svg'], '15.16.0');
 });
 
 test('Metro aliases every react-native-svg import to the mobile workspace copy', () => {
   const metro = read('apps/mobile/metro.config.js');
+  assert.match(metro, /disableHierarchicalLookup:\s*true/);
   assert.match(metro, /extraNodeModules/);
   assert.match(metro, /['"]react-native-svg['"]:\s*path\.join\(mobileNodeModules, ['"]react-native-svg['"]\)/);
   assert.match(metro, /nodeModulesPaths/);

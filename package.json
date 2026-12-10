@@ -30,5 +30,8 @@
   },
   "overrides": {
     "react-native-svg": "15.16.0"
+  },
+  "devDependencies": {
+    "react-native-svg": "15.16.0"
   }
 }

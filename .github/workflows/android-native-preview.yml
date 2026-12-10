@@ -24,8 +24,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: hifzroom-source-quality
-  cancel-in-progress: true
+  group: hifzroom-source-quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   source-quality:
