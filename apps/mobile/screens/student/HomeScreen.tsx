@@ -116,11 +116,12 @@ export default function StudentHomeScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.hero}>
-          <View pointerEvents="none" style={styles.heroGlow} />
-          <View pointerEvents="none" style={styles.heroWave} />
-          <View pointerEvents="none" style={styles.heroLeafOne} />
-          <View pointerEvents="none" style={styles.heroLeafTwo} />
+        <ImageBackground
+          source={require('../../assets/illustrations/student/home/student-home-hero.webp')}
+          style={styles.hero}
+          imageStyle={styles.heroBackground}
+          resizeMode="cover"
+        >
 
           <View style={styles.topBar}>
             <BrandLogo surface="dark" orientation="horizontal" width={124} height={40} />
@@ -158,7 +159,7 @@ export default function StudentHomeScreen() {
               <AppIcon name="star" color="#F4D36B" size={19} />
             </View>
           </View>
-        </View>
+        </ImageBackground>
 
         <View style={styles.metricsCard}>
           <Metric name="trophy" label="مرحلة مكتملة" value={preview ? String(preview.completedStages) : "—"} accent={C.gold} />
@@ -259,50 +260,9 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 30,
     overflow: 'hidden',
   },
-  heroGlow: {
-    position: 'absolute',
-    width: 330,
-    height: 270,
-    borderRadius: 180,
-    top: -120,
-    left: -70,
-    backgroundColor: C.bright,
-    opacity: 0.78,
-  },
-  heroWave: {
-    position: 'absolute',
-    width: 420,
-    height: 250,
-    borderRadius: 220,
-    top: -145,
-    right: -125,
-    backgroundColor: C.emerald,
-    opacity: 0.72,
-    transform: [{ rotate: '-18deg' }],
-  },
-  heroLeafOne: {
-    position: 'absolute',
-    width: 34,
-    height: 76,
-    left: 22,
-    bottom: 28,
-    borderTopLeftRadius: 34,
-    borderBottomRightRadius: 34,
-    backgroundColor: '#7DBD75',
-    opacity: 0.55,
-    transform: [{ rotate: '24deg' }],
-  },
-  heroLeafTwo: {
-    position: 'absolute',
-    width: 26,
-    height: 58,
-    left: 53,
-    bottom: 20,
-    borderTopLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    backgroundColor: '#B5D88B',
-    opacity: 0.5,
-    transform: [{ rotate: '48deg' }],
+  heroBackground: {
+    width: '100%',
+    height: '100%',
   },
   topBar: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
   topActions: { flexDirection: 'row', alignItems: 'center', gap: 13 },
