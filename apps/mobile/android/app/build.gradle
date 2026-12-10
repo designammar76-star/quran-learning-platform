@@ -72,6 +72,22 @@ react {
  * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
  */
 def enableProguardInReleaseBuilds = false
+def releaseStoreFile = System.getenv("HIFZROOM_RELEASE_STORE_FILE")
+def releaseStorePassword = System.getenv("HIFZROOM_RELEASE_STORE_PASSWORD")
+def releaseKeyAlias = System.getenv("HIFZROOM_RELEASE_KEY_ALIAS")
+def releaseKeyPassword = System.getenv("HIFZROOM_RELEASE_KEY_PASSWORD")
+def releaseSigningConfigured = [
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+].every { value -> value != null && !value.trim().isEmpty() }
+
+def configuredVersionCode = (System.getenv("HIFZROOM_VERSION_CODE") ?: "1").toInteger()
+def configuredVersionName = System.getenv("HIFZROOM_VERSION_NAME") ?: "1.0"
+if (configuredVersionCode < 1) {
+    throw new GradleException("HIFZROOM_VERSION_CODE must be a positive integer.")
+}
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -106,15 +122,24 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (releaseSigningConfigured) {
+            release {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Never silently sign a release artifact with the development key.
+            if (releaseSigningConfigured) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
@@ -129,5 +154,22 @@ dependencies {
         implementation("com.facebook.react:hermes-android")
     } else {
         implementation jscFlavor
+    }
+}
+
+
+// Release packaging must fail closed when production signing secrets are absent.
+tasks.configureEach { task ->
+    def taskName = task.name.toLowerCase()
+    if (taskName.contains("assemblerelease") || taskName.contains("bundlerelease")) {
+        task.doFirst {
+            if (!releaseSigningConfigured) {
+                throw new GradleException(
+                    "Release signing is not configured. Provide HIFZROOM_RELEASE_STORE_FILE, " +
+                    "HIFZROOM_RELEASE_STORE_PASSWORD, HIFZROOM_RELEASE_KEY_ALIAS, and " +
+                    "HIFZROOM_RELEASE_KEY_PASSWORD through the secure build environment."
+                )
+            }
+        }
     }
 }
