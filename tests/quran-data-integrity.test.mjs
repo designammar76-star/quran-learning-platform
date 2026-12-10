@@ -208,8 +208,8 @@ test('Tanzil hizb-quarter and ruku metadata contain all 240 and 556 ordered boun
 
 test('reader exposes hizb-quarter and ruku navigation using canonical verse boundaries', async () => {
   const reader = await readFile(new URL('../apps/mobile/screens/student/QuranScreen.tsx', import.meta.url), 'utf8');
-  assert.match(reader, /quran-hizb-quarter\\.json/);
-  assert.match(reader, /quran-ruku\\.json/);
+  assert.match(reader, /quran-hizb-quarter\.json/);
+  assert.match(reader, /quran-ruku\.json/);
   assert.match(reader, /التصفح حسب ربع الحزب/);
   assert.match(reader, /التصفح حسب الركوع/);
   assert.match(reader, /onPress=\{\(\) => openReadingBoundary\(item\)\}/);
