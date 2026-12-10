@@ -71,6 +71,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Verify native runtime singleton resolution
+        run: node scripts/mobile/verify-native-runtime.mjs
+
       - name: Apply PostgreSQL migrations
         run: npm run db:migrate
 
