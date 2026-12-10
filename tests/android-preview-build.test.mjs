@@ -29,7 +29,9 @@ test('Android launcher icons are generated from the approved Hifzroom mark befor
   const packagedIconVerifier = read('scripts/mobile/verify-android-apk-icons.py');
   assert.ok(packagedIconVerifier.includes('res/mipmap-anydpi-v26/ic_launcher.xml'));
   assert.ok(packagedIconVerifier.includes('res/drawable-nodpi-v4/hifzroom_launcher_foreground.png'));
-  assert.ok(packagedIconVerifier.includes('alpha_min != 0 or alpha_max == 0'));
+  assert.ok(packagedIconVerifier.includes('white_background=True'));
+  assert.ok(packagedIconVerifier.includes('white_background=False'));
+  assert.ok(packagedIconVerifier.includes('Launcher icon must have a fully opaque white background'));
   assert.ok(generator.includes('hifzroom-logo-vertical.png'));
   assert.ok(generator.includes('height * 0.77'));
   assert.ok(generator.includes('scale=0.60'));
@@ -39,11 +41,14 @@ test('Android launcher icons are generated from the approved Hifzroom mark befor
   assert.ok(generator.includes('mipmap-anydpi-v26'));
   assert.ok(generator.includes('hifzroom_launcher_foreground'));
   assert.ok(generator.includes('drawable_dir.mkdir(parents=True, exist_ok=True)'));
-  assert.ok(generator.includes('Image.new("RGBA", (size, size), (0, 0, 0, 0))'));
-  assert.ok(generator.includes('@android:color/transparent'));
+  assert.ok(generator.includes('Image.new("RGBA", (size, size), (255, 255, 255, 255)'));
+  assert.ok(generator.includes('verify_white_icon_png'));
+  assert.ok(generator.includes('verify_transparent_foreground'));
+  assert.ok(generator.includes('@android:color/white'));
   assert.ok(!generator.includes('#064C40'));
   assert.ok(generator.includes('mark.getchannel("A").getextrema()'));
-  assert.ok(generator.includes('def verify_transparent_png(path):'));
+  assert.ok(generator.includes('def verify_white_icon_png(path):'));
+  assert.ok(generator.includes('def verify_transparent_foreground(path):'));
   assert.ok(generator.includes('alpha_min != 0 or alpha_max == 0'));
   assert.ok(manifest.includes('android:icon="@mipmap/ic_launcher"'));
   assert.ok(manifest.includes('android:roundIcon="@mipmap/ic_launcher_round"'));
