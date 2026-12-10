@@ -11,9 +11,8 @@ const config = {
   watchFolders: [workspaceRoot],
   resolver: {
     // Resolve every react-native-svg import (including Lucide's peer import)
-    // to the workspace-root singleton copy. Disabling hierarchical lookup prevents
-    // Metro from finding a second copy beside the hoisted Lucide package.
-    disableHierarchicalLookup: true,
+    // to the workspace-root singleton copy. Keep Metro's hierarchical lookup
+    // enabled because React Native ships nested packages such as normalize-colors.
     extraNodeModules: {
       'react-native-svg': path.join(workspaceNodeModules, 'react-native-svg'),
     },
