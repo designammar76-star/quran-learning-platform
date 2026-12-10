@@ -7,6 +7,9 @@ const quran = JSON.parse(await readFile(new URL('quran-uthmani.json', dataDirect
 const surahs = JSON.parse(await readFile(new URL('quran-surahs.json', dataDirectory), 'utf8'));
 const pages = JSON.parse(await readFile(new URL('quran-pages.json', dataDirectory), 'utf8'));
 const juzData = JSON.parse(await readFile(new URL('quran-juz.json', dataDirectory), 'utf8'));
+const hizbData = JSON.parse(await readFile(new URL('quran-hizb.json', dataDirectory), 'utf8'));
+const manzilData = JSON.parse(await readFile(new URL('quran-manzil.json', dataDirectory), 'utf8'));
+const sajdaData = JSON.parse(await readFile(new URL('quran-sajda.json', dataDirectory), 'utf8'));
 
 test('Quran corpus contains the complete 114-surah, 6,236-ayah structure', () => {
   assert.equal(surahs.length, 114);
@@ -141,4 +144,39 @@ test('reader maps each selected juz boundary to a valid mushaf page', async () =
   assert.match(reader, /const juzBoundaries = .*quran-juz\.json/);
   assert.match(reader, /targetAyahIndex >= start && targetAyahIndex <= end/);
   assert.match(reader, /setSelectedPageNumber\(targetPage\.page\)/);
+});
+
+
+test('Tanzil hizb, manzil, and sajda metadata have complete valid boundaries', () => {
+  const verseIndexes = new Map(quran.ayahs.map((ayah, index) => [ayah.verse_key, index]));
+  const validateOrdered = (items, label) => {
+    const indexes = items.map((item) => {
+      assert.equal(item.verse_key, `${item.sura}:${item.aya}`);
+      assert.ok(verseIndexes.has(item.verse_key), `unknown ${label} boundary: ${item.verse_key}`);
+      return verseIndexes.get(item.verse_key);
+    });
+    assert.ok(indexes.every((value, index) => index === 0 || value > indexes[index - 1]), `${label} boundaries must be ordered`);
+  };
+
+  assert.equal(hizbData.hizbs.length, 60);
+  assert.deepEqual(hizbData.hizbs.map((item) => item.hizb), Array.from({ length: 60 }, (_, index) => index + 1));
+  assert.equal(hizbData.hizbs[0].verse_key, '1:1');
+  validateOrdered(hizbData.hizbs, 'hizb');
+
+  assert.equal(manzilData.manzils.length, 7);
+  assert.deepEqual(manzilData.manzils.map((item) => item.index), Array.from({ length: 7 }, (_, index) => index + 1));
+  validateOrdered(manzilData.manzils, 'manzil');
+
+  assert.equal(sajdaData.sajdas.length, 15);
+  assert.ok(sajdaData.sajdas.every((item) => ['recommended', 'obligatory'].includes(item.type)));
+  validateOrdered(sajdaData.sajdas, 'sajda');
+});
+
+test('reader exposes verified hizb, manzil, and sajda navigation', async () => {
+  const reader = await readFile(new URL('../apps/mobile/screens/student/QuranScreen.tsx', import.meta.url), 'utf8');
+  assert.match(reader, /quran-hizb\.json/);
+  assert.match(reader, /quran-manzil\.json/);
+  assert.match(reader, /quran-sajda\.json/);
+  assert.match(reader, /openReadingBoundary/);
+  assert.match(reader, /sajdaMarkers\.has\(ayah\.verse_key\)/);
 });
