@@ -48,7 +48,8 @@ test('reader is wired to local Quran data and retains source attribution', async
   assert.match(notice, /Tanzil Quran Text/);
   assert.match(notice, /CC BY 3\.0/);
   assert.match(reader, /const BASMALA_TEXT = quran\.ayahs\[0\]\.text/);
-  assert.match(reader, /selectedSurah\.number !== 1 && selectedSurah\.number !== 9/);
+  assert.match(reader, /const beginsSurah = ayahNumber === 1 && surahNumber !== 1/);
+  assert.match(reader, /surahNumber !== 9/);
 });
 
 test('Madinah Mushaf mapping contains 604 ordered, valid page boundaries', () => {
