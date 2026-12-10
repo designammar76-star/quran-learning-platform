@@ -41,7 +41,8 @@ test('Android launcher icons are generated from the approved Hifzroom mark befor
   assert.ok(generator.includes('mipmap-anydpi-v26'));
   assert.ok(generator.includes('hifzroom_launcher_foreground'));
   assert.ok(generator.includes('drawable_dir.mkdir(parents=True, exist_ok=True)'));
-  assert.ok(generator.includes('Image.new("RGBA", (size, size), (255, 255, 255, 255)'));
+  assert.ok(generator.includes('def compose_icon(mark, size, scale=0.68, background=(255, 255, 255, 255)):'));
+  assert.ok(generator.includes('Image.new("RGBA", (size, size), background)'));
   assert.ok(generator.includes('verify_white_icon_png'));
   assert.ok(generator.includes('verify_transparent_foreground'));
   assert.ok(generator.includes('background=(255, 255, 255, 255)'));

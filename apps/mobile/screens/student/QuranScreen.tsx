@@ -41,6 +41,7 @@ type QuranDataset = {
 
 const surahs = require('../../data/quran-surahs.json') as Surah[];
 const quran = require('../../data/quran-uthmani.json') as QuranDataset;
+const BASMALA_TEXT = quran.ayahs[0].text;
 
 const versesBySurah: Record<number, Ayah[]> = {};
 for (const ayah of quran.ayahs) {
@@ -168,7 +169,7 @@ export default function StudentQuranScreen() {
               </View>
               {selectedSurah.number !== 1 && selectedSurah.number !== 9 ? (
                 <View style={styles.bismillahWrap}>
-                  <Text style={styles.bismillah}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
+                  <Text style={styles.bismillah}>{BASMALA_TEXT}</Text>
                 </View>
               ) : null}
             </View>
