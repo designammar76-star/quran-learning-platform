@@ -43,12 +43,28 @@ const surahs = require('../../data/quran-surahs.json') as Surah[];
 const quran = require('../../data/quran-uthmani.json') as QuranDataset;
 const BASMALA_TEXT = quran.ayahs[0].text;
 
-const versesBySurah: Record<number, Ayah[]> = {};
-for (const ayah of quran.ayahs) {
-  const surahNumber = Number(ayah.verse_key.split(':')[0]);
-  if (!versesBySurah[surahNumber]) versesBySurah[surahNumber] = [];
-  versesBySurah[surahNumber].push(ayah);
-}
+type PageBoundary = { page: number; sura: number; aya: number };
+
+const pageBoundaries = require('../../data/quran-pages.json') as PageBoundary[];
+const ayahIndexByKey = new Map(quran.ayahs.map((ayah, index) => [ayah.verse_key, index]));
+const mushafPages = pageBoundaries.map((boundary, index) => {
+  const startIndex = ayahIndexByKey.get(`${boundary.sura}:${boundary.aya}`);
+  const nextBoundary = pageBoundaries[index + 1];
+  const nextIndex = nextBoundary
+    ? ayahIndexByKey.get(`${nextBoundary.sura}:${nextBoundary.aya}`)
+    : quran.ayahs.length;
+
+  if (startIndex === undefined || nextIndex === undefined || nextIndex <= startIndex) {
+    throw new Error(`Invalid Madinah Mushaf page boundary at page ${boundary.page}`);
+  }
+
+  return {
+    page: boundary.page,
+    startVerseKey: quran.ayahs[startIndex].verse_key,
+    endVerseKey: quran.ayahs[nextIndex - 1].verse_key,
+    ayahs: quran.ayahs.slice(startIndex, nextIndex),
+  };
+});
 
 type SurahFilter = 'all' | RevelationType;
 
@@ -81,6 +97,7 @@ export default function StudentQuranScreen() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<SurahFilter>('all');
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(null);
+  const [selectedPageNumber, setSelectedPageNumber] = useState<number | null>(null);
 
   const selectedSurah = selectedSurahNumber
     ? surahs.find((surah) => surah.number === selectedSurahNumber) ?? null
@@ -101,18 +118,28 @@ export default function StudentQuranScreen() {
   }, [filter, query]);
 
   const openSurah = (number: number) => {
+    const surah = surahs[number - 1];
     setSelectedSurahNumber(number);
+    setSelectedPageNumber(surah.page_start);
   };
 
-  const goToAdjacentSurah = (direction: -1 | 1) => {
-    if (!selectedSurah) return;
-    const nextNumber = selectedSurah.number + direction;
-    if (nextNumber >= 1 && nextNumber <= 114) setSelectedSurahNumber(nextNumber);
+  const selectedPage = selectedPageNumber
+    ? mushafPages[selectedPageNumber - 1] ?? null
+    : null;
+
+  const goToAdjacentPage = (direction: -1 | 1) => {
+    if (!selectedPageNumber) return;
+    const nextPageNumber = selectedPageNumber + direction;
+    if (nextPageNumber < 1 || nextPageNumber > 604) return;
+    const nextPage = mushafPages[nextPageNumber - 1];
+    setSelectedPageNumber(nextPageNumber);
+    setSelectedSurahNumber(Number(nextPage.startVerseKey.split(':')[0]));
   };
 
   const handleBack = () => {
     if (selectedSurah) {
       setSelectedSurahNumber(null);
+      setSelectedPageNumber(null);
       return;
     }
     navigation.navigate('Home');
@@ -146,7 +173,7 @@ export default function StudentQuranScreen() {
             <Text style={styles.heroTitle}>{selectedSurah ? selectedSurah.name_arabic : 'القرآن الكريم'}</Text>
             <Text style={styles.heroSubtitle}>
               {selectedSurah
-                ? `${selectedSurah.name_transliteration} · ${selectedSurah.ayah_count} آية`
+                ? `${selectedSurah.name_transliteration} · صفحة ${toArabicDigits(selectedPageNumber ?? selectedSurah.page_start)}`
                 : 'تصفّح سور القرآن الكريم واقرأ الآيات بالرسم العثماني'}
             </Text>
           </View>
@@ -154,36 +181,48 @@ export default function StudentQuranScreen() {
           <View pointerEvents="none" style={styles.heroArc} />
         </View>
 
-        {selectedSurah ? (
+        {selectedSurah && selectedPage ? (
           <View style={styles.readerContent}>
             <View style={styles.surahBanner}>
               <View style={styles.surahBannerTop}>
                 <View style={styles.surahBadge}>
-                  <Text style={styles.surahBadgeText}>{selectedSurah.number}</Text>
+                  <Text style={styles.surahBadgeText}>{toArabicDigits(selectedPage.page)}</Text>
                 </View>
                 <View style={styles.surahBannerCopy}>
-                  <Text style={styles.surahBannerName}>{selectedSurah.name_arabic}</Text>
+                  <Text style={styles.surahBannerName}>صفحة {toArabicDigits(selectedPage.page)}</Text>
                   <Text style={styles.surahBannerMeta}>
-                    {selectedSurah.revelation_type === 'Meccan' ? 'مكية' : 'مدنية'} · {selectedSurah.ayah_count} آية · الجزء {selectedSurah.juz_start}
+                    من {selectedPage.startVerseKey.replace(':', ' : ')} إلى {selectedPage.endVerseKey.replace(':', ' : ')} · مصحف المدينة
                   </Text>
                 </View>
               </View>
-              {selectedSurah.number !== 1 && selectedSurah.number !== 9 ? (
-                <View style={styles.bismillahWrap}>
-                  <Text style={styles.bismillah}>{BASMALA_TEXT}</Text>
-                </View>
-              ) : null}
             </View>
 
             <View style={styles.ayahList}>
-              {(versesBySurah[selectedSurah.number] ?? []).map((ayah) => {
-                const ayahNumber = Number(ayah.verse_key.split(':')[1]);
+              {selectedPage.ayahs.map((ayah) => {
+                const [surahPart, ayahPart] = ayah.verse_key.split(':');
+                const surahNumber = Number(surahPart);
+                const ayahNumber = Number(ayahPart);
+                const ayahSurah = surahs[surahNumber - 1];
+                const beginsSurah = ayahNumber === 1 && surahNumber !== 1;
                 return (
-                  <View key={ayah.verse_key} style={styles.ayahBlock}>
-                    <Text style={styles.ayahText}>{ayah.text}</Text>
-                    <View style={styles.ayahNumberWrap}>
-                      <View style={styles.ayahNumberRing}>
-                        <Text style={styles.ayahNumber}>{toArabicDigits(ayahNumber)}</Text>
+                  <View key={ayah.verse_key}>
+                    {beginsSurah ? (
+                      <View style={styles.surahPageDivider}>
+                        <Text style={styles.surahPageName}>{ayahSurah.name_arabic}</Text>
+                        <Text style={styles.surahPageMeta}>
+                          {ayahSurah.revelation_type === 'Meccan' ? 'مكية' : 'مدنية'}
+                        </Text>
+                        {surahNumber !== 9 ? (
+                          <Text style={styles.bismillah}>{BASMALA_TEXT}</Text>
+                        ) : null}
+                      </View>
+                    ) : null}
+                    <View style={styles.ayahBlock}>
+                      <Text style={styles.ayahText}>{ayah.text}</Text>
+                      <View style={styles.ayahNumberWrap}>
+                        <View style={styles.ayahNumberRing}>
+                          <Text style={styles.ayahNumber}>{toArabicDigits(ayahNumber)}</Text>
+                        </View>
                       </View>
                     </View>
                   </View>
@@ -194,28 +233,30 @@ export default function StudentQuranScreen() {
             <View style={styles.surahPager}>
               <Pressable
                 accessibilityRole="button"
-                disabled={selectedSurah.number === 114}
-                onPress={() => goToAdjacentSurah(1)}
+                accessibilityLabel="الصفحة التالية"
+                disabled={selectedPage.page === 604}
+                onPress={() => goToAdjacentPage(1)}
                 style={({ pressed }) => [
                   styles.pagerButton,
-                  selectedSurah.number === 114 && styles.pagerDisabled,
+                  selectedPage.page === 604 && styles.pagerDisabled,
                   pressed && styles.pressed,
                 ]}
               >
                 <AppIcon name="chevronLeft" color={COLORS.emerald} size={17} />
-                <Text style={styles.pagerText}>السورة التالية</Text>
+                <Text style={styles.pagerText}>الصفحة التالية</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
-                disabled={selectedSurah.number === 1}
-                onPress={() => goToAdjacentSurah(-1)}
+                accessibilityLabel="الصفحة السابقة"
+                disabled={selectedPage.page === 1}
+                onPress={() => goToAdjacentPage(-1)}
                 style={({ pressed }) => [
                   styles.pagerButton,
-                  selectedSurah.number === 1 && styles.pagerDisabled,
+                  selectedPage.page === 1 && styles.pagerDisabled,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.pagerText}>السورة السابقة</Text>
+                <Text style={styles.pagerText}>الصفحة السابقة</Text>
                 <AppIcon name="chevronLeft" color={COLORS.emerald} size={17} />
               </Pressable>
             </View>
@@ -242,7 +283,7 @@ export default function StudentQuranScreen() {
             <View style={styles.sectionHeading}>
               <View style={styles.sectionCopy}>
                 <Text style={styles.sectionTitle}>فهرس السور</Text>
-                <Text style={styles.sectionSubtitle}>اختر سورة لعرض آياتها كاملة.</Text>
+                <Text style={styles.sectionSubtitle}>اختر سورة لبدء القراءة وفق صفحات مصحف المدينة.</Text>
               </View>
               <AppIcon name="book" color={COLORS.emerald} size={22} />
             </View>
@@ -379,7 +420,7 @@ const styles = StyleSheet.create({
   filterTextActive: { color: COLORS.emerald },
   resultsCount: { color: COLORS.muted, fontSize: 10, fontWeight: '700', marginStart: 'auto' },
   surahGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 10 },
-  surahCard: { width: '48%', minHeight: 127, backgroundColor: COLORS.paper, borderWidth: 1, borderColor: COLORS.border, borderRadius: 18, padding: 12, gap: 5 },
+  surahCard: { width: '47%', minHeight: 127, backgroundColor: COLORS.paper, borderWidth: 1, borderColor: COLORS.border, borderRadius: 18, padding: 12, gap: 5 },
   surahCardTop: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
   surahNumber: { width: 30, height: 30, borderRadius: 11, backgroundColor: COLORS.mint, alignItems: 'center', justifyContent: 'center' },
   surahNumberText: { color: COLORS.emerald, fontSize: 10, fontWeight: '900' },
@@ -397,6 +438,9 @@ const styles = StyleSheet.create({
   surahBannerCopy: { flex: 1, alignItems: 'flex-end', gap: 4 },
   surahBannerName: { color: COLORS.deep, fontSize: 21, fontWeight: '900' },
   surahBannerMeta: { color: COLORS.muted, fontSize: 10, textAlign: 'right' },
+  surahPageDivider: { alignItems: 'center', gap: 5, paddingVertical: 17, borderBottomWidth: 1, borderBottomColor: COLORS.border, marginBottom: 5 },
+  surahPageName: { color: COLORS.deep, fontSize: 22, fontWeight: '900' },
+  surahPageMeta: { color: COLORS.muted, fontSize: 10, fontWeight: '700' },
   bismillahWrap: { borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: 14, alignItems: 'center' },
   bismillah: { color: COLORS.deep, fontSize: 22, lineHeight: 40, fontWeight: '700', textAlign: 'center' },
   ayahList: { backgroundColor: COLORS.paper, borderWidth: 1, borderColor: COLORS.border, borderRadius: 20, paddingHorizontal: 15, paddingVertical: 5 },
