@@ -57,3 +57,13 @@ Required Tanzil notice (retain this notice with every redistributed copy of the 
 - Search normalization, if added later, must be stored separately and must never replace the canonical display text.
 - The application must retain visible attribution to Tanzil and a clickable source link.
 - No translations, tafsir, recitation audio, or tajweed color annotations are included in this data package.
+
+
+## Juz boundaries
+
+- Source: Tanzil Quran metadata, Version 1.0, distributed in the `quran-data.xml` file by the Mushaf-Learning/quran-text dataset.
+- Upstream: https://tanzil.net/docs/quran_metadata
+- License: Creative Commons Attribution 3.0 (CC BY 3.0).
+- The app includes the 30 ordered juz start positions (`sura`, `aya`, and `verse_key`) without modifying Quran ayah text.
+- Juz navigation resolves each canonical start verse to the containing one of the 604 verified Madinah Mushaf pages. The reader opens that page and keeps the verse boundary as the navigation target.
+- The 30 boundaries are validated against the local 6,236-ayah corpus for valid keys, order, and the first and final boundaries.
