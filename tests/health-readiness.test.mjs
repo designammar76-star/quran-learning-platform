@@ -16,6 +16,20 @@ test('API liveness and readiness are separate health contracts', () => {
   assert.match(health, /status: 'ready'/);
 });
 
+test('production API binds to a non-loopback interface by default', () => {
+  const main = read('apps/api/src/main.ts');
+  assert.match(
+    main,
+    /process\.env\.API_HOST\?\.trim\(\)\s*\|\|\s*\(process\.env\.NODE_ENV === 'production' \? '0\.0\.0\.0' : '127\.0\.0\.1'\)/,
+  );
+  assert.match(main, /app\.listen\(port, host\)/);
+});
+
+test('explicit API_HOST configuration overrides the environment default', () => {
+  const main = read('apps/api/src/main.ts');
+  assert.match(main, /process\.env\.API_HOST\?\.trim\(\)\s*\|\|/);
+});
+
 test('production API cannot start without a configured PostgreSQL connection', () => {
   const database = read('apps/api/src/database/database.module.ts');
   assert.match(database, /NODE_ENV === 'production'/);
