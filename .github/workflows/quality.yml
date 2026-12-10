@@ -172,6 +172,13 @@ jobs:
           test -x "$SDK_ROOT/build-tools/37.0.0/apksigner"
           test -d "$SDK_ROOT/ndk/28.2.13676358"
 
+      - name: Install launcher image tooling
+        if: ${{ steps.preview_request.outputs.requested == 'true' && github.ref == 'refs/heads/integration/native-app-account-flow' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes python3-pil
+          python3 -c "from PIL import Image; print('Pillow', Image.__version__ if hasattr(Image, '__version__') else 'available')"
+
       - name: Prepare Android project and preflight toolchain
         if: ${{ steps.preview_request.outputs.requested == 'true' && github.ref == 'refs/heads/integration/native-app-account-flow' }}
         shell: bash
