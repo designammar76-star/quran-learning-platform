@@ -32,6 +32,7 @@ test('Android launcher icons are generated from the approved Hifzroom mark befor
   }
   assert.ok(generator.includes('mipmap-anydpi-v26'));
   assert.ok(generator.includes('hifzroom_launcher_foreground'));
+  assert.ok(generator.includes('drawable_dir.mkdir(parents=True, exist_ok=True)'));
   assert.ok(manifest.includes('android:icon="@mipmap/ic_launcher"'));
   assert.ok(manifest.includes('android:roundIcon="@mipmap/ic_launcher_round"'));
   assert.ok(workflow.includes('sudo apt-get install --yes python3-pil'));
