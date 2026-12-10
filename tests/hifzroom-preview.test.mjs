@@ -35,8 +35,8 @@ test('React is a single deduplicated runtime shared by the mobile workspace and 
 
 test('pull-request CI never pushes lockfile synchronization to a synthetic merge ref', () => {
   const workflow = read('.github/workflows/android-native-preview.yml');
-  assert.match(workflow, /Synchronize npm lockfile for workspace changes\\n\\s+if: github\\.event_name == 'push'/);
-  assert.match(workflow, /HEAD:refs\\/heads\/\$\{GITHUB_REF_NAME\}/);
+  assert.ok(workflow.includes("Synchronize npm lockfile for workspace changes\n        if: github.event_name == 'push'"));
+  assert.ok(workflow.includes('HEAD:refs/heads/${GITHUB_REF_NAME}'));
 });
 
 test('native navigation gates role spaces behind account readiness', () => {
