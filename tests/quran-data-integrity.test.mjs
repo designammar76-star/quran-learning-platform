@@ -104,6 +104,8 @@ test('reader uses the verified page map and supports page navigation', async () 
   assert.match(reader, /quran-pages[.]json/);
   assert.match(reader, /mushafPages/);
   assert.match(reader, /goToAdjacentPage/);
+  assert.match(reader, /٠-٩۰-۹/);
+  assert.match(reader, /\\^\\\\d\{1,3\}\$|\\^\\\\d\{1,3\}\$/);
   assert.match(reader, /الصفحة التالية/);
   assert.match(reader, /الصفحة السابقة/);
   assert.match(notice, /604 ordered page starts/);
