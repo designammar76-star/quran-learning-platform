@@ -44,6 +44,8 @@ test('Android launcher icons are generated from the approved Hifzroom mark befor
   assert.ok(generator.includes('Image.new("RGBA", (size, size), (255, 255, 255, 255)'));
   assert.ok(generator.includes('verify_white_icon_png'));
   assert.ok(generator.includes('verify_transparent_foreground'));
+  assert.ok(generator.includes('background=(255, 255, 255, 255)'));
+  assert.ok(generator.includes('background=(0, 0, 0, 0)'));
   assert.ok(generator.includes('@android:color/white'));
   assert.ok(!generator.includes('#064C40'));
   assert.ok(generator.includes('mark.getchannel("A").getextrema()'));
