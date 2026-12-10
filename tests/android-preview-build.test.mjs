@@ -19,6 +19,22 @@ function previewEnvironment(overrides = {}) {
   };
 }
 
+test('Android launcher icons are generated from the approved Hifzroom mark before packaging', () => {
+  const builder = read('scripts/mobile/build-android-apk.mjs');
+  const generator = read('scripts/mobile/generate-android-icons.py');
+  const manifest = read('apps/mobile/android/app/src/main/AndroidManifest.xml');
+  assert.match(builder, /generate-android-icons\\.py/);
+  assert.match(generator, /hifzroom-logo-vertical\\.png/);
+  assert.match(generator, /height \\* 0\\.77/);
+  for (const density of ['mipmap-mdpi', 'mipmap-hdpi', 'mipmap-xhdpi', 'mipmap-xxhdpi', 'mipmap-xxxhdpi']) {
+    assert.ok(generator.includes(density), 'Missing launcher density: ' + density);
+  }
+  assert.match(generator, /mipmap-anydpi-v26/);
+  assert.match(generator, /hifzroom_launcher_foreground/);
+  assert.match(manifest, /android:icon="@mipmap\\/ic_launcher"/);
+  assert.match(manifest, /android:roundIcon="@mipmap\\/ic_launcher_round"/);
+});
+
 test('internal preview APK requires explicit preview mode and no external services', () => {
   const config = validateInternalPreviewEnvironment(previewEnvironment());
   assert.equal(config.designPreviewEnabled, true);
