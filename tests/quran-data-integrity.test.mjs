@@ -232,3 +232,14 @@ test('reader preserves and visibly highlights the exact selected Quran boundary'
   assert.match(reader, /setSelectedBoundaryAyahY\(event\.nativeEvent\.layout\.y\)/);
   assert.match(reader, /readerContentY \+ ayahListY \+ selectedBoundaryAyahY/);
 });
+
+
+test('large Quran navigation indexes are collapsed and mounted on demand', async () => {
+  const reader = await readFile(new URL('../apps/mobile/screens/student/QuranScreen.tsx', import.meta.url), 'utf8');
+  assert.match(reader, /activeBrowseSection, setActiveBrowseSection/);
+  for (const section of ['juz', 'hizb', 'quarter', 'ruku', 'manzil']) {
+    assert.match(reader, new RegExp(`activeBrowseSection === '${section}'`));
+  }
+  assert.equal((reader.match(/accessibilityState=\{\{ expanded: activeBrowseSection ===/g) ?? []).length, 5);
+  assert.equal((reader.match(/\? <View style=\{styles\.juzGrid\}>/g) ?? []).length, 5);
+});
