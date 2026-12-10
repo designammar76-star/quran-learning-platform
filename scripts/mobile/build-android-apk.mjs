@@ -67,6 +67,10 @@ export async function buildInternalPreviewApk(environment = process.env) {
 
   try {
     await writeFile(mobileRuntimeConfigPath, renderRuntimeConfig(runtimeConfig), 'utf8');
+    run('python3', [path.join(repositoryRoot, 'scripts/mobile/generate-android-icons.py')], {
+      cwd: repositoryRoot,
+      env: buildEnvironment,
+    });
     run('bash', ['gradlew', '--no-daemon', '--stacktrace', 'assembleDebug', '-PreactNativeArchitectures=arm64-v8a'], {
       cwd: androidRoot,
       env: buildEnvironment,
