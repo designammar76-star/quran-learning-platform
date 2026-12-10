@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Generate Hifzroom Android launcher icons from the approved vertical logo mark."""
+"""Generate transparent Hifzroom Android launcher icons from the approved logo mark."""
 from pathlib import Path
-from PIL import Image, ImageColor
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "apps/mobile/assets/brand/light/hifzroom-logo-vertical.png"
 RES = ROOT / "apps/mobile/android/app/src/main/res"
-BACKGROUND = ImageColor.getrgb("#064C40")
 DENSITIES = {
     "mipmap-mdpi": 48,
     "mipmap-hdpi": 72,
@@ -27,8 +26,7 @@ def load_mark():
     # The approved vertical lockup places the standalone brand symbol above
     # the wordmark. Crop only that upper region so launcher text is not tiny.
     symbol_region = image.crop((0, 0, width, round(height * 0.77)))
-    alpha = symbol_region.getchannel("A")
-    bounds = alpha.getbbox()
+    bounds = symbol_region.getchannel("A").getbbox()
     if not bounds:
         raise ValueError("The approved logo symbol has no visible pixels.")
     mark = symbol_region.crop(bounds)
@@ -37,11 +35,15 @@ def load_mark():
         raise ValueError(f"Unexpected logo symbol proportions: {ratio:.3f}")
     if bounds[3] >= round(height * 0.77):
         raise ValueError("Logo crop may include the wordmark; refusing to generate icons.")
+    if mark.getchannel("A").getextrema() == (255, 255):
+        raise ValueError("The approved logo mark has no transparent pixels; refusing to flatten it.")
     return mark
 
 
-def compose_icon(mark, size, background, scale=0.68):
-    canvas = Image.new("RGBA", (size, size), background + (255,) if len(background) == 3 else background)
+def compose_icon(mark, size, scale=0.68):
+    # Keep the launcher canvas transparent. Do not composite a brand-color
+    # background: the source mark's alpha channel must survive packaging.
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     safe_size = round(size * scale)
     fitted = mark.copy()
     fitted.thumbnail((safe_size, safe_size), Image.Resampling.LANCZOS)
@@ -58,38 +60,28 @@ def main():
     for folder, size in DENSITIES.items():
         target = RES / folder
         target.mkdir(parents=True, exist_ok=True)
-        icon = compose_icon(mark, size, BACKGROUND)
+        icon = compose_icon(mark, size)
         icon.save(target / "ic_launcher.png", format="PNG", optimize=True)
         icon.save(target / "ic_launcher_round.png", format="PNG", optimize=True)
 
     # Adaptive icon foreground remains transparent; Android applies its mask.
     drawable_dir = RES / "drawable-nodpi"
     drawable_dir.mkdir(parents=True, exist_ok=True)
-    foreground = compose_icon(mark, 432, (0, 0, 0, 0), scale=0.60)
+    foreground = compose_icon(mark, 432, scale=0.60)
     foreground.save(drawable_dir / "hifzroom_launcher_foreground.png", format="PNG", optimize=True)
 
     adaptive_dir = RES / "mipmap-anydpi-v26"
     adaptive_dir.mkdir(parents=True, exist_ok=True)
     adaptive = '''<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/hifzroom_launcher_background" />
+    <background android:drawable="@android:color/transparent" />
     <foreground android:drawable="@drawable/hifzroom_launcher_foreground" />
 </adaptive-icon>
 '''
     (adaptive_dir / "ic_launcher.xml").write_text(adaptive, encoding="utf-8")
     (adaptive_dir / "ic_launcher_round.xml").write_text(adaptive, encoding="utf-8")
 
-    values = RES / "values"
-    values.mkdir(parents=True, exist_ok=True)
-    (values / "hifzroom_launcher_colors.xml").write_text(
-        '''<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <color name="hifzroom_launcher_background">#064C40</color>
-</resources>
-''',
-        encoding="utf-8",
-    )
-    print("Generated branded Hifzroom launcher icons for all Android densities and adaptive launchers.")
+    print("Generated transparent Hifzroom launcher icons for all Android densities and adaptive launchers.")
 
 
 if __name__ == "__main__":
