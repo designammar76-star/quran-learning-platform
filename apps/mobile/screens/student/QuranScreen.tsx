@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import {
   Linking,
   Pressable,
@@ -116,7 +117,7 @@ export default function StudentQuranScreen() {
   const [pageJumpValue, setPageJumpValue] = useState('');
   const [pageJumpError, setPageJumpError] = useState(false);
   const [selectedBoundaryVerseKey, setSelectedBoundaryVerseKey] = useState<string | null>(null);
-  const scrollViewRef = useRef<ScrollView | null>(null);
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const [readerContentY, setReaderContentY] = useState(0);
   const [ayahListY, setAyahListY] = useState(0);
   const [selectedBoundaryAyahY, setSelectedBoundaryAyahY] = useState<number | null>(null);

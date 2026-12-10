@@ -224,6 +224,8 @@ test('reader preserves and visibly highlights the exact selected Quran boundary'
   assert.match(reader, /موضع البداية المحدد/);
   assert.ok(reader.includes("selectedBoundaryAyah.verse_key.split(':')"));
   assert.match(reader, /setSelectedBoundaryVerseKey\(null\)/);
+  assert.match(reader, /import type \{ ComponentRef \} from 'react'/);
+  assert.match(reader, /useRef<ComponentRef<typeof ScrollView> \| null>\(null\)/);
   assert.match(reader, /scrollViewRef\.current\?\.scrollTo/);
   assert.match(reader, /onLayout=\{\(event\) => setReaderContentY\(event\.nativeEvent\.layout\.y\)\}/);
   assert.match(reader, /onLayout=\{\(event\) => setAyahListY\(event\.nativeEvent\.layout\.y\)\}/);
