@@ -74,6 +74,27 @@ test('Madinah Mushaf mapping contains 604 ordered, valid page boundaries', () =>
 
   assert.equal(indexes[0], 0);
   assert.ok(indexes.every((value, index) => index === 0 || value > indexes[index - 1]));
+
+  // Every page must form one contiguous, non-overlapping slice of the canonical ayah array.
+  assert.equal(indexes.at(-1) < quran.ayahs.length, true);
+  let coveredAyahs = 0;
+  for (let pageIndex = 0; pageIndex < pages.length; pageIndex += 1) {
+    const start = indexes[pageIndex];
+    const end = pageIndex + 1 < indexes.length ? indexes[pageIndex + 1] : quran.ayahs.length;
+    assert.ok(end > start, `page ${pageIndex + 1} must contain at least one ayah`);
+    assert.equal(quran.ayahs[start].verse_key, `${pages[pageIndex].sura}:${pages[pageIndex].aya}`);
+    coveredAyahs += end - start;
+  }
+  assert.equal(coveredAyahs, quran.ayahs.length, 'all canonical ayahs must belong to exactly one page');
+
+  for (const surah of surahs) {
+    const firstAyahIndex = offsets.get(surah.number);
+    const containingPageIndex = indexes.findIndex((start, pageIndex) => {
+      const end = pageIndex + 1 < indexes.length ? indexes[pageIndex + 1] : quran.ayahs.length;
+      return firstAyahIndex >= start && firstAyahIndex < end;
+    });
+    assert.equal(containingPageIndex + 1, surah.page_start, `incorrect starting page for surah ${surah.number}`);
+  }
 });
 
 test('reader uses the verified page map and supports page navigation', async () => {
