@@ -102,6 +102,7 @@ export default function StudentQuranScreen() {
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(null);
   const [selectedPageNumber, setSelectedPageNumber] = useState<number | null>(null);
   const [pageJumpValue, setPageJumpValue] = useState('');
+  const [pageJumpError, setPageJumpError] = useState(false);
 
   const selectedSurah = selectedSurahNumber
     ? surahs.find((surah) => surah.number === selectedSurahNumber) ?? null
@@ -145,7 +146,11 @@ export default function StudentQuranScreen() {
   const handlePageJump = () => {
     const normalized = normalizeSearchDigits(pageJumpValue.trim());
     const targetPage = Number(normalized);
-    if (!Number.isInteger(targetPage) || targetPage < 1 || targetPage > 604) return;
+    if (!Number.isInteger(targetPage) || targetPage < 1 || targetPage > 604) {
+      setPageJumpError(true);
+      return;
+    }
+    setPageJumpError(false);
 
     const target = mushafPages[targetPage - 1];
     if (!target) return;
@@ -216,11 +221,17 @@ export default function StudentQuranScreen() {
             </View>
 
             <View style={styles.pageJumpBar}>
-              <Text style={styles.pageJumpLabel}>انتقال إلى صفحة</Text>
+              <View style={styles.pageJumpLabelWrap}>
+                <Text style={styles.pageJumpLabel}>انتقال إلى صفحة</Text>
+                {pageJumpError ? <Text accessibilityRole="alert" style={styles.pageJumpError}>أدخل رقماً من 1 إلى 604</Text> : null}
+              </View>
               <TextInput
                 accessibilityLabel="رقم الصفحة من 1 إلى 604"
                 value={pageJumpValue}
-                onChangeText={setPageJumpValue}
+                onChangeText={(value) => {
+                  setPageJumpValue(value);
+                  setPageJumpError(false);
+                }}
                 keyboardType="number-pad"
                 maxLength={3}
                 placeholder="رقم الصفحة"
@@ -482,7 +493,9 @@ const styles = StyleSheet.create({
   surahBannerName: { color: COLORS.deep, fontSize: 21, fontWeight: '900' },
   surahBannerMeta: { color: COLORS.muted, fontSize: 10, textAlign: 'right' },
   pageJumpBar: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 11, borderRadius: 16, backgroundColor: COLORS.paper, borderWidth: 1, borderColor: COLORS.border },
+  pageJumpLabelWrap: { flex: 1, gap: 3 },
   pageJumpLabel: { color: COLORS.text, fontSize: 10, fontWeight: '800' },
+  pageJumpError: { color: '#C74747', fontSize: 9, fontWeight: '700' },
   pageJumpInput: { minWidth: 74, minHeight: 40, paddingHorizontal: 8, borderRadius: 11, borderWidth: 1, borderColor: COLORS.border, color: COLORS.deep, fontSize: 13, fontWeight: '900', backgroundColor: '#FAFCFA' },
   pageJumpButton: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 15, borderRadius: 11, backgroundColor: COLORS.emerald },
   pageJumpButtonText: { color: COLORS.white, fontSize: 10, fontWeight: '900' },
