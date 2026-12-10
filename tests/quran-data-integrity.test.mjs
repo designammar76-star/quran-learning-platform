@@ -222,6 +222,6 @@ test('reader preserves and visibly highlights the exact selected Quran boundary'
   assert.match(reader, /setSelectedBoundaryVerseKey\(boundary\.verse_key\)/);
   assert.match(reader, /ayah\.verse_key === selectedBoundaryVerseKey && styles\.ayahBlockTarget/);
   assert.match(reader, /موضع البداية المحدد/);
-  assert.match(reader, /selectedBoundaryAyah\.verse_key\.split\(': '\)/);
+  assert.ok(reader.includes("selectedBoundaryAyah.verse_key.split(':')"));
   assert.match(reader, /setSelectedBoundaryVerseKey\(null\)/);
 });
