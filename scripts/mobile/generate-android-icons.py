@@ -41,9 +41,9 @@ def load_mark():
 
 
 def compose_icon(mark, size, scale=0.68):
-    # Keep the launcher canvas transparent. Do not composite a brand-color
-    # background: the source mark's alpha channel must survive packaging.
-    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    # Android launchers may render transparent legacy icon pixels as black.
+    # Use an explicit white canvas for the complete launcher icon.
+    canvas = Image.new("RGBA", (size, size), (255, 255, 255, 255))
     safe_size = round(size * scale)
     fitted = mark.copy()
     fitted.thumbnail((safe_size, safe_size), Image.Resampling.LANCZOS)
@@ -53,11 +53,22 @@ def compose_icon(mark, size, scale=0.68):
     return canvas
 
 
-def verify_transparent_png(path):
+def verify_white_icon_png(path):
+    image = Image.open(path).convert("RGBA")
+    if image.getchannel("A").getextrema() != (255, 255):
+        raise ValueError(f"Launcher icon background must be fully opaque white: {path}")
+    pixels = image.load()
+    corners = (pixels[0, 0], pixels[image.width - 1, 0],
+               pixels[0, image.height - 1], pixels[image.width - 1, image.height - 1])
+    if any(pixel != (255, 255, 255, 255) for pixel in corners):
+        raise ValueError(f"Launcher icon must have a white background: {path}")
+
+
+def verify_transparent_foreground(path):
     image = Image.open(path).convert("RGBA")
     alpha_min, alpha_max = image.getchannel("A").getextrema()
     if alpha_min != 0 or alpha_max == 0:
-        raise ValueError(f"Launcher icon lost transparency or visible pixels: {path}")
+        raise ValueError(f"Adaptive foreground must retain transparent and visible pixels: {path}")
 
 
 def main():
@@ -70,8 +81,8 @@ def main():
         icon = compose_icon(mark, size)
         icon.save(target / "ic_launcher.png", format="PNG", optimize=True)
         icon.save(target / "ic_launcher_round.png", format="PNG", optimize=True)
-        verify_transparent_png(target / "ic_launcher.png")
-        verify_transparent_png(target / "ic_launcher_round.png")
+        verify_white_icon_png(target / "ic_launcher.png")
+        verify_white_icon_png(target / "ic_launcher_round.png")
 
     # Adaptive icon foreground remains transparent; Android applies its mask.
     drawable_dir = RES / "drawable-nodpi"
@@ -79,20 +90,20 @@ def main():
     foreground = compose_icon(mark, 432, scale=0.60)
     foreground_path = drawable_dir / "hifzroom_launcher_foreground.png"
     foreground.save(foreground_path, format="PNG", optimize=True)
-    verify_transparent_png(foreground_path)
+    verify_transparent_foreground(foreground_path)
 
     adaptive_dir = RES / "mipmap-anydpi-v26"
     adaptive_dir.mkdir(parents=True, exist_ok=True)
     adaptive = '''<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@android:color/transparent" />
+    <background android:drawable="@android:color/white" />
     <foreground android:drawable="@drawable/hifzroom_launcher_foreground" />
 </adaptive-icon>
 '''
     (adaptive_dir / "ic_launcher.xml").write_text(adaptive, encoding="utf-8")
     (adaptive_dir / "ic_launcher_round.xml").write_text(adaptive, encoding="utf-8")
 
-    print("Generated transparent Hifzroom launcher icons for all Android densities and adaptive launchers.")
+    print("Generated white-background Hifzroom launcher icons with a transparent adaptive foreground for all Android densities.")
 
 
 if __name__ == "__main__":
