@@ -85,7 +85,7 @@ jobs:
       - name: Bundle native JavaScript
         run: npm run build:mobile:bundle
 
-      # APK builds are opt-in only. A manual dispatch must check the boolean,
+      # APK builds are opt-in only; packaged launcher PNG alpha is verified before upload. A manual dispatch must check the boolean,
       # or a push commit must contain the explicit [build-internal-preview] marker.
       - name: Resolve internal APK opt-in
         id: preview_request
