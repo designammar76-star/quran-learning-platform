@@ -113,7 +113,7 @@ jobs:
           set -euo pipefail
           test "$GITHUB_REF" = "refs/heads/integration/native-app-account-flow" || \
             test "$GITHUB_REF" = "refs/heads/fix/stability-runtime-icons-release" || {
-            echo "Internal preview APKs may only be built from integration/native-app-account-flow." >&2
+            echo "Internal preview APKs may only be built from integration/native-app-account-flow or fix/stability-runtime-icons-release." >&2
             exit 1
           }
 
