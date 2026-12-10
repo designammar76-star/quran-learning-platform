@@ -105,7 +105,10 @@ test('reader uses the verified page map and supports page navigation', async () 
   assert.match(reader, /mushafPages/);
   assert.match(reader, /goToAdjacentPage/);
   assert.match(reader, /٠-٩۰-۹/);
-  assert.match(reader, /\\\\d\\{1,3\\}/);
+  assert.ok(reader.includes("codePoint >= 0x06f0"));
+  assert.ok(reader.includes("codePoint - 0x06f0"));
+  assert.ok(reader.includes("codePoint - 0x0660"));
+  assert.ok(reader.includes("/^\\\\d{1,3}$/"));
   assert.match(reader, /الصفحة التالية/);
   assert.match(reader, /الصفحة السابقة/);
   assert.match(notice, /604 ordered page starts/);
