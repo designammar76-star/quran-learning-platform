@@ -79,7 +79,7 @@ test('reader uses the verified page map and supports page navigation', async () 
   const reader = await readFile(new URL('../apps/mobile/screens/student/QuranScreen.tsx', import.meta.url), 'utf8');
   const notice = await readFile(new URL('../apps/mobile/data/QURAN-DATA-SOURCES.md', import.meta.url), 'utf8');
 
-  assert.match(reader, /quran-pages\\.json/);
+  assert.match(reader, /quran-pages[.]json/);
   assert.match(reader, /mushafPages/);
   assert.match(reader, /goToAdjacentPage/);
   assert.match(reader, /الصفحة التالية/);
