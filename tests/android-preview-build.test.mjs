@@ -38,6 +38,8 @@ test('Android launcher icons are generated from the approved Hifzroom mark befor
   assert.ok(generator.includes('@android:color/transparent'));
   assert.ok(!generator.includes('#064C40'));
   assert.ok(generator.includes('mark.getchannel("A").getextrema()'));
+  assert.ok(generator.includes('def verify_transparent_png(path):'));
+  assert.ok(generator.includes('alpha_min != 0 or alpha_max == 0'));
   assert.ok(manifest.includes('android:icon="@mipmap/ic_launcher"'));
   assert.ok(manifest.includes('android:roundIcon="@mipmap/ic_launcher_round"'));
   assert.ok(workflow.includes('sudo apt-get install --yes python3-pil'));
@@ -225,4 +227,12 @@ test('Android release packaging never falls back to the debug signing key', () =
   assert.doesNotMatch(gradle, /release\s*\{[^}]*signingConfig signingConfigs\.debug/s);
   assert.match(gradle, /versionCode configuredVersionCode/);
   assert.match(gradle, /versionName configuredVersionName/);
+});
+
+
+test('internal preview APK permits the dedicated stability branch only', () => {
+  const config = validateInternalPreviewEnvironment(previewEnvironment({
+    GITHUB_REF: 'refs/heads/fix/stability-runtime-icons-release',
+  }));
+  assert.equal(config.designPreviewEnabled, true);
 });

@@ -53,6 +53,13 @@ def compose_icon(mark, size, scale=0.68):
     return canvas
 
 
+def verify_transparent_png(path):
+    image = Image.open(path).convert("RGBA")
+    alpha_min, alpha_max = image.getchannel("A").getextrema()
+    if alpha_min != 0 or alpha_max == 0:
+        raise ValueError(f"Launcher icon lost transparency or visible pixels: {path}")
+
+
 def main():
     mark = load_mark()
 
@@ -63,12 +70,16 @@ def main():
         icon = compose_icon(mark, size)
         icon.save(target / "ic_launcher.png", format="PNG", optimize=True)
         icon.save(target / "ic_launcher_round.png", format="PNG", optimize=True)
+        verify_transparent_png(target / "ic_launcher.png")
+        verify_transparent_png(target / "ic_launcher_round.png")
 
     # Adaptive icon foreground remains transparent; Android applies its mask.
     drawable_dir = RES / "drawable-nodpi"
     drawable_dir.mkdir(parents=True, exist_ok=True)
     foreground = compose_icon(mark, 432, scale=0.60)
-    foreground.save(drawable_dir / "hifzroom_launcher_foreground.png", format="PNG", optimize=True)
+    foreground_path = drawable_dir / "hifzroom_launcher_foreground.png"
+    foreground.save(foreground_path, format="PNG", optimize=True)
+    verify_transparent_png(foreground_path)
 
     adaptive_dir = RES / "mipmap-anydpi-v26"
     adaptive_dir.mkdir(parents=True, exist_ok=True)

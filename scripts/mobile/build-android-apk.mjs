@@ -42,8 +42,12 @@ export function validateInternalPreviewEnvironment(environment = process.env) {
   if (runtimeConfig.supabaseUrl || runtimeConfig.supabasePublishableKey || runtimeConfig.apiUrl) {
     throw new Error('Internal design-preview APK must not contain external service configuration.');
   }
-  if (environment.GITHUB_REF && environment.GITHUB_REF !== 'refs/heads/integration/native-app-account-flow') {
-    throw new Error('Internal preview APK can only be built from integration/native-app-account-flow.');
+  const allowedRefs = new Set([
+    'refs/heads/integration/native-app-account-flow',
+    'refs/heads/fix/stability-runtime-icons-release',
+  ]);
+  if (environment.GITHUB_REF && !allowedRefs.has(environment.GITHUB_REF)) {
+    throw new Error('Internal preview APK can only be built from approved native integration branches.');
   }
   return runtimeConfig;
 }
