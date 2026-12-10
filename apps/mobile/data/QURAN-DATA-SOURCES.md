@@ -1,0 +1,51 @@
+# Quran content sources and licensing
+
+## Arabic Quran text
+
+- Source edition: Tanzil Quran Text, Uthmani, Hafs narration, Version 1.1.
+- Upstream source: https://tanzil.net
+- Upstream license: Creative Commons Attribution 3.0 (CC BY 3.0).
+- Updates: https://tanzil.net/updates/
+- Source dataset snapshot: https://github.com/Abdelrhman1326/Quran-DB
+- The source dataset identifies Tanzil as the text source and reports a letter-level cross-check against Quran.com API v4 for all 6,236 ayahs with zero differing consonantal skeletons.
+- The source snapshot stores the basmala as Al-Fatiha 1:1 and separates the repeated basmala heading from ayah 1 in surahs 2–8 and 10–114. The reader displays that heading separately; it does not append it to the stored ayah text.
+
+Required Tanzil notice (retain this notice with every redistributed copy of the text):
+
+> Tanzil Quran Text (Uthmani, Version 1.1)
+>
+> Copyright (C) 2007-2021 Tanzil Project
+>
+> License: Creative Commons Attribution 3.0
+>
+> This copy of the Quran text is carefully produced, highly verified and continuously monitored by a group of specialists in Tanzil Project.
+>
+> TERMS OF USE:
+> - Permission is granted to copy and distribute verbatim copies of this text, but CHANGING IT IS NOT ALLOWED.
+> - This Quran text can be used in any website or application, provided that its source (Tanzil Project) is clearly indicated, and a link is made to https://tanzil.net to enable users to keep track of changes.
+> - This copyright notice shall be included in all verbatim copies of the text, and shall be reproduced appropriately in all files derived from or containing substantial portion of this text.
+>
+> Please check updates at: https://tanzil.net/updates/
+
+## Surah metadata
+
+- Source: Tanzil Quran metadata, distributed through the Mushaf-Learning/quran-text metadata snapshot.
+- Upstream: https://tanzil.net/docs/quran_metadata
+- License: Creative Commons Attribution 3.0 (CC BY 3.0).
+- Metadata is used for Arabic names, surah number, ayah count, revelation type/order, ruku count, and start positions.
+
+## Integrity checks performed before importing
+
+- 114 surahs.
+- 6,236 ayahs.
+- Per-surah ayah counts match the metadata for all 114 surahs.
+- 6,236 unique verse keys.
+- No empty ayah text.
+- The upstream Quran-DB cross-check report states: 6,236 ayahs compared; zero differences in consonantal skeleton against Quran.com API v4.
+
+## Display policy
+
+- Quran ayah text is read-only content. Do not normalize, spell-correct, retype, or otherwise mutate it.
+- Search normalization, if added later, must be stored separately and must never replace the canonical display text.
+- The application must retain visible attribution to Tanzil and a clickable source link.
+- No translations, tafsir, recitation audio, or tajweed color annotations are included in this data package.
