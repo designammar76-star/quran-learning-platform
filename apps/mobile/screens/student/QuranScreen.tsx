@@ -63,6 +63,7 @@ function normalizeSearchDigits(value: string): string {
 }
 
 const COLORS = {
+  white: '#FFFFFF',
   deep: '#064C40',
   emerald: '#087C68',
   bright: '#20A88A',
