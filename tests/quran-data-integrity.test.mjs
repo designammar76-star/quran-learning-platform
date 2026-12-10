@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const dataDirectory = new URL('../apps/mobile/data/', import.meta.url);
+const quran = JSON.parse(await readFile(new URL('quran-uthmani.json', dataDirectory), 'utf8'));
+const surahs = JSON.parse(await readFile(new URL('quran-surahs.json', dataDirectory), 'utf8'));
+
+test('Quran corpus contains the complete 114-surah, 6,236-ayah structure', () => {
+  assert.equal(surahs.length, 114);
+  assert.equal(quran.ayahs.length, 6236);
+  assert.equal(surahs.reduce((total, surah) => total + surah.ayah_count, 0), 6236);
+  assert.deepEqual(surahs.map((surah) => surah.number), Array.from({ length: 114 }, (_, index) => index + 1));
+});
+
+test('every surah has its canonical ayah count and every verse key is unique', () => {
+  const counts = new Map();
+  const verseKeys = new Set();
+
+  for (const ayah of quran.ayahs) {
+    assert.match(ayah.verse_key, /^\d{1,3}:\d{1,3}$/);
+    assert.equal(typeof ayah.text, 'string');
+    assert.ok(ayah.text.trim().length > 0);
+    assert.ok(!verseKeys.has(ayah.verse_key), `duplicate verse key: ${ayah.verse_key}`);
+    verseKeys.add(ayah.verse_key);
+
+    const surahNumber = Number(ayah.verse_key.split(':')[0]);
+    counts.set(surahNumber, (counts.get(surahNumber) ?? 0) + 1);
+  }
+
+  for (const surah of surahs) {
+    assert.equal(counts.get(surah.number), surah.ayah_count, `wrong ayah count for surah ${surah.number}`);
+  }
+
+  assert.equal(verseKeys.size, 6236);
+  assert.equal(quran.ayahs[0].verse_key, '1:1');
+  assert.equal(quran.ayahs.at(-1).verse_key, '114:6');
+});
+
+test('reader is wired to local Quran data and retains source attribution', async () => {
+  const reader = await readFile(new URL('../apps/mobile/screens/student/QuranScreen.tsx', import.meta.url), 'utf8');
+  const notice = await readFile(new URL('../apps/mobile/data/QURAN-DATA-SOURCES.md', import.meta.url), 'utf8');
+
+  assert.match(reader, /quran-uthmani\.json/);
+  assert.match(reader, /quran-surahs\.json/);
+  assert.match(reader, /https:\/\/tanzil\.net/);
+  assert.match(notice, /Tanzil Quran Text/);
+  assert.match(notice, /CC BY 3\.0/);
+});
