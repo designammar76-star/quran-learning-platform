@@ -251,7 +251,6 @@ export class TalentReviewsService {
     }
 
     return this.database.transaction(async tx => {
-      const teacher = await this.resolveVerifiedTeacher(tx, subject);
       const requests = await tx.query<{
         id: string; status: string; assigned_teacher_id: string | null; version: number;
       }>([
@@ -265,6 +264,8 @@ export class TalentReviewsService {
           message: 'The talent review request was not found.',
         });
       }
+      // Keep lock order consistent with admin assignment: request first, then teacher profile.
+      const teacher = await this.resolveVerifiedTeacher(tx, subject);
       if (request.assigned_teacher_id !== teacher.id) {
         throw new ForbiddenException({
           code: 'TALENT_REVIEW_NOT_ASSIGNED_TO_TEACHER',
