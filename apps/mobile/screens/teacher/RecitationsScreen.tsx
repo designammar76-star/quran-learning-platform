@@ -1,281 +1,194 @@
-import { useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { TeacherTabParamList } from '../../navigation/types';
 import { AppIcon } from '../../components/app-icon';
-import {
-  PreviewCard,
-  PreviewPage,
-  PreviewPill,
-  PreviewRow,
-  PreviewSection,
-} from '../../components/preview-ui';
+import { PreviewCard, PreviewEmptyState, PreviewPage, PreviewPill, PreviewSection } from '../../components/preview-ui';
+import { useAuth } from '../../src/auth/auth-provider';
+import { fetchAssignedTalentReviews, submitTalentReviewAssessment } from '../../src/api/talent-reviews';
+import type { TalentReviewRequest } from '../../src/api/talent-reviews';
 
-type CriterionKey = 'accuracy' | 'clarity' | 'performance' | 'etiquette';
+type Criterion = 'accuracy' | 'clarity' | 'performance' | 'etiquette';
 type Decision = 'technically_approved' | 'needs_resubmission' | 'technically_rejected';
-type GateValue = 'pass' | 'fail' | null;
-
-const criteria: { key: CriterionKey; label: string; max: number; description: string }[] = [
-  { key: 'accuracy', label: 'صحة التلاوة والضبط', max: 40, description: 'سلامة القراءة والضبط العام للآيات.' },
-  { key: 'clarity', label: 'وضوح التسجيل وثباته', max: 20, description: 'وضوح الصوت وخلوه من التشويش المؤثر.' },
-  { key: 'performance', label: 'حسن الأداء وجمال الصوت', max: 25, description: 'جودة الأداء دون تقديم جمال الصوت على صحة التلاوة.' },
-  { key: 'etiquette', label: 'آداب التلاوة', max: 15, description: 'الالتزام بآداب التلاوة والوقار.' },
-];
-
-const initialScores: Record<CriterionKey, number> = {
-  accuracy: 0,
-  clarity: 0,
-  performance: 0,
-  etiquette: 0,
+type Gate = 'pass' | 'fail' | null;
+const criteria: { key: Criterion; label: string; description: string }[] = [
+  { key: 'accuracy', label: 'صحة التلاوة والضبط', description: 'سلامة القراءة والضبط العام للآيات.' },
+  { key: 'clarity', label: 'وضوح التسجيل وثباته', description: 'وضوح الصوت وخلوه من التشويش المؤثر.' },
+  { key: 'performance', label: 'حسن الأداء وجمال الصوت', description: 'جودة الأداء دون تقديم جمال الصوت على صحة التلاوة.' },
+  { key: 'etiquette', label: 'آداب التلاوة', description: 'الالتزام بآداب التلاوة والوقار.' },
 };
-
-const queue = [
-  { id: 'request-01', student: 'طالب تجريبي ١', surah: 'الفاتحة', submitted: 'طلب توضيحي · لا يحتوي على ملف صوتي' },
-  { id: 'request-02', student: 'طالب تجريبي ٢', surah: 'الناس', submitted: 'طلب توضيحي · لا يحتوي على ملف صوتي' },
-];
-
 const decisionLabels: Record<Decision, string> = {
-  technically_approved: 'قبول فني',
-  needs_resubmission: 'طلب تحسين / إعادة',
-  technically_rejected: 'رفض مسبب',
+  technically_approved: 'قبول فني', needs_resubmission: 'طلب تحسين / إعادة', technically_rejected: 'رفض مسبب',
 };
 
 export default function TeacherRecitationsScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<TeacherTabParamList>>();
-  const [selectedId, setSelectedId] = useState(queue[0].id);
-  const [scores, setScores] = useState<Record<CriterionKey, number>>(initialScores);
-  const [makharij, setMakharij] = useState<GateValue>(null);
-  const [tajweed, setTajweed] = useState<GateValue>(null);
+  const { session } = useAuth();
+  const token = session?.access_token;
+  const [requests, setRequests] = useState<TalentReviewRequest[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [scores, setScores] = useState<Record<Criterion, number>>({ accuracy: 0, clarity: 0, performance: 0, etiquette: 0 });
+  const [makharij, setMakharij] = useState<Gate>(null);
+  const [tajweed, setTajweed] = useState<Gate>(null);
   const [feedback, setFeedback] = useState('');
-  const [savedDecision, setSavedDecision] = useState<Decision | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const selected = useMemo(() => queue.find((item) => item.id === selectedId) ?? queue[0], [selectedId]);
-  const total = criteria.reduce((sum, criterion) => sum + scores[criterion.key], 0);
+  const refresh = useCallback(async () => {
+    if (!token) { setRequests([]); setLoading(false); return; }
+    setError(null);
+    try {
+      const rows = await fetchAssignedTalentReviews(token);
+      setRequests(rows);
+      setSelectedId(current => rows.some(row => row.id === current) ? current : rows[0]?.id ?? null);
+    } catch { setError('تعذر تحميل الطلبات المسندة. تحقق من الاتصال ثم أعد المحاولة.'); }
+    finally { setLoading(false); }
+  }, [token]);
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const selected = useMemo(() => requests.find(item => item.id === selectedId) ?? null, [requests, selectedId]);
   const gatesComplete = makharij !== null && tajweed !== null;
-  const eligible = total >= 60 && makharij === 'pass' && tajweed === 'pass';
-  const feedbackRequired = feedback.trim().length >= 8;
-
-  const chooseRequest = (id: string) => {
-    setSelectedId(id);
-    setScores(initialScores);
-    setMakharij(null);
-    setTajweed(null);
-    setFeedback('');
-    setSavedDecision(null);
+  const canApprove = makharij === 'pass' && tajweed === 'pass';
+  const resetForm = () => {
+    setScores({ accuracy: 0, clarity: 0, performance: 0, etiquette: 0 });
+    setMakharij(null); setTajweed(null); setFeedback('');
   };
+  const chooseRequest = (id: string) => { setSelectedId(id); resetForm(); };
 
-  const updateScore = (key: CriterionKey, delta: number, max: number) => {
-    setScores((current) => ({
-      ...current,
-      [key]: Math.max(0, Math.min(max, current[key] + delta)),
-    }));
-    setSavedDecision(null);
-  };
-
-  const saveDecision = (decision: Decision) => {
-    if (!gatesComplete) {
-      Alert.alert('استكمال التقييم', 'يجب تسجيل نتيجة سلامة المخارج وأساسيات التجويد أولاً.');
-      return;
+  const saveDecision = async (decision: Decision) => {
+    if (!token || !selected || saving) return;
+    if (!gatesComplete) { Alert.alert('استكمال التقييم', 'سجّل نتيجة المخارج والتجويد أولاً.'); return; }
+    if (decision === 'technically_approved' && !canApprove) {
+      Alert.alert('لا يمكن اعتماد القبول الفني', 'يشترط اجتياز بوابتي المخارج والتجويد معاً.'); return;
     }
-    if (decision === 'technically_approved' && !eligible) {
-      Alert.alert('لا يمكن اعتماد القبول الفني', 'يشترط بلوغ ٦٠٪ واجتياز بوابتي المخارج والتجويد معاً.');
-      return;
-    }
-    if (!feedbackRequired) {
-      Alert.alert('أضف ملاحظات تعليمية', 'اكتب ملاحظة واضحة لا تقل عن ٨ أحرف قبل اعتماد القرار.');
-      return;
-    }
-    setSavedDecision(decision);
-    Alert.alert('حُفظ القرار محلياً', 'هذه معاينة تفاعلية فقط؛ لم يُرسل القرار إلى خادم ولم يُحفظ في حساب حقيقي.');
+    if (!feedback.trim()) { Alert.alert('أضف ملاحظات تعليمية', 'الملاحظات مطلوبة قبل إرسال القرار.'); return; }
+    setSaving(true);
+    try {
+      await submitTalentReviewAssessment(token, selected.id, {
+        scores, gates: { makharij, tajweed }, feedback: feedback.trim(),
+        decision, expectedVersion: selected.version,
+      });
+      Alert.alert('تم حفظ التقييم', 'سُجل القرار الفني في الخادم. النشر العام مسار مستقل.');
+      resetForm();
+      await refresh();
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      Alert.alert('تعذر حفظ التقييم',
+        code === 'TALENT_REVIEW_STALE_OR_NOT_ASSESSABLE' || code === 'TALENT_REVIEW_ASSESSMENT_CONFLICT'
+          ? 'تغير الطلب أو تمت مراجعته. حدّث القائمة قبل المتابعة.'
+          : 'لم يُحفظ القرار. تحقق من صلاحية الإسناد والاتصال ثم أعد المحاولة.');
+      await refresh();
+    } finally { setSaving(false); }
   };
 
   return (
-    <PreviewPage
-      role="teacher"
-      title="مركز التسميع والتقييم"
-      subtitle="مراجعة يدوية منظمة مع بوابات قبول مستقلة."
-      onBack={() => navigation.navigate('Home')}
-    >
+    <PreviewPage role="teacher" title="مركز التسميع والتقييم" subtitle="طلبات مسندة إليك وتقييم يدوي محفوظ على الخادم."
+      onBack={() => navigation.navigate('Home')}>
       <PreviewCard tone="cream">
-        <View style={styles.noticeHeading}>
-          <AppIcon name="mic" color="#A77B24" size={23} />
-          <Text style={styles.noticeTitle}>التسجيل الصوتي غير مفعّل</Text>
-        </View>
-        <Text style={styles.noticeBody}>هذه بيئة معاينة محلية ببيانات افتراضية. لا توجد ملفات صوتية أو تسجيل أو تشغيل أو تنزيل أو رفع إلى خادم. سيبقى ذلك معطلاً حتى تجهيز التخزين الآمن وصلاحيات الوصول والاحتفاظ والحذف.</Text>
+        <View style={styles.noticeHeading}><AppIcon name="mic" color="#A77B24" size={22} /><Text style={styles.noticeTitle}>ملفات الصوت غير مفعّلة</Text></View>
+        <Text style={styles.noticeBody}>هذه المرحلة تعرض بيانات الطلبات وتتيح توثيق التقييم الفني فقط. لا يوجد رفع أو تشغيل أو تنزيل أو تخزين للتسجيلات حتى استكمال ضوابط حماية الصوت والخصوصية.</Text>
       </PreviewCard>
-
-      <PreviewSection title="طابور المراجعة" subtitle="طلبات توضيحية فقط، وليست طلبات طلاب حقيقيين." trailing="٢ طلب">
-        {queue.map((item) => (
-          <Pressable
-            key={item.id}
-            accessibilityRole="button"
-            accessibilityState={{ selected: selectedId === item.id }}
-            onPress={() => chooseRequest(item.id)}
-            style={({ pressed }) => [styles.queueItem, selectedId === item.id && styles.queueItemSelected, pressed && styles.pressed]}
-          >
-            <View style={styles.queueIcon}><AppIcon name="mic" color="#087C68" size={20} /></View>
-            <View style={styles.queueCopy}>
-              <Text style={styles.student}>{item.student}</Text>
-              <Text style={styles.surah}>سورة {item.surah}</Text>
-              <Text style={styles.queueMeta}>{item.submitted}</Text>
-            </View>
-            <PreviewPill label={savedDecision && selectedId === item.id ? decisionLabels[savedDecision] : 'بانتظار المراجعة'} tone={savedDecision && selectedId === item.id ? 'green' : 'muted'} />
-          </Pressable>
-        ))}
+      <PreviewSection title="الطلبات المسندة" subtitle="تعرض هذه القائمة الطلبات المسندة إلى حساب المعلم الحالي فقط." trailing={String(requests.length)}>
+        {loading ? <ActivityIndicator color="#087C68" /> : null}
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {!loading && requests.length === 0 ? <PreviewEmptyState icon="book" title="لا توجد طلبات مسندة" body="ستظهر هنا الطلبات التي تسندها الإدارة إلى حسابك." /> : null}
+        {requests.map(item => <Pressable key={item.id} onPress={() => chooseRequest(item.id)}
+          accessibilityRole="button" accessibilityState={{ selected: selectedId === item.id }}
+          style={[styles.queueItem, selectedId === item.id && styles.queueSelected]}>
+          <View style={styles.queueIcon}><AppIcon name="fileText" color="#087C68" size={19} /></View>
+          <View style={styles.queueCopy}>
+            <Text style={styles.queueTitle}>طلب مراجعة · {item.id.slice(0, 8)}</Text>
+            <Text style={styles.queueMeta}>الفئة العمرية: {item.ageBand ?? 'غير محددة'} · الإصدار {item.version}</Text>
+          </View>
+          <PreviewPill label="بانتظار التقييم" tone="muted" />
+        </Pressable>)}
+        <Pressable accessibilityRole="button" onPress={() => { setLoading(true); void refresh(); }} style={styles.refreshButton}>
+          <AppIcon name="refreshCw" color="#087C68" size={15} /><Text style={styles.refreshText}>تحديث القائمة</Text>
+        </Pressable>
       </PreviewSection>
-
-      <PreviewSection title="نموذج التقييم اليدوي" subtitle="الدرجات والقرار هنا محليان ولا يمثلان تقييماً فعلياً.">
+      {selected ? <PreviewSection title="نموذج التقييم اليدوي" subtitle="لا يوجد مجموع نهائي أو عتبة رقمية معتمدة حالياً.">
         <PreviewCard>
-          <View style={styles.reviewHeader}>
-            <View style={styles.sessionCopy}>
-              <Text style={styles.student}>{selected.student}</Text>
-              <Text style={styles.surah}>سورة {selected.surah} · طلب تجريبي</Text>
+          <Text style={styles.selectedTitle}>طلب {selected.id}</Text>
+          <Text style={styles.helper}>أدخل درجة مستقلة لكل معيار من ٠ إلى ١٠٠. لا تُجمع الدرجات ولا يُشتق منها قرار آلي.</Text>
+          {criteria.map(item => <View key={item.key} style={styles.criterion}>
+            <View style={styles.criterionTop}><Text style={styles.score}>{scores[item.key]} / 100</Text><Text style={styles.criterionTitle}>{item.label}</Text></View>
+            <Text style={styles.helper}>{item.description}</Text>
+            <View style={styles.stepper}>
+              <Pressable accessibilityRole="button" accessibilityLabel={'زيادة ' + item.label} onPress={() => setScores(current => ({ ...current, [item.key]: Math.min(100, current[item.key] + 5) }))} style={styles.stepButton}><Text style={styles.stepText}>+</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={'إنقاص ' + item.label} onPress={() => setScores(current => ({ ...current, [item.key]: Math.max(0, current[item.key] - 5) }))} style={styles.stepButton}><Text style={styles.stepText}>−</Text></Pressable>
             </View>
-            <PreviewPill label="لا يوجد صوت للمراجعة" tone="gold" />
-          </View>
-
-          <View style={styles.totalPanel}>
-            <Text style={styles.totalLabel}>المجموع الرقمي</Text>
-            <Text style={styles.totalValue}>{total} / 100</Text>
-            <View style={styles.totalTrack}><View style={[styles.totalFill, { width: total + '%' }]} /></View>
-            <Text style={styles.totalHint}>{total >= 60 ? 'تجاوز الحد الرقمي الأدنى' : 'المطلوب ٦٠ نقطة على الأقل'}</Text>
-          </View>
-
-          <Text style={styles.formTitle}>عناصر العلامة (١٠٠ نقطة)</Text>
-          {criteria.map((criterion) => (
-            <View key={criterion.key} style={styles.criterion}>
-              <View style={styles.criterionTop}>
-                <Text style={styles.scoreText}>{scores[criterion.key]} / {criterion.max}</Text>
-                <Text style={styles.criterionTitle}>{criterion.label}</Text>
-              </View>
-              <Text style={styles.criterionDescription}>{criterion.description}</Text>
-              <View style={styles.stepper}>
-                <Pressable accessibilityRole="button" accessibilityLabel={'زيادة درجة ' + criterion.label} onPress={() => updateScore(criterion.key, 5, criterion.max)} style={styles.stepButton}><Text style={styles.stepText}>+</Text></Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={'إنقاص درجة ' + criterion.label} onPress={() => updateScore(criterion.key, -5, criterion.max)} style={styles.stepButton}><Text style={styles.stepText}>−</Text></Pressable>
-                <Text style={styles.stepHint}>تغيير بمقدار ٥ نقاط</Text>
-              </View>
-            </View>
-          ))}
-
+          </View>)}
           <View style={styles.gateBlock}>
-            <Text style={styles.formTitle}>بوابتا القبول الإلزاميتان</Text>
-            <GateSelector title="سلامة مخارج الحروف" value={makharij} onChange={(value) => { setMakharij(value); setSavedDecision(null); }} />
-            <GateSelector title="صحة أساسيات التجويد" value={tajweed} onChange={(value) => { setTajweed(value); setSavedDecision(null); }} />
-            <Text style={styles.gateHint}>لا تعوّض العلامة الرقمية عن الإخفاق في أي بوابة إلزامية.</Text>
+            <Text style={styles.criterionTitle}>البوابتان الإلزاميتان</Text>
+            <GateSelector title="سلامة مخارج الحروف" value={makharij} onChange={setMakharij} />
+            <GateSelector title="صحة أساسيات التجويد" value={tajweed} onChange={setTajweed} />
+            <Text style={styles.helper}>لا يمكن اختيار القبول الفني إذا لم تجتز التلاوة البوابتين.</Text>
           </View>
-
-          <View style={styles.decisionBlock}>
-            <Text style={styles.formTitle}>ملاحظات المعلم</Text>
-            <TextInput
-              accessibilityLabel="ملاحظات التقييم"
-              value={feedback}
-              onChangeText={(value) => { setFeedback(value); setSavedDecision(null); }}
-              placeholder="اكتب ملاحظات تعليمية واضحة..."
-              placeholderTextColor="#92A099"
-              multiline
-              textAlign="right"
-              style={styles.feedbackInput}
-            />
-            <Text style={styles.gateHint}>الملاحظات مطلوبة قبل اعتماد أي قرار.</Text>
-            <Text style={styles.formTitle}>القرار البشري النهائي</Text>
-            <DecisionButton label="قبول فني" tone="green" disabled={!eligible || !gatesComplete || !feedbackRequired} onPress={() => saveDecision('technically_approved')} />
-            <DecisionButton label="طلب تحسين / إعادة التسجيل" tone="gold" disabled={!gatesComplete || !feedbackRequired} onPress={() => saveDecision('needs_resubmission')} />
-            <DecisionButton label="رفض مسبب" tone="red" disabled={!gatesComplete || !feedbackRequired} onPress={() => saveDecision('technically_rejected')} />
-            {savedDecision ? (
-              <View style={styles.savedNotice}>
-                <PreviewPill label="تم اعتماد القرار في المعاينة" tone="green" />
-                <Text style={styles.savedText}>{decisionLabels[savedDecision]} · {total}/100</Text>
-              </View>
-            ) : null}
-          </View>
+          <Text style={styles.criterionTitle}>ملاحظات المعلم</Text>
+          <TextInput value={feedback} onChangeText={setFeedback} multiline textAlign="right" accessibilityLabel="ملاحظات التقييم"
+            placeholder="اكتب ملاحظات تعليمية واضحة..." placeholderTextColor="#92A099" style={styles.feedback} maxLength={2000} />
+          <DecisionButton label={decisionLabels.technically_approved} disabled={!gatesComplete || !canApprove || !feedback.trim() || saving} onPress={() => void saveDecision('technically_approved')} />
+          <DecisionButton label={decisionLabels.needs_resubmission} disabled={!gatesComplete || !feedback.trim() || saving} onPress={() => void saveDecision('needs_resubmission')} tone="gold" />
+          <DecisionButton label={decisionLabels.technically_rejected} disabled={!gatesComplete || !feedback.trim() || saving} onPress={() => void saveDecision('technically_rejected')} tone="red" />
+          {saving ? <ActivityIndicator color="#087C68" /> : null}
         </PreviewCard>
-      </PreviewSection>
-
-      <PreviewSection title="قواعد سير العمل">
-        <PreviewCard tone="mint">
-          <PreviewRow label="القبول الفني" value="٦٠٪ + اجتياز البوابتين" icon="shield" />
-          <PreviewRow label="قرار المعلم" value="يدوي مع ملاحظات" icon="check" />
-          <PreviewRow label="النشر العام" value="مرحلة مستقلة لاحقة" />
-          <Text style={styles.ruleText}>لا تُشترط موافقة ولي الأمر لقبول الطلب أو بدء التقييم الفني أو إدراجه في طابور المراجعة. ولا يعني القبول الفني السماح بالنشر العام.</Text>
-        </PreviewCard>
-      </PreviewSection>
+      </PreviewSection> : null}
     </PreviewPage>
   );
 }
 
-function GateSelector({ title, value, onChange }: { title: string; value: GateValue; onChange: (value: GateValue) => void }) {
-  return (
-    <View style={styles.gateRow}>
-      <Text style={styles.gateTitle}>{title}</Text>
-      <View style={styles.gateActions}>
-        <Pressable accessibilityRole="button" accessibilityState={{ selected: value === 'pass' }} onPress={() => onChange('pass')} style={[styles.gateButton, value === 'pass' && styles.gatePass]}><Text style={[styles.gateButtonText, value === 'pass' && styles.gateSelectedText]}>اجتاز</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityState={{ selected: value === 'fail' }} onPress={() => onChange('fail')} style={[styles.gateButton, value === 'fail' && styles.gateFail]}><Text style={[styles.gateButtonText, value === 'fail' && styles.gateSelectedText]}>لم يجتز</Text></Pressable>
-      </View>
-    </View>
-  );
+function GateSelector({ title, value, onChange }: { title: string; value: Gate; onChange: (value: Gate) => void }) {
+  return <View style={styles.gateRow}><Text style={styles.gateTitle}>{title}</Text><View style={styles.gateActions}>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: value === 'pass' }} onPress={() => onChange('pass')} style={[styles.gateButton, value === 'pass' && styles.gatePass]}><Text style={[styles.gateText, value === 'pass' && styles.gateSelected]}>اجتاز</Text></Pressable>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: value === 'fail' }} onPress={() => onChange('fail')} style={[styles.gateButton, value === 'fail' && styles.gateFail]}><Text style={[styles.gateText, value === 'fail' && styles.gateSelected]}>لم يجتز</Text></Pressable>
+  </View></View>;
 }
-
-function DecisionButton({ label, tone, disabled, onPress }: { label: string; tone: 'green' | 'gold' | 'red'; disabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.decisionButton, tone === 'green' && styles.decisionGreen, tone === 'gold' && styles.decisionGold, tone === 'red' && styles.decisionRed, disabled && styles.decisionDisabled]}>
-      <Text style={[styles.decisionText, tone === 'gold' && styles.decisionGoldText, tone === 'red' && styles.decisionRedText, disabled && styles.decisionDisabledText]}>{label}</Text>
-    </Pressable>
-  );
+function DecisionButton({ label, disabled, onPress, tone = 'green' }: { label: string; disabled: boolean; onPress: () => void; tone?: 'green' | 'gold' | 'red' }) {
+  return <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+    style={[styles.decision, tone === 'green' && styles.decisionGreen, tone === 'gold' && styles.decisionGold, tone === 'red' && styles.decisionRed, disabled && styles.disabled]}>
+    <Text style={[styles.decisionText, tone !== 'green' && styles.secondaryDecision, disabled && styles.disabledText]}>{label}</Text>
+  </Pressable>;
 }
-
 const styles = StyleSheet.create({
   noticeHeading: { flexDirection: 'row-reverse', alignItems: 'center', gap: 9 },
-  noticeTitle: { color: '#76591D', fontSize: 13, fontWeight: '900', textAlign: 'right' },
+  noticeTitle: { color: '#76591D', fontSize: 13, fontWeight: '900' },
   noticeBody: { color: '#6F623F', fontSize: 10, lineHeight: 19, textAlign: 'right' },
-  queueItem: { minHeight: 76, backgroundColor: '#FFFFFF', borderColor: '#E2ECE7', borderWidth: 1, borderRadius: 17, padding: 11, flexDirection: 'row-reverse', alignItems: 'center', gap: 9 },
-  queueItemSelected: { borderColor: '#087C68', backgroundColor: '#F0F8F4' },
-  queueIcon: { width: 39, height: 39, borderRadius: 13, backgroundColor: '#EAF5F1', alignItems: 'center', justifyContent: 'center' },
-  queueCopy: { flex: 1, alignItems: 'flex-end', gap: 3 },
-  queueMeta: { color: '#87958E', fontSize: 8, textAlign: 'right' },
-  reviewHeader: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  sessionCopy: { flex: 1, alignItems: 'flex-end', gap: 4 },
-  student: { color: '#173A32', fontSize: 12, fontWeight: '900' },
-  surah: { color: '#75847E', fontSize: 9 },
-  totalPanel: { backgroundColor: '#F0F8F4', borderRadius: 15, padding: 13, gap: 6 },
-  totalLabel: { color: '#64756F', fontSize: 10, textAlign: 'right' },
-  totalValue: { color: '#064C40', fontSize: 24, fontWeight: '900', textAlign: 'right' },
-  totalTrack: { height: 8, borderRadius: 8, backgroundColor: '#DCEBE3', overflow: 'hidden' },
-  totalFill: { height: '100%', backgroundColor: '#087C68', borderRadius: 8 },
-  totalHint: { color: '#64756F', fontSize: 9, textAlign: 'right' },
-  formTitle: { color: '#173A32', fontSize: 12, fontWeight: '900', textAlign: 'right' },
-  criterion: { borderBottomWidth: 1, borderBottomColor: '#EEF2EF', paddingVertical: 8, gap: 5 },
+  error: { color: '#A34D43', fontSize: 11, textAlign: 'right' },
+  queueItem: { minHeight: 70, flexDirection: 'row-reverse', alignItems: 'center', gap: 9, padding: 11, borderWidth: 1, borderColor: '#E2ECE7', borderRadius: 15 },
+  queueSelected: { borderColor: '#087C68', backgroundColor: '#F0F8F4' },
+  queueIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#EAF5F1', alignItems: 'center', justifyContent: 'center' },
+  queueCopy: { flex: 1, alignItems: 'flex-end', gap: 4 },
+  queueTitle: { color: '#173A32', fontSize: 11, fontWeight: '900' },
+  queueMeta: { color: '#75847E', fontSize: 9, textAlign: 'right' },
+  refreshButton: { minHeight: 39, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: '#EAF5F1', borderRadius: 12 },
+  refreshText: { color: '#087C68', fontSize: 10, fontWeight: '800' },
+  selectedTitle: { color: '#173A32', fontSize: 12, fontWeight: '900', textAlign: 'right' },
+  helper: { color: '#75847E', fontSize: 9, lineHeight: 16, textAlign: 'right' },
+  criterion: { borderBottomWidth: 1, borderBottomColor: '#EEF2EF', paddingVertical: 9, gap: 6 },
   criterionTop: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
-  criterionTitle: { color: '#173A32', fontSize: 11, fontWeight: '800' },
-  criterionDescription: { color: '#75847E', fontSize: 9, textAlign: 'right' },
-  scoreText: { color: '#087C68', fontSize: 11, fontWeight: '900' },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  criterionTitle: { color: '#173A32', fontSize: 11, fontWeight: '900', textAlign: 'right' },
+  score: { color: '#087C68', fontSize: 11, fontWeight: '900' },
+  stepper: { flexDirection: 'row', gap: 8 },
   stepButton: { width: 34, height: 32, borderRadius: 10, backgroundColor: '#EAF5F1', alignItems: 'center', justifyContent: 'center' },
   stepText: { color: '#087C68', fontSize: 18, fontWeight: '900' },
-  stepHint: { color: '#87958E', fontSize: 9 },
-  gateBlock: { backgroundColor: '#FFFCF4', borderWidth: 1, borderColor: '#EEE4C9', borderRadius: 14, padding: 11, gap: 10 },
+  gateBlock: { backgroundColor: '#FFFCF4', borderColor: '#EEE4C9', borderWidth: 1, borderRadius: 14, padding: 11, gap: 10 },
   gateRow: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  gateTitle: { color: '#173A32', fontSize: 10, fontWeight: '800', flex: 1, textAlign: 'right' },
+  gateTitle: { flex: 1, color: '#173A32', fontSize: 10, fontWeight: '800', textAlign: 'right' },
   gateActions: { flexDirection: 'row', gap: 6 },
   gateButton: { borderWidth: 1, borderColor: '#DDE7E1', borderRadius: 9, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: '#FFFFFF' },
   gatePass: { backgroundColor: '#087C68', borderColor: '#087C68' },
   gateFail: { backgroundColor: '#A34D43', borderColor: '#A34D43' },
-  gateButtonText: { color: '#64756F', fontSize: 9, fontWeight: '800' },
-  gateSelectedText: { color: '#FFFFFF' },
-  gateHint: { color: '#75847E', fontSize: 9, lineHeight: 16, textAlign: 'right' },
-  decisionBlock: { gap: 9 },
-  feedbackInput: { minHeight: 86, borderWidth: 1, borderColor: '#DDE7E1', borderRadius: 13, padding: 11, color: '#173A32', fontSize: 11, textAlignVertical: 'top', backgroundColor: '#FFFFFF' },
-  decisionButton: { minHeight: 43, borderRadius: 13, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  gateText: { color: '#64756F', fontSize: 9, fontWeight: '800' },
+  gateSelected: { color: '#FFFFFF' },
+  feedback: { minHeight: 86, borderWidth: 1, borderColor: '#DDE7E1', borderRadius: 13, padding: 11, color: '#173A32', fontSize: 11, textAlignVertical: 'top', backgroundColor: '#FFFFFF' },
+  decision: { minHeight: 43, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   decisionGreen: { backgroundColor: '#087C68', borderColor: '#087C68' },
   decisionGold: { backgroundColor: '#FFF6DF', borderColor: '#EEDDAF' },
   decisionRed: { backgroundColor: '#FCEDEB', borderColor: '#EED1CD' },
-  decisionDisabled: { backgroundColor: '#EEF1EF', borderColor: '#E4E9E6' },
   decisionText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
-  decisionGoldText: { color: '#8F6A22' },
-  decisionRedText: { color: '#A34D43' },
-  decisionDisabledText: { color: '#9AA59F' },
-  savedNotice: { alignItems: 'flex-end', gap: 5, backgroundColor: '#F0F8F4', borderRadius: 12, padding: 10 },
-  savedText: { color: '#087C68', fontSize: 10, fontWeight: '800' },
-  ruleText: { color: '#64756F', fontSize: 10, lineHeight: 18, textAlign: 'right' },
-  pressed: { opacity: 0.75 },
+  secondaryDecision: { color: '#8F6A22' },
+  disabled: { backgroundColor: '#EEF1EF', borderColor: '#E4E9E6' },
+  disabledText: { color: '#9AA59F' },
 });
