@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service';
 import type { DatabaseTransaction } from '../../database/database.service';
 
@@ -50,7 +50,7 @@ export class TalentReviewsService {
 
   async listUnassignedRequests(adminSubject: string, limit = 50) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
-      throw new ConflictException({ code: 'INVALID_TALENT_REVIEW_PAGE_SIZE', message: 'Page size must be between 1 and 100.' });
+      throw new BadRequestException({ code: 'INVALID_TALENT_REVIEW_PAGE_SIZE', message: 'Page size must be between 1 and 100.' });
     }
     return this.database.transaction(async tx => {
       await this.resolveAdmin(tx, adminSubject);
@@ -119,6 +119,100 @@ export class TalentReviewsService {
         id: r.id, status: r.status, submittedAt: r.submitted_at,
         version: r.version, ageBand: r.age_band, createdAt: r.created_at,
       })) };
+    });
+  }
+
+  async submitTeacherAssessment(
+    subject: string,
+    requestId: string,
+    expectedVersion: number,
+    assessment: {
+      scores: { accuracy: number; clarity: number; performance: number; etiquette: number };
+      gates: { makharij: 'pass' | 'fail'; tajweed: 'pass' | 'fail' };
+      feedback: string;
+      decision: 'technically_approved' | 'needs_resubmission' | 'technically_rejected';
+    },
+  ) {
+    if (assessment.decision === 'technically_approved' &&
+        (assessment.gates.makharij !== 'pass' || assessment.gates.tajweed !== 'pass')) {
+      throw new BadRequestException({
+        code: 'TALENT_REVIEW_GATES_NOT_PASSED',
+        message: 'Technical approval requires both makharij and tajweed gates to pass.',
+      });
+    }
+    const feedback = assessment.feedback.trim();
+    if (!feedback || feedback.length > 2000) {
+      throw new BadRequestException({
+        code: 'INVALID_TALENT_REVIEW_FEEDBACK',
+        message: 'Feedback must contain between 1 and 2000 characters.',
+      });
+    }
+
+    return this.database.transaction(async tx => {
+      const teacher = await this.resolveVerifiedTeacher(tx, subject);
+      const requests = await tx.query<{
+        id: string; status: string; assigned_teacher_id: string | null; version: number;
+      }>([
+        'SELECT id::text AS id, status, assigned_teacher_id::text AS assigned_teacher_id, version',
+        'FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE',
+      ].join(' '), [requestId]);
+      const request = requests[0];
+      if (!request) {
+        throw new NotFoundException({
+          code: 'TALENT_REVIEW_NOT_FOUND',
+          message: 'The talent review request was not found.',
+        });
+      }
+      if (request.assigned_teacher_id !== teacher.id) {
+        throw new ForbiddenException({
+          code: 'TALENT_REVIEW_NOT_ASSIGNED_TO_TEACHER',
+          message: 'A teacher can assess only a request currently assigned to them.',
+        });
+      }
+      if (request.status !== 'assigned' || request.version !== expectedVersion) {
+        throw new ConflictException({
+          code: 'TALENT_REVIEW_STALE_OR_NOT_ASSESSABLE',
+          message: 'The request changed or is no longer awaiting this assessment.',
+        });
+      }
+
+      await tx.query("SELECT set_config('app.actor_id', $1, true)", [teacher.id]);
+      const inserted = await tx.query<{
+        id: string; request_version: number; decision: string; created_at: Date;
+      }>([
+        'INSERT INTO talent_review_assessments (',
+        'request_id, teacher_id, request_version, accuracy_score, clarity_score,',
+        'performance_score, etiquette_score, makharij_gate, tajweed_gate, feedback, decision',
+        ') VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11)',
+        'RETURNING id::text AS id, request_version, decision, created_at',
+      ].join(' '), [
+        requestId, teacher.id, expectedVersion,
+        assessment.scores.accuracy, assessment.scores.clarity,
+        assessment.scores.performance, assessment.scores.etiquette,
+        assessment.gates.makharij, assessment.gates.tajweed,
+        feedback, assessment.decision,
+      ]);
+      const updated = await tx.query<{ id: string; status: string; version: number; updated_at: Date }>([
+        'UPDATE talent_review_requests SET status = $2',
+        'WHERE id = $1::uuid AND assigned_teacher_id = $3::uuid AND status = \'assigned\' AND version = $4',
+        'RETURNING id::text AS id, status, version, updated_at',
+      ].join(' '), [requestId, assessment.decision, teacher.id, expectedVersion]);
+      if (!updated[0]) {
+        throw new ConflictException({
+          code: 'TALENT_REVIEW_ASSESSMENT_CONFLICT',
+          message: 'The request changed while the assessment was being recorded.',
+        });
+      }
+      return {
+        id: inserted[0].id,
+        requestId,
+        requestVersion: inserted[0].request_version,
+        decision: inserted[0].decision,
+        status: updated[0].status,
+        version: updated[0].version,
+        createdAt: inserted[0].created_at,
+        updatedAt: updated[0].updated_at,
+      };
     });
   }
 
