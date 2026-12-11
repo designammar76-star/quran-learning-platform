@@ -61,6 +61,7 @@ test('reading progress parser restores a validated record without changing its v
     new Date('2026-12-11T08:30:00.000Z'),
   );
 
+  assert.ok(record, 'the validator must accept three-digit surah numbers');
   assert.deepEqual(parseReadingProgressRecord(JSON.stringify(record)), record);
 });
 
