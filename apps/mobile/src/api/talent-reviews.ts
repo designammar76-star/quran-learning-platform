@@ -152,5 +152,5 @@ export async function fetchAdminTeacherReviewCandidates(token: string): Promise<
  });
 }
 export async function reviewAdminTeacherAccount(token: string, teacherId: string, input: {decision:'approved'|'rejected'; evidenceReference?:string; privateNotes?:string}): Promise<{teacherId:string;accountStatus:'active'|'suspended';verificationStatus:'approved'|'rejected'}> {
- return request('/admin/teachers/'+encodeURIComponent(teacherId)+'/review',token,'POST',input);
+ return request('/admin/teachers/' + encodeURIComponent(teacherId) + '/review', token, 'POST', input);
 }

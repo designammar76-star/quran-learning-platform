@@ -59,6 +59,7 @@ export default function AdminTalentReviewsScreen() {
   const [events, setEvents] = useState<TalentReviewEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [teacherCandidates, setTeacherCandidates] = useState<AdminTeacherReviewCandidate[]>([]);
+  const [teacherReviewError, setTeacherReviewError] = useState<string | null>(null);
   const [evidenceReference, setEvidenceReference] = useState('');
   const [privateNotes, setPrivateNotes] = useState('');
   const [reviewingTeacherId, setReviewingTeacherId] = useState<string | null>(null);
@@ -78,8 +79,10 @@ export default function AdminTalentReviewsScreen() {
     }
     setError(null);
     try {
-      const [queue, verifiedTeachers, assigned, candidates] = await Promise.all([fetchAdminTalentReviewQueue(token),fetchVerifiedTalentReviewTeachers(token),fetchAdminAssignedTalentReviews(token),fetchAdminTeacherReviewCandidates(token)]);
-      setRequests(queue); setAssignedRequests(assigned); setTeachers(verifiedTeachers); setTeacherCandidates(candidates);
+      const [queue, verifiedTeachers, assigned] = await Promise.all([fetchAdminTalentReviewQueue(token),fetchVerifiedTalentReviewTeachers(token),fetchAdminAssignedTalentReviews(token)]);
+      setRequests(queue); setAssignedRequests(assigned); setTeachers(verifiedTeachers);
+      try { setTeacherCandidates(await fetchAdminTeacherReviewCandidates(token)); setTeacherReviewError(null); }
+      catch { setTeacherCandidates([]); setTeacherReviewError('مراجعة حسابات المعلمين غير متاحة حالياً. تحقق من إعدادات تفعيل مراجعة الحسابات.'); }
       setSelectedRequestId(current => [...queue,...assigned].some(item => item.id === current) ? current : queue[0]?.id ?? assigned[0]?.id ?? null);
       setSelectedTeacherId(current => verifiedTeachers.some(item => item.id === current) ? current : verifiedTeachers[0]?.id ?? null);
     } catch {
@@ -209,6 +212,7 @@ export default function AdminTalentReviewsScreen() {
         </View>
 
         <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>مراجعة حسابات المعلمين</Text><Text style={styles.sectionMeta}>{teacherCandidates.length} طلب قيد المراجعة</Text></View>
+        {teacherReviewError ? <View style={styles.errorCard}><Text style={styles.errorText}>{teacherReviewError}</Text></View> : null}
         {teacherCandidates.map(candidate=><View key={candidate.id} style={styles.accountCard}><View style={styles.accountHeader}><View style={styles.accountStatus}><Text style={styles.accountStatusText}>{candidate.verificationStatus==='rejected'?'مرفوض سابقاً':candidate.accountStatus==='suspended'?'معلّق':'بانتظار المراجعة'}</Text></View><View style={styles.accountCopy}><Text style={styles.teacherName}>{candidate.displayName}</Text><Text style={styles.teacherMeta}>تاريخ التسجيل: {formatDate(candidate.createdAt)}</Text></View></View><Text style={styles.accountHint}>لا تُعرض مستندات الهوية أو بيانات الاتصال في هذه القائمة.</Text><View style={styles.reviewActions}><Pressable accessibilityRole="button" disabled={reviewingTeacherId!==null} onPress={()=>confirmTeacherReview(candidate,'rejected')} style={[styles.rejectButton,reviewingTeacherId!==null&&styles.assignDisabled]}><Text style={styles.rejectText}>رفض وتعليق</Text></Pressable><Pressable accessibilityRole="button" disabled={reviewingTeacherId!==null} onPress={()=>confirmTeacherReview(candidate,'approved')} style={[styles.approveButton,reviewingTeacherId!==null&&styles.assignDisabled]}><Text style={styles.approveText}>اعتماد وتنشيط</Text></Pressable></View></View>)}
         {teacherCandidates.length>0?<View style={styles.formCard}><Text style={styles.sectionTitle}>بيانات قرار التحقق</Text><Text style={styles.inputLabel}>مرجع التحقق الخارجي (إلزامي عند الاعتماد)</Text><TextInput value={evidenceReference} onChangeText={setEvidenceReference} placeholder="teacher-review-2026-001" autoCapitalize="none" style={styles.textInput} maxLength={160}/><Text style={styles.inputLabel}>ملاحظات إدارية خاصة (اختياري)</Text><TextInput value={privateNotes} onChangeText={setPrivateNotes} placeholder="ملاحظات لا تظهر للمعلم" multiline style={[styles.textInput,styles.notesInput]} maxLength={1000}/></View>:null}
         <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>طابور الطلبات</Text>
@@ -289,9 +293,9 @@ export default function AdminTalentReviewsScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: !selectedRequest || !selectedTeacher || assigning }}
-          disabled={!selectedRequest || !selectedTeacher || assigning}
+          disabled={!selectedRequest || !selectedTeacher || assigning || (selectedRequest.status === 'assigned' && selectedRequest.assignedTeacherId === selectedTeacher.id)}
           onPress={confirmAssignment}
-          style={[styles.assignButton, (!selectedRequest || !selectedTeacher || assigning) && styles.assignDisabled]}
+          style={[styles.assignButton, (!selectedRequest || !selectedTeacher || assigning || (selectedRequest.status === 'assigned' && selectedRequest.assignedTeacherId === selectedTeacher.id)) && styles.assignDisabled]}
         >
           {assigning ? <ActivityIndicator color={COLORS.white} /> : <AppIcon name="checkCircle" color={COLORS.white} size={18} />}
           <Text style={styles.assignText}>{assigning?'جارٍ الحفظ...':selectedRequest?.status==='assigned'?'تأكيد تغيير المعلم':'تأكيد إسناد الطلب'}</Text>

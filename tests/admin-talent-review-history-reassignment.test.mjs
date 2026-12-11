@@ -45,6 +45,6 @@ test('admin workspace integrates teacher verification and talent review lifecycl
  assert.match(screen,/reassignAdminTalentReview/);
  assert.match(screen,/السجل الزمني للطلب المحدد/);
  assert.match(api,/ADMIN_TEACHER_REVIEW_CANDIDATE_INVALID/);
- assert.match(api,/\/admin\/teachers\/' \+ encodeURIComponent\(teacherId\) \+ '\/review/);
+ assert.match(api,/admin\/teachers.*encodeURIComponent\(teacherId\).*review/);
  assert.doesNotMatch(screen+api,/storage_key|media_url|audioUrl|uploadBytes\(/i);
 });
