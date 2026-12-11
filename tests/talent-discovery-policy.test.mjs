@@ -50,4 +50,10 @@ test('teacher review preview enforces score bounds, mandatory gates, and manual 
   assert.match(teacher, /setSavedDecision\(decision\)/);
   assert.match(teacher, /لا توجد ملفات صوتية أو تسجيل أو تشغيل أو تنزيل أو رفع إلى خادم/);
   assert.doesNotMatch(teacher, /fetch\(|supabase\.|uploadBytes\(/);
+  const student = await read('../apps/mobile/screens/student/TalentDiscoveryScreen.tsx');
+  assert.match(student, /تقرير مراجعة توضيحي/);
+  assert.match(student, /٧٤ \/ ١٠٠/);
+  assert.match(student, /هذا مثال افتراضي فقط/);
+  assert.match(student, /تجاوز ٦٠ نقطة لا يعني القبول الفني/);
+
 });
