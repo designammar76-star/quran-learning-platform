@@ -35,13 +35,13 @@ export default function TeacherRecitationsScreen() {
         <Text style={styles.noticeBody}>هذه الصفحة تعرض تخطيطاً تجريبياً للجلسات فقط. لا توجد ملفات صوتية أو تسجيل أو تشغيل أو تنزيل، إلى أن تُعتمد سياسة الخصوصية والتخزين والاحتفاظ.</Text>
       </PreviewCard>
 
-      <PreviewSection title="مراجعة مواهب التلاوة" subtitle="القبول والنشر لا يتمان إلا بقرار يدوي من معلم مختص.">
+      <PreviewSection title="مراجعة مواهب التلاوة" subtitle="القبول الفني قرار يدوي من معلم مختص.">
         <PreviewCard tone="mint">
           <View style={styles.noticeHeading}>
             <AppIcon name="sparkles" color="#087C68" size={22} />
             <Text style={styles.noticeTitle}>قائمة مراجعة المواهب</Text>
           </View>
-          <Text style={styles.noticeBody}>ستظهر هنا التسجيلات الخاصة التي أرسلها الطلاب بعد موافقة ولي الأمر، ثم تُسند إلى معلم مختص.</Text>
+          <Text style={styles.noticeBody}>ستظهر هنا التسجيلات التي أرسلها الطلاب للمراجعة. لا تُشترط موافقة ولي الأمر لقبول الطلب أو بدء التقييم الفني؛ وتظل التسجيلات خاصة ولا تُنشر تلقائياً.</Text>
           <View style={styles.sessionTop}>
             <PreviewPill label="نموذج توضيحي فقط" tone="muted" />
             <View style={styles.sessionCopy}>
@@ -54,7 +54,7 @@ export default function TeacherRecitationsScreen() {
             <Text style={styles.reviewRuleTitle}>بوابة القبول الإلزامية</Text>
             <Text style={styles.reviewRuleBody}>٦٠٪ على الأقل، مع سلامة المخارج وصحة أساسيات التجويد. لا يمكن تجاوز الشرطين الإلزاميين بالنتيجة الرقمية.</Text>
           </View>
-          <Text style={styles.reviewRuleBody}>يسجل المعلم درجته وملاحظاته، ثم يختار يدوياً: قبول للنشر، طلب إعادة التسجيل/التدريب، أو رفض مسبب.</Text>
+          <Text style={styles.reviewRuleBody}>يسجل المعلم درجته وملاحظاته، ثم يختار يدوياً: قبول فني، طلب إعادة التسجيل/التدريب، أو رفض مسبب.</Text>
         </PreviewCard>
       </PreviewSection>
 

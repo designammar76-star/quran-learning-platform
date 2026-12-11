@@ -21,9 +21,9 @@ const COLORS = {
 };
 
 const stages = [
-  { number: '١', title: 'تسجيل التلاوة', description: 'يسجل الطالب المقطع المطلوب بعد تفعيل التسجيل وموافقة ولي الأمر.' },
-  { number: '٢', title: 'مراجعة المعلم', description: 'يفحص معلم مختص المخارج وأساسيات التجويد وجمال الأداء.' },
-  { number: '٣', title: 'قرار القبول', description: 'لا يُقبل المقطع إلا بعد اجتياز الشروط الإلزامية وموافقة المعلم.' },
+  { number: '١', title: 'إرسال التلاوة', description: 'يرفع الطالب المقطع للمراجعة بعد الاطلاع على سياسة الخصوصية، ولا تُشترط موافقة ولي الأمر لقبول الطلب أو بدء التقييم الفني.' },
+  { number: '٢', title: 'مراجعة المعلم', description: 'يستمع معلم مختص إلى التسجيل ويقيّم المخارج وأساسيات التجويد وجودة الأداء.' },
+  { number: '٣', title: 'قرار فني يدوي', description: 'يصدر المعلم قرار القبول أو طلب التحسين أو الرفض مع ملاحظات واضحة.' },
 ];
 
 export default function TalentDiscoveryScreen() {
@@ -33,7 +33,7 @@ export default function TalentDiscoveryScreen() {
     <PreviewPage
       role="student"
       title="اكتشاف المواهب"
-      subtitle="مساحة آمنة نحتفي فيها بإتقانك وجمال تلاوتك."
+      subtitle="مساحة نحتفي فيها بإتقان التلاوة وجمال الأداء."
       onBack={() => navigation.navigate('Home')}
     >
       <PreviewCard tone="mint">
@@ -43,7 +43,7 @@ export default function TalentDiscoveryScreen() {
           </View>
           <View style={styles.heroCopy}>
             <Text style={styles.heroTitle}>صوتك الجميل يستحق أن يُسمع</Text>
-            <Text style={styles.heroBody}>شارك تلاوتك بعد مراجعتها، وقد تصبح من الأصوات المميزة في مجتمع حفظروم.</Text>
+            <Text style={styles.heroBody}>أرسل تلاوتك إلى المعلمين المختصين لتحصل على تقييم فني عادل وملاحظات تساعدك على التطور.</Text>
           </View>
         </View>
         <View style={styles.scoreLine}>
@@ -51,10 +51,10 @@ export default function TalentDiscoveryScreen() {
           <Text style={styles.scoreValue}>٦٠٪</Text>
         </View>
         <View style={styles.meterTrack}><View style={styles.meterFill} /></View>
-        <Text style={styles.note}>النسبة وحدها لا تكفي: سلامة مخارج الحروف وأساسيات التجويد شرطان إلزاميان لا يمكن تجاوزهما.</Text>
+        <Text style={styles.note}>النسبة وحدها لا تكفي: سلامة مخارج الحروف وصحة أساسيات التجويد شرطان إلزاميان لا يمكن تجاوزهما.</Text>
       </PreviewCard>
 
-      <PreviewSection title="كيف تصل موهبتك إلى القسم؟" subtitle="ثلاث مراحل واضحة قبل ظهور أي تسجيل للآخرين.">
+      <PreviewSection title="رحلة تسجيلك" subtitle="قبول التسجيل للمراجعة منفصل عن قرار نشره للعامة.">
         {stages.map((stage) => (
           <PreviewCard key={stage.number}>
             <View style={styles.stageRow}>
@@ -68,13 +68,13 @@ export default function TalentDiscoveryScreen() {
         ))}
       </PreviewSection>
 
-      <PreviewSection title="معايير التقييم" subtitle="قرار القبول النهائي للمعلم المختص، وليس لخوارزمية آلية.">
+      <PreviewSection title="معايير التقييم" subtitle="القرار النهائي لمعلم مختص، وليس لخوارزمية آلية.">
         <PreviewCard>
           <View style={styles.criteriaRow}>
             <AppIcon name="shield" color={COLORS.emerald} size={20} />
             <View style={styles.criteriaCopy}>
               <Text style={styles.criteriaTitle}>شروط إلزامية</Text>
-              <Text style={styles.criteriaBody}>مخارج حروف سليمة، وأساسيات تجويد صحيحة. الإخفاق في أي منهما يعني عدم القبول حتى لو تجاوزت النتيجة ٦٠٪.</Text>
+              <Text style={styles.criteriaBody}>سلامة مخارج الحروف وصحة أساسيات التجويد. الإخفاق في أي منهما يمنع القبول الفني حتى لو تجاوزت النتيجة ٦٠٪.</Text>
             </View>
           </View>
           <View style={styles.separator} />
@@ -82,15 +82,15 @@ export default function TalentDiscoveryScreen() {
             <AppIcon name="trophy" color={COLORS.gold} size={20} />
             <View style={styles.criteriaCopy}>
               <Text style={styles.criteriaTitle}>التقييم الفني</Text>
-              <Text style={styles.criteriaBody}>إتقان التلاوة، وضوح الصوت، حسن الأداء، والالتزام بآداب التلاوة.</Text>
+              <Text style={styles.criteriaBody}>صحة التلاوة والضبط، وضوح الصوت، حسن الأداء وجمال الصوت، والالتزام بآداب التلاوة.</Text>
             </View>
           </View>
           <View style={styles.separator} />
           <View style={styles.criteriaRow}>
             <AppIcon name="users" color={COLORS.emerald} size={20} />
             <View style={styles.criteriaCopy}>
-              <Text style={styles.criteriaTitle}>اعتماد بشري</Text>
-              <Text style={styles.criteriaBody}>المعلم المختص يستمع إلى التسجيل ويعتمد القبول أو يطلب إعادة التسجيل أو يرفضه مع ملاحظات تعليمية.</Text>
+              <Text style={styles.criteriaTitle}>مراجعة بشرية</Text>
+              <Text style={styles.criteriaBody}>المعلم المختص يستمع إلى التسجيل بنفسه ويوثق الدرجة وملاحظاته وقراره.</Text>
             </View>
           </View>
         </PreviewCard>
@@ -101,9 +101,9 @@ export default function TalentDiscoveryScreen() {
           <AppIcon name="lock" color={COLORS.gold} size={19} />
           <Text style={styles.noticeTitle}>خصوصيتك أولاً</Text>
         </View>
-        <Text style={styles.noticeBody}>يبقى التسجيل خاصاً أثناء المراجعة. ولا يُنشر في مساحة اكتشاف المواهب إلا بعد موافقة المعلم المختص وموافقة ولي الأمر على النشر العام. لا نعرض اسم الطفل الكامل أو بياناته الشخصية للعامة.</Text>
+        <Text style={styles.noticeBody}>يبقى التسجيل خاصاً أثناء المراجعة، ولا يظهر للعامة بمجرد إرساله أو اجتيازه التقييم الفني. قرار النشر منفصل عن قبول التلاوة، ويخضع لمراجعة الخصوصية والتحقق من الأذونات والمتطلبات القانونية اللازمة بحسب العمر والبلد.</Text>
         <View style={styles.statusRow}><PreviewPill label="رفع التسجيل غير مفعّل بعد" tone="muted" /></View>
-        <Text style={styles.disabledCopy}>سيُتاح التسجيل عندما تكتمل خدمة الصوت وسياسة موافقة ولي الأمر والحفظ الآمن والحذف.</Text>
+        <Text style={styles.disabledCopy}>سيُتاح التسجيل بعد تجهيز الحفظ الآمن، وصلاحيات المعلمين، وسياسة الاحتفاظ والحذف والإبلاغ.</Text>
         <View style={styles.disabledButton}>
           <AppIcon name="mic" color="#87958E" size={17} />
           <Text style={styles.disabledButtonText}>تسجيل تلاوتي — قريباً</Text>
@@ -113,7 +113,7 @@ export default function TalentDiscoveryScreen() {
       <PreviewEmptyState
         icon="book"
         title="كل تلاوة متقنة إنجاز"
-        body="حتى إن لم يتم قبول التسجيل للنشر، سيحصل الطالب على ملاحظات تساعده على التحسن."
+        body="إذا احتاجت تلاوتك إلى تحسين، ستحصل على ملاحظات تعليمية تساعدك على التقدم."
       />
     </PreviewPage>
   );

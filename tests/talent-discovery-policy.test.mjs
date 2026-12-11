@@ -4,26 +4,37 @@ import { readFile } from 'node:fs/promises';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
-test('talent discovery requires the 60 percent threshold and mandatory recitation gates', async () => {
+test('talent discovery enforces the 60 percent threshold and mandatory recitation gates', async () => {
   const spec = await read('../docs/product/talent-discovery.md');
   const screen = await read('../apps/mobile/screens/student/TalentDiscoveryScreen.tsx');
 
-  assert.match(spec, /60 من 100/);
-  assert.match(spec, /سلامة مخارج الحروف شرط إلزامي/);
-  assert.match(spec, /صحة أساسيات التجويد شرط إلزامي/);
-  assert.match(spec, /القرار النهائي بشري حصراً/);
+  assert.match(spec, /الحد الأدنى للنتيجة الفنية الإجمالية: 60 من 100/);
+  assert.match(spec, /سلامة مخارج الحروف شرط إلزامي مستقل/);
+  assert.match(spec, /صحة أساسيات التجويد شرط إلزامي مستقل/);
+  assert.match(spec, /القرار الفني النهائي بشري حصراً/);
   assert.match(screen, /٦٠٪/);
   assert.match(screen, /شرطان إلزاميان لا يمكن تجاوزهما/);
 });
 
-test('talent recordings remain unavailable in preview until child-safety controls exist', async () => {
+test('guardian approval is not a prerequisite for review submission or technical acceptance', async () => {
+  const spec = await read('../docs/product/talent-discovery.md');
+  const student = await read('../apps/mobile/screens/student/TalentDiscoveryScreen.tsx');
+  const teacher = await read('../apps/mobile/screens/teacher/RecitationsScreen.tsx');
+
+  assert.match(spec, /لا يتطلب موافقة ولي الأمر كشرط منتج لقبول الطلب/);
+  assert.match(spec, /دون اشتراط موافقة ولي الأمر لقبول الطلب/);
+  assert.match(student, /لا تُشترط موافقة ولي الأمر لقبول الطلب أو بدء التقييم الفني/);
+  assert.match(teacher, /لا تُشترط موافقة ولي الأمر لقبول الطلب أو بدء التقييم الفني/);
+});
+
+test('public publishing is separate from private review and remains unavailable in preview', async () => {
   const spec = await read('../docs/product/talent-discovery.md');
   const screen = await read('../apps/mobile/screens/student/TalentDiscoveryScreen.tsx');
   const app = await read('../apps/mobile/App.tsx');
 
-  assert.match(spec, /لا يوجد تسجيل أو رفع أو تخزين صوت/);
-  assert.match(spec, /موافقة ولي الأمر على معالجة التسجيل منفصلة عن موافقته على النشر/);
+  assert.match(spec, /النشر العام: قرار مستقل لاحق عن القبول الفني/);
+  assert.match(spec, /التسجيلات خاصة افتراضياً/);
   assert.match(screen, /رفع التسجيل غير مفعّل بعد/);
-  assert.match(screen, /تسجيل تلاوتي — قريباً/);
+  assert.match(screen, /قرار النشر منفصل عن قبول التلاوة/);
   assert.match(app, /TalentDiscovery/);
 });
