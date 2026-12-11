@@ -70,7 +70,7 @@ export default function TalentDiscoveryScreen({ onBack }: { onBack?: () => void 
           {error ? <Text style={styles.error}>{error}</Text> : null}
           {hasOpenRequest ? <View style={styles.notice}><AppIcon name="info" color="#A77B24" size={18} /><Text style={styles.body}>لديك طلب مفتوح بالفعل. يمكنك متابعة حالته أدناه؛ لا حاجة لإنشاء طلب مكرر.</Text></View> :
             <Pressable accessibilityRole="button" disabled={submitting || loading} onPress={() => void submit()} style={[styles.submitButton, (submitting || loading) && styles.disabled]}>
-              {submitting ? <ActivityIndicator color="#FFFFFF" /> : <AppIcon name="send" color="#FFFFFF" size={17} />}
+              {submitting ? <ActivityIndicator color="#FFFFFF" /> : <AppIcon name="arrowLeft" color="#FFFFFF" size={17} />}
               <Text style={styles.submitText}>إرسال طلب المراجعة</Text>
             </Pressable>}
           <Text style={styles.privacy}>لا تُشترط موافقة ولي الأمر لإنشاء طلب المراجعة أو إدخاله إلى الطابور أو بدء التقييم الفني. رفع الصوت ومعالجته غير متاحين حالياً إلى حين استكمال متطلبات الخصوصية والأمان.</Text>
@@ -87,7 +87,7 @@ export default function TalentDiscoveryScreen({ onBack }: { onBack?: () => void 
             <Text style={styles.body}>رقم الإصدار: {item.version}</Text>
           </PreviewCard>)}
         <Pressable accessibilityRole="button" onPress={() => { setLoading(true); void refresh(); }} style={styles.refreshButton}>
-          <AppIcon name="refreshCw" color="#087C68" size={15} /><Text style={styles.refreshText}>تحديث الحالة</Text>
+          <AppIcon name="clock" color="#087C68" size={15} /><Text style={styles.refreshText}>تحديث الحالة</Text>
         </Pressable>
       </PreviewSection>
       <PreviewSection title="كيف تتم المراجعة؟">
