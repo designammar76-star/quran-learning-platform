@@ -14,6 +14,12 @@ import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { AppIcon } from '../../components/app-icon';
 import type { StudentTabParamList } from '../../navigation/types';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  QURAN_READING_PROGRESS_STORAGE_KEY,
+  createReadingProgressRecord,
+  parseReadingProgressRecord,
+} from '../../utils/quran-reading-progress';
 
 type RevelationType = 'Meccan' | 'Medinan';
 
@@ -133,6 +139,41 @@ export default function StudentQuranScreen() {
   const [readerContentY, setReaderContentY] = useState(0);
   const [ayahListY, setAyahListY] = useState(0);
   const [selectedBoundaryAyahY, setSelectedBoundaryAyahY] = useState<number | null>(null);
+  const [readingProgressReady, setReadingProgressReady] = useState(false);
+  const [lastReadingProgress, setLastReadingProgress] = useState<ReturnType<typeof parseReadingProgressRecord>>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const restoreReadingProgress = async () => {
+      try {
+        const storedValue = await AsyncStorage.getItem(QURAN_READING_PROGRESS_STORAGE_KEY);
+        const progress = parseReadingProgressRecord(storedValue);
+        if (!progress) return;
+
+        const verseIndex = ayahIndexByKey.get(progress.verseKey);
+        const verse = verseIndex === undefined ? null : quran.ayahs[verseIndex];
+        const page = mushafPages[progress.pageNumber - 1];
+        const verseSurahNumber = verse ? Number(verse.verse_key.split(':')[0]) : null;
+        const verseBelongsToPage = page?.ayahs.some((ayah) => ayah.verse_key === progress.verseKey) ?? false;
+
+        if (!verse || !page || !verseBelongsToPage || verseSurahNumber !== progress.surahNumber) {
+          return;
+        }
+
+        if (active) setLastReadingProgress(progress);
+      } catch {
+        // Reading progress is optional; storage failures must never block Quran access.
+      } finally {
+        if (active) setReadingProgressReady(true);
+      }
+    };
+
+    void restoreReadingProgress();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const selectedSurah = selectedSurahNumber
     ? surahs.find((surah) => surah.number === selectedSurahNumber) ?? null
@@ -179,6 +220,12 @@ export default function StudentQuranScreen() {
     setPageJumpValue(String(surah.page_start));
   };
 
+  const continueReading = () => {
+    if (!lastReadingProgress) return;
+    const [sura, aya] = lastReadingProgress.verseKey.split(':').map(Number);
+    openReadingBoundary({ sura, aya, verse_key: lastReadingProgress.verseKey });
+  };
+
   const selectedPage = selectedPageNumber
     ? mushafPages[selectedPageNumber - 1] ?? null
     : null;
@@ -188,6 +235,27 @@ export default function StudentQuranScreen() {
   const selectedBoundarySurah = selectedBoundaryAyah
     ? surahs[Number(selectedBoundaryAyah.verse_key.split(':')[0]) - 1]
     : null;
+
+  useEffect(() => {
+    if (!readingProgressReady || selectedSurahNumber === null || selectedPageNumber === null) return;
+
+    const page = mushafPages[selectedPageNumber - 1];
+    if (!page) return;
+
+    const verseKey =
+      selectedBoundaryVerseKey && page.ayahs.some((ayah) => ayah.verse_key === selectedBoundaryVerseKey)
+        ? selectedBoundaryVerseKey
+        : page.startVerseKey;
+    const progress = createReadingProgressRecord({
+      surahNumber: selectedSurahNumber,
+      pageNumber: selectedPageNumber,
+      verseKey,
+    });
+
+    if (!progress) return;
+    setLastReadingProgress(progress);
+    void AsyncStorage.setItem(QURAN_READING_PROGRESS_STORAGE_KEY, JSON.stringify(progress)).catch(() => undefined);
+  }, [readingProgressReady, selectedBoundaryVerseKey, selectedPageNumber, selectedSurahNumber]);
 
   useEffect(() => {
     if (!selectedBoundaryVerseKey || selectedBoundaryAyahY === null) return;
@@ -417,6 +485,25 @@ export default function StudentQuranScreen() {
                 <Text style={styles.statLabel}>جزءاً</Text>
               </View>
             </View>
+
+            {lastReadingProgress ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="متابعة القراءة من آخر موضع محفوظ"
+                onPress={continueReading}
+                style={({ pressed }) => [styles.continueCard, pressed && styles.pressed]}
+              >
+                <View style={styles.continueCopy}>
+                  <Text style={styles.continueTitle}>متابعة القراءة</Text>
+                  <Text style={styles.continueMeta}>
+                    سورة {surahs[lastReadingProgress.surahNumber - 1]?.name_arabic ?? ''} · صفحة {toArabicDigits(lastReadingProgress.pageNumber)}
+                  </Text>
+                </View>
+                <View style={styles.continueIcon}>
+                  <AppIcon name="book" color={COLORS.white} size={19} />
+                </View>
+              </Pressable>
+            ) : null}
 
             <View style={styles.juzSection}>
               <Pressable
@@ -666,6 +753,11 @@ const styles = StyleSheet.create({
   statValue: { color: COLORS.deep, fontSize: 20, fontWeight: '900' },
   statLabel: { color: COLORS.muted, fontSize: 10, fontWeight: '700' },
   statDivider: { width: 1, height: 42, backgroundColor: COLORS.border },
+  continueCard: { minHeight: 76, flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 15, paddingVertical: 12, borderRadius: 18, backgroundColor: COLORS.deep, borderWidth: 1, borderColor: '#0C6655' },
+  continueCopy: { flex: 1, alignItems: 'flex-end', gap: 5 },
+  continueTitle: { color: COLORS.white, fontSize: 14, fontWeight: '900' },
+  continueMeta: { color: '#CDE9DD', fontSize: 10, fontWeight: '700' },
+  continueIcon: { width: 40, height: 40, borderRadius: 14, backgroundColor: '#FFFFFF20', alignItems: 'center', justifyContent: 'center' },
   sajdaMarker: { color: COLORS.gold, fontSize: 10, fontWeight: '800', marginTop: 4 },
   juzSection: { backgroundColor: COLORS.paper, borderWidth: 1, borderColor: COLORS.border, borderRadius: 18, padding: 12, gap: 10 },
   juzHeading: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 5 },

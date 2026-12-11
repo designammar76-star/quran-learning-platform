@@ -68,6 +68,9 @@ jobs:
           cache-dependency-path: package-lock.json
           package-manager-cache: false
 
+      - name: Synchronize npm lockfile for workspace dependencies
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
