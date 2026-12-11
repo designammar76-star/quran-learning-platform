@@ -95,7 +95,10 @@ export class PlatformAccessGuard implements CanActivate {
     // Talent-review request access is a deliberately narrow student capability.
     // It permits request metadata only; it does not authorize audio upload,
     // media retrieval, publication, or any other student feature.
-    if (policy.mode === 'student_talent_review_request') {
+    // Keep the capability comparison independent from the roles-only branch;
+    // TypeScript then narrows the remaining policy explicitly below.
+    const policyMode: string = policy.mode;
+    if (policyMode === 'student_talent_review_request') {
       if (account.role !== 'student') {
         throw forbidden(
           'PLATFORM_ROLE_NOT_ALLOWED',
@@ -119,6 +122,13 @@ export class PlatformAccessGuard implements CanActivate {
       // creating a private review request. Any future audio-processing endpoint
       // must have its own approved privacy/legal and secure-media controls.
       return true;
+    }
+
+    if (policy.mode !== 'roles') {
+      throw forbidden(
+        'PLATFORM_ACCESS_POLICY_INVALID',
+        'This endpoint has an unsupported platform authorization policy.',
+      );
     }
 
     if (!policy.roles.includes(account.role)) {
