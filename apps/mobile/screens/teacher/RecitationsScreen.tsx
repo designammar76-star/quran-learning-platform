@@ -197,7 +197,7 @@ export default function TeacherRecitationsScreen() {
           <PreviewRow label="القبول الفني" value="٦٠٪ + اجتياز البوابتين" icon="shield" />
           <PreviewRow label="قرار المعلم" value="يدوي مع ملاحظات" icon="check" />
           <PreviewRow label="النشر العام" value="مرحلة مستقلة لاحقة" />
-          <Text style={styles.ruleText}>لا تُشترط موافقة ولي الأمر لقبول الطلب في طابور المراجعة أو بدء التقييم الفني. ولا يعني القبول الفني السماح بالنشر العام.</Text>
+          <Text style={styles.ruleText}>لا تُشترط موافقة ولي الأمر لقبول الطلب أو بدء التقييم الفني أو إدراجه في طابور المراجعة. ولا يعني القبول الفني السماح بالنشر العام.</Text>
         </PreviewCard>
       </PreviewSection>
     </PreviewPage>
