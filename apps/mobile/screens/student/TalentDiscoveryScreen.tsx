@@ -96,6 +96,35 @@ export default function TalentDiscoveryScreen() {
         </PreviewCard>
       </PreviewSection>
 
+      <PreviewSection title="كيف ستصلك النتيجة؟" subtitle="مثال تعليمي يوضح شكل التغذية الراجعة بعد مراجعة المعلم.">
+        <PreviewCard>
+          <View style={styles.reportHeader}>
+            <View style={styles.reportCopy}>
+              <Text style={styles.criteriaTitle}>تقرير مراجعة توضيحي</Text>
+              <Text style={styles.stageDescription}>سورة الناس · نموذج افتراضي</Text>
+            </View>
+            <PreviewPill label="يحتاج إلى تحسين" tone="gold" />
+          </View>
+          <View style={styles.reportScore}>
+            <Text style={styles.reportScoreLabel}>النتيجة الرقمية</Text>
+            <Text style={styles.reportScoreValue}>٧٤ / ١٠٠</Text>
+          </View>
+          <View style={styles.reportGateRow}>
+            <Text style={styles.reportGateValue}>اجتاز</Text>
+            <Text style={styles.reportGateLabel}>سلامة مخارج الحروف</Text>
+          </View>
+          <View style={styles.reportGateRow}>
+            <Text style={styles.reportGateWarning}>يحتاج إلى مراجعة</Text>
+            <Text style={styles.reportGateLabel}>أساسيات التجويد</Text>
+          </View>
+          <View style={styles.reportFeedback}>
+            <Text style={styles.criteriaTitle}>ملاحظة المعلم</Text>
+            <Text style={styles.criteriaBody}>أحسنت في وضوح القراءة. راجع أحكام النون الساكنة والتنوين، ثم أعد المحاولة بهدوء.</Text>
+          </View>
+          <Text style={styles.reportDisclaimer}>هذا مثال افتراضي فقط. تجاوز ٦٠ نقطة لا يعني القبول الفني إذا لم تُجتز البوابتان الإلزاميتان.</Text>
+        </PreviewCard>
+      </PreviewSection>
+
       <PreviewCard tone="cream">
         <View style={styles.noticeHeading}>
           <AppIcon name="lock" color={COLORS.gold} size={19} />
