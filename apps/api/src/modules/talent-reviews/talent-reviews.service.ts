@@ -196,7 +196,7 @@ export class TalentReviewsService {
       if (request.status !== 'assigned' || request.version !== expectedVersion) throw new ConflictException({ code: 'TALENT_REVIEW_STALE_OR_NOT_REASSIGNABLE', message: 'The request changed or is no longer awaiting assessment.' });
       const current = await tx.query<{ id: string }>('SELECT assigned_teacher_id::text AS id FROM talent_review_requests WHERE id = $1::uuid', [requestId]);
       if (current[0]?.id === teacherId) throw new BadRequestException({ code: 'TALENT_REVIEW_SAME_TEACHER', message: 'Choose a different verified teacher.' });
-      const teachers = await tx.query<TeacherRow>(['SELECT u.id::text AS id, u.status::text AS account_status, tp.verification_status, tp.verified_at', 'FROM users u JOIN teacher_profiles tp ON tp.user_id = u.id', "WHERE u.id = $1::uuid AND u.role = 'teacher' FOR UPDATE OF u"].join(' '), [teacherId]);
+      const teachers = await tx.query<TeacherRow>(['SELECT u.id::text AS id, u.status::text AS account_status, tp.verification_status, tp.verified_at', 'FROM users u JOIN teacher_profiles tp ON tp.user_id = u.id', "WHERE u.id = $1::uuid AND u.role = 'teacher' FOR UPDATE OF u, tp"].join(' '), [teacherId]);
       const teacher = teachers[0];
       if (!teacher) throw new NotFoundException({ code: 'VERIFIED_TEACHER_NOT_FOUND', message: 'The selected teacher account was not found.' });
       if (teacher.account_status !== 'active' || teacher.verification_status !== 'approved' || !teacher.verified_at) throw new ForbiddenException({ code: 'VERIFIED_TEACHER_REQUIRED', message: 'Only active, verified teachers can receive talent review requests.' });
