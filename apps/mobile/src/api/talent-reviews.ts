@@ -117,3 +117,26 @@ export async function assignAdminTalentReview(
     { teacherId, expectedVersion },
   );
 }
+
+export type TalentReviewEvent = { id: string; type: string; fromStatus: string | null; toStatus: string; actorName: string | null; fromTeacherName: string | null; toTeacherName: string | null; version: number | null; createdAt: string };
+
+export async function fetchAdminAssignedTalentReviews(token: string): Promise<TalentReviewRequest[]> {
+  const data = await request<{ requests: unknown[] }>('/admin/talent-reviews/assigned', token);
+  if (!Array.isArray(data.requests)) throw new PlatformApiError('TALENT_REVIEW_RESPONSE_INVALID', 502);
+  return data.requests.map(parseRequest);
+}
+
+export async function fetchAdminTalentReviewEvents(token: string, requestId: string): Promise<TalentReviewEvent[]> {
+  const data = await request<{ events: unknown[] }>('/admin/talent-reviews/' + encodeURIComponent(requestId) + '/events', token);
+  if (!Array.isArray(data.events)) throw new PlatformApiError('TALENT_REVIEW_EVENTS_RESPONSE_INVALID', 502);
+  return data.events.map(value => {
+    if (!value || typeof value !== 'object') throw new PlatformApiError('TALENT_REVIEW_EVENT_INVALID', 502);
+    const e = value as Record<string, unknown>;
+    if (typeof e.id !== 'string' || typeof e.type !== 'string' || typeof e.toStatus !== 'string' || typeof e.createdAt !== 'string') throw new PlatformApiError('TALENT_REVIEW_EVENT_INVALID', 502);
+    return { id: e.id, type: e.type, fromStatus: typeof e.fromStatus === 'string' ? e.fromStatus : null, toStatus: e.toStatus, actorName: typeof e.actorName === 'string' ? e.actorName : null, fromTeacherName: typeof e.fromTeacherName === 'string' ? e.fromTeacherName : null, toTeacherName: typeof e.toTeacherName === 'string' ? e.toTeacherName : null, version: typeof e.version === 'number' ? e.version : null, createdAt: e.createdAt };
+  });
+}
+
+export async function reassignAdminTalentReview(token: string, requestId: string, teacherId: string, expectedVersion: number): Promise<{ id: string; status: TalentReviewStatus; version: number }> {
+  return request('/admin/talent-reviews/' + encodeURIComponent(requestId) + '/reassign', token, 'POST', { teacherId, expectedVersion });
+}

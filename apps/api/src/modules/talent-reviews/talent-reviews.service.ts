@@ -156,6 +156,58 @@ export class TalentReviewsService {
     });
   }
 
+  async listAdminAssignedRequests(adminSubject: string) {
+    return this.database.transaction(async tx => {
+      await this.resolveAdmin(tx, adminSubject);
+      const rows = await tx.query<QueueRow & { teacher_name: string }>([
+        'SELECT tr.id::text AS id, tr.status, tr.submitted_at, tr.version, tr.created_at, sp.age_band, u.display_name AS teacher_name',
+        'FROM talent_review_requests tr JOIN student_profiles sp ON sp.user_id = tr.student_id',
+        'JOIN users u ON u.id = tr.assigned_teacher_id',
+        "WHERE tr.status = 'assigned' AND tr.assigned_teacher_id IS NOT NULL",
+        'ORDER BY tr.assigned_at ASC NULLS LAST, tr.created_at ASC LIMIT 100',
+      ].join(' '));
+      return { requests: rows.map(r => ({ id: r.id, status: r.status, submittedAt: r.submitted_at, version: r.version, ageBand: r.age_band, createdAt: r.created_at, assignedTeacherName: r.teacher_name })) };
+    });
+  }
+
+  async listRequestEvents(adminSubject: string, requestId: string) {
+    return this.database.transaction(async tx => {
+      await this.resolveAdmin(tx, adminSubject);
+      const exists = await tx.query<{ id: string }>('SELECT id::text AS id FROM talent_review_requests WHERE id = $1::uuid', [requestId]);
+      if (!exists[0]) throw new NotFoundException({ code: 'TALENT_REVIEW_NOT_FOUND', message: 'The talent review request was not found.' });
+      const rows = await tx.query<{ id: string; event_type: string; from_status: string | null; to_status: string; actor_name: string | null; from_teacher_name: string | null; to_teacher_name: string | null; metadata: { version?: number } | null; created_at: Date }>([
+        'SELECT e.id::text AS id, e.event_type, e.from_status, e.to_status, actor.display_name AS actor_name,',
+        'previous_teacher.display_name AS from_teacher_name, next_teacher.display_name AS to_teacher_name, e.metadata, e.created_at',
+        'FROM talent_review_events e LEFT JOIN users actor ON actor.id = e.actor_id',
+        'LEFT JOIN users previous_teacher ON previous_teacher.id = e.from_teacher_id',
+        'LEFT JOIN users next_teacher ON next_teacher.id = e.to_teacher_id',
+        'WHERE e.request_id = $1::uuid ORDER BY e.created_at ASC, e.id ASC LIMIT 100',
+      ].join(' '), [requestId]);
+      return { events: rows.map(e => ({ id: e.id, type: e.event_type, fromStatus: e.from_status, toStatus: e.to_status, actorName: e.actor_name, fromTeacherName: e.from_teacher_name, toTeacherName: e.to_teacher_name, version: typeof e.metadata?.version === 'number' ? e.metadata.version : null, createdAt: e.created_at })) };
+    });
+  }
+
+  async reassignRequest(adminSubject: string, requestId: string, teacherId: string, expectedVersion: number) {
+    return this.database.transaction(async tx => {
+      const adminId = await this.resolveAdmin(tx, adminSubject);
+      const requests = await tx.query<RequestRow>(['SELECT id::text AS id, status, submitted_at, assigned_at, withdrawn_at, version, created_at, updated_at', 'FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE'].join(' '), [requestId]);
+      const request = requests[0];
+      if (!request) throw new NotFoundException({ code: 'TALENT_REVIEW_NOT_FOUND', message: 'The talent review request was not found.' });
+      if (request.status !== 'assigned' || request.version !== expectedVersion) throw new ConflictException({ code: 'TALENT_REVIEW_STALE_OR_NOT_REASSIGNABLE', message: 'The request changed or is no longer awaiting assessment.' });
+      const current = await tx.query<{ id: string }>('SELECT assigned_teacher_id::text AS id FROM talent_review_requests WHERE id = $1::uuid', [requestId]);
+      if (current[0]?.id === teacherId) throw new BadRequestException({ code: 'TALENT_REVIEW_SAME_TEACHER', message: 'Choose a different verified teacher.' });
+      const teachers = await tx.query<TeacherRow>(['SELECT u.id::text AS id, u.status::text AS account_status, tp.verification_status, tp.verified_at', 'FROM users u JOIN teacher_profiles tp ON tp.user_id = u.id', "WHERE u.id = $1::uuid AND u.role = 'teacher' FOR UPDATE OF u"].join(' '), [teacherId]);
+      const teacher = teachers[0];
+      if (!teacher) throw new NotFoundException({ code: 'VERIFIED_TEACHER_NOT_FOUND', message: 'The selected teacher account was not found.' });
+      if (teacher.account_status !== 'active' || teacher.verification_status !== 'approved' || !teacher.verified_at) throw new ForbiddenException({ code: 'VERIFIED_TEACHER_REQUIRED', message: 'Only active, verified teachers can receive talent review requests.' });
+      await tx.query("SELECT set_config('app.actor_id', $1, true)", [adminId]);
+      const updated = await tx.query<RequestRow>(['UPDATE talent_review_requests SET assigned_teacher_id = $2::uuid', "WHERE id = $1::uuid AND status = 'assigned' AND version = $3", 'RETURNING id::text AS id, status, assigned_at, version, updated_at'].join(' '), [requestId, teacherId, expectedVersion]);
+      if (!updated[0]) throw new ConflictException({ code: 'TALENT_REVIEW_REASSIGNMENT_CONFLICT', message: 'The request changed during reassignment. Refresh and retry.' });
+      const row = updated[0];
+      return { id: row.id, status: row.status, assignedAt: row.assigned_at, version: row.version, updatedAt: row.updated_at };
+    });
+  }
+
   async listAssignedToTeacher(subject: string) {
     return this.database.transaction(async tx => {
       const teacher = await this.resolveVerifiedTeacher(tx, subject);

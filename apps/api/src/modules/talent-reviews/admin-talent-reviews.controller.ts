@@ -23,6 +23,20 @@ export class AdminTalentReviewsController {
     return this.talentReviews.listVerifiedTeachers(auth.subject);
   }
 
+  @Get('assigned')
+  listAssignedRequests(@CurrentAuth() auth: AuthContext) {
+    return this.talentReviews.listAdminAssignedRequests(auth.subject);
+  }
+
+  @Get(':requestId/events')
+  listRequestEvents(@CurrentAuth() auth: AuthContext, @Param('requestId', new ParseUUIDPipe()) requestId: string) {
+    return this.talentReviews.listRequestEvents(auth.subject, requestId);
+  }
+
+  @Post(':requestId/reassign')
+  reassign(@CurrentAuth() auth: AuthContext, @Param('requestId', new ParseUUIDPipe()) requestId: string, @Body() input: AssignTalentReviewDto) {
+    return this.talentReviews.reassignRequest(auth.subject, requestId, input.teacherId, input.expectedVersion);
+  }
   @Post(':requestId/assign')
   assign(
     @CurrentAuth() auth: AuthContext,
