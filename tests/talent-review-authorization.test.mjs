@@ -48,7 +48,7 @@ test('guardian consent remains mandatory for general student features while tale
   assert.match(policy, /student_talent_review_request/);
   assert.match(policy, /حتى إن كانت حالة الحساب `pending`/);
   assert.match(policy, /لا يجوز استخدام هذه السياسة لمسارات الصوت أو بقية ميزات الطالب/);
-  assert.match(policy, /لا توجد endpoints للمراجعة أو الإسناد/);
+  assert.match(policy, /تُستخدم السياسة المحدودة حالياً في مساري الطالب/);
   assert.match(accessTests, /ordinary student features still require active account and verified guardian consent/);
   assert.match(accessTests, /scoped talent-review request capability permits pending students without guardian consent/);
 });
