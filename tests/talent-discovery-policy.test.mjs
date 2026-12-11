@@ -22,7 +22,7 @@ test('talent recordings remain unavailable in preview until child-safety control
   const app = await read('../apps/mobile/App.tsx');
 
   assert.match(spec, /لا يوجد تسجيل أو رفع أو تخزين صوت/);
-  assert.match(spec, /موافقة منفصلة عن موافقته على النشر/);
+  assert.match(spec, /موافقة ولي الأمر على معالجة التسجيل منفصلة عن موافقته على النشر/);
   assert.match(screen, /رفع التسجيل غير مفعّل بعد/);
   assert.match(screen, /تسجيل تلاوتي — قريباً/);
   assert.match(app, /TalentDiscovery/);
