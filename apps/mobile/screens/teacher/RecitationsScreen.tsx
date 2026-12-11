@@ -17,7 +17,7 @@ const criteria: { key: Criterion; label: string; description: string }[] = [
   { key: 'clarity', label: 'وضوح التسجيل وثباته', description: 'وضوح الصوت وخلوه من التشويش المؤثر.' },
   { key: 'performance', label: 'حسن الأداء وجمال الصوت', description: 'جودة الأداء دون تقديم جمال الصوت على صحة التلاوة.' },
   { key: 'etiquette', label: 'آداب التلاوة', description: 'الالتزام بآداب التلاوة والوقار.' },
-};
+];
 const decisionLabels: Record<Decision, string> = {
   technically_approved: 'قبول فني', needs_resubmission: 'طلب تحسين / إعادة', technically_rejected: 'رفض مسبب',
 };
