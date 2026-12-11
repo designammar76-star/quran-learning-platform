@@ -200,6 +200,48 @@ test('ready students, approved teachers, and active admins can pass matching rol
   }
 });
 
+test('the scoped talent-review request capability permits pending students without guardian consent', async () => {
+  const policy = { mode: 'student_talent_review_request' };
+  for (const status of ['pending', 'active']) {
+    const { guard } = createGuard({
+      policy,
+      row: account({ account_status: status, guardian_consent_verified: false }),
+    });
+    assert.equal(await guard.canActivate(createContext('student-subject')), true);
+  }
+});
+
+test('the scoped talent-review request capability still enforces role, profile, and account safety', async () => {
+  const policy = { mode: 'student_talent_review_request' };
+  const cases = [
+    [account({ role: 'teacher', has_student_profile: false }), 'PLATFORM_ROLE_NOT_ALLOWED'],
+    [account({ has_student_profile: false }), 'PROFILE_INCOMPLETE'],
+    [account({ account_status: 'suspended', guardian_consent_verified: false }), 'ACCOUNT_SUSPENDED'],
+    [account({ account_status: 'closed', guardian_consent_verified: false }), 'ACCOUNT_CLOSED'],
+  ];
+
+  for (const [row, code] of cases) {
+    const { guard } = createGuard({ policy, row });
+    await expectCode(guard.canActivate(createContext('student-subject')), code);
+  }
+});
+
+test('ordinary student features still require active account and verified guardian consent', async () => {
+  for (const overrides of [
+    { account_status: 'pending', guardian_consent_verified: false },
+    { account_status: 'active', guardian_consent_verified: false },
+  ]) {
+    const { guard } = createGuard({
+      policy: { mode: 'roles', roles: ['student'] },
+      row: account(overrides),
+    });
+    await expectCode(
+      guard.canActivate(createContext('student-subject')),
+      overrides.account_status === 'pending' ? 'ACCOUNT_NOT_ACTIVE' : 'GUARDIAN_CONSENT_REQUIRED',
+    );
+  }
+});
+
 test('database availability errors are not converted into authorization success', async () => {
   const unavailable = new Error('database unavailable');
   const { guard } = createGuard({
