@@ -31,8 +31,8 @@ test('talent review lifecycle documents allowed transitions and terminal withdra
   }
 
   assert.match(policy, /withdrawn\s*\| لا انتقالات؛ حالة نهائية/);
-  assert.match(policy, /لا يجوز اعتماد technically_approved إلا إذا بلغ المجموع 60\/100 على الأقل/);
-  assert.match(policy, /اجتاز الطالب بوابتي المخارج والتجويد/);
+  assert.match(policy, /لا توجد حالياً عتبة مجموع نهائية معتمدة/);
+  assert.match(policy, /لا يجوز اعتماد technically_approved إذا فشلت أي من بوابتي المخارج أو التجويد/);
 });
 
 test('guardian consent remains mandatory for general student features while talent review uses a narrow capability', async () => {
