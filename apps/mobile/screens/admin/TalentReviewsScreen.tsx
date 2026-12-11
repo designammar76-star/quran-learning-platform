@@ -128,7 +128,7 @@ export default function AdminTalentReviewsScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.deep} />
+      <StatusBar barStyle="light-content" />
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <View style={styles.brandMark}><AppIcon name="shield" color={COLORS.white} size={21} /></View>
