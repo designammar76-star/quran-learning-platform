@@ -133,7 +133,7 @@ export class TalentReviewsService {
       const teachers = await tx.query<TeacherRow>([
         'SELECT u.id::text AS id, u.status::text AS account_status, tp.verification_status, tp.verified_at',
         'FROM users u JOIN teacher_profiles tp ON tp.user_id = u.id',
-        "WHERE u.id = $1::uuid AND u.role = 'teacher' FOR UPDATE OF u",
+        "WHERE u.id = $1::uuid AND u.role = 'teacher' FOR UPDATE OF u, tp",
       ].join(' '), [teacherId]);
       const teacher = teachers[0];
       if (!teacher) throw new NotFoundException({ code: 'VERIFIED_TEACHER_NOT_FOUND', message: 'The selected teacher account was not found.' });
@@ -342,7 +342,7 @@ export class TalentReviewsService {
       'SELECT u.id::text AS id FROM users u JOIN teacher_profiles tp ON tp.user_id = u.id',
       "WHERE u.auth_provider = 'supabase' AND u.auth_subject = $1 AND u.role = 'teacher' AND u.status = 'active'",
       "AND tp.verification_status = 'approved' AND tp.verified_at IS NOT NULL",
-      'FOR UPDATE OF u',
+      'FOR UPDATE OF u, tp',
     ].join(' '), [subject]);
     if (!rows[0]) throw new ForbiddenException({ code: 'VERIFIED_TEACHER_REQUIRED', message: 'An active, verified teacher account is required.' });
     return rows[0];
