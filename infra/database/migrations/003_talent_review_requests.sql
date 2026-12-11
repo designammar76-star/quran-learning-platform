@@ -19,11 +19,15 @@ CREATE TABLE IF NOT EXISTS talent_review_requests (
       'publication_pending', 'published', 'withdrawn'
     )
   ),
-  CONSTRAINT talent_review_assignment_check CHECK (
+  CONSTRAINT talent_review_assignment_required_check CHECK (
     status NOT IN (
       'assigned', 'technically_approved', 'technically_rejected',
       'publication_pending', 'published'
     ) OR assigned_teacher_id IS NOT NULL
+  ),
+  CONSTRAINT talent_review_unassigned_states_check CHECK (
+    status NOT IN ('draft', 'submitted', 'needs_resubmission')
+    OR assigned_teacher_id IS NULL
   ),
   CONSTRAINT talent_review_withdrawn_timestamp_check CHECK (
     (status = 'withdrawn' AND withdrawn_at IS NOT NULL)
@@ -94,7 +98,7 @@ BEGIN
         USING ERRCODE = '23514';
     END IF;
 
-    IF NEW.status = 'submitted' AND NEW.submitted_at IS NULL THEN
+    IF NEW.status = 'submitted' THEN
       NEW.submitted_at := now();
     END IF;
     NEW.version := 1;
