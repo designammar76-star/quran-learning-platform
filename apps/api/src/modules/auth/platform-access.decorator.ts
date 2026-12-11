@@ -5,7 +5,8 @@ export const PLATFORM_ACCESS_KEY = 'platformAccessPolicy';
 
 export type PlatformAccessPolicy =
   | { mode: 'identity' }
-  | { mode: 'roles'; roles: readonly PlatformRole[] };
+  | { mode: 'roles'; roles: readonly PlatformRole[] }
+  | { mode: 'student_talent_review_request' };
 
 /**
  * Allows a verified Supabase identity to reach account setup/readiness routes.
@@ -30,3 +31,18 @@ export const RequirePlatformRoles = (...roles: PlatformRole[]) => {
     { mode: 'roles', roles: [...new Set(roles)] } satisfies PlatformAccessPolicy,
   );
 };
+
+
+/**
+ * Allows a student with a complete profile to create or inspect their private
+ * talent-review request metadata, including while account activation is pending.
+ *
+ * This capability deliberately does not authorize audio upload, media access,
+ * publication, or any other student feature. Those routes require separate
+ * policies and security/privacy controls.
+ */
+export const AllowStudentTalentReviewRequest = () =>
+  SetMetadata(
+    PLATFORM_ACCESS_KEY,
+    { mode: 'student_talent_review_request' } satisfies PlatformAccessPolicy,
+  );
