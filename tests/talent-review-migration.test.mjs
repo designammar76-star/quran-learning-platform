@@ -13,6 +13,7 @@ test('talent review migration creates private request metadata and event history
   assert.match(migration, /student_id UUID NOT NULL REFERENCES users\(id\) ON DELETE RESTRICT/);
   assert.match(migration, /version INTEGER NOT NULL DEFAULT 1/);
   assert.match(migration, /talent_review_one_open_request_per_student_idx/);
+  assert.match(migration, /talent_review_unassigned_states_check/);
 
   for (const forbiddenField of [
     'guardian_consent',
