@@ -8,7 +8,7 @@ test('teacher assessment endpoint is role-protected and validates a versioned ma
   const dto = await read('../apps/api/src/modules/talent-reviews/dto/submit-talent-review-assessment.dto.ts');
   const service = await read('../apps/api/src/modules/talent-reviews/talent-reviews.service.ts');
   assert.match(controller, /@RequirePlatformRoles\('teacher'\)/);
-  assert.match(controller, /@Post\(':requestId\\/assessment'\)/);
+  assert.ok(controller.includes("@Post(':requestId/assessment')"));
   assert.match(controller, /ParseUUIDPipe/);
   assert.match(dto, /@ValidateNested\(\)/);
   assert.match(dto, /@Max\(100\)/);
