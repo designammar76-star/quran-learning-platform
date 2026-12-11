@@ -8,7 +8,7 @@ function isValidReadingProgressRecord(value) {
   if (!Number.isInteger(value.pageNumber) || value.pageNumber < 1 || value.pageNumber > 604) return false;
   if (typeof value.verseKey !== 'string') return false;
 
-  const match = /^([1-9]\d?):([1-9]\d{0,2})$/.exec(value.verseKey);
+  const match = /^([1-9]\d{0,2}):([1-9]\d{0,2})$/.exec(value.verseKey);
   if (!match || Number(match[1]) !== value.surahNumber) return false;
   if (Number(match[2]) > 286) return false;
 

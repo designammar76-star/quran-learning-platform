@@ -242,12 +242,15 @@ export default function StudentQuranScreen() {
     const page = mushafPages[selectedPageNumber - 1];
     if (!page) return;
 
+    const selectedSurahFirstAyah = page.ayahs.find(
+      (ayah) => Number(ayah.verse_key.split(':')[0]) === selectedSurahNumber,
+    );
     const verseKey =
       selectedBoundaryVerseKey && page.ayahs.some((ayah) => ayah.verse_key === selectedBoundaryVerseKey)
         ? selectedBoundaryVerseKey
-        : page.startVerseKey;
+        : selectedSurahFirstAyah?.verse_key ?? page.startVerseKey;
     const progress = createReadingProgressRecord({
-      surahNumber: selectedSurahNumber,
+      surahNumber: Number(verseKey.split(':')[0]),
       pageNumber: selectedPageNumber,
       verseKey,
     });
