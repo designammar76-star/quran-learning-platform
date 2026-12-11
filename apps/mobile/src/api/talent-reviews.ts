@@ -1,0 +1,59 @@
+import { PlatformApiError } from './platform-account';
+import { MOBILE_RUNTIME_CONFIG } from '../config/runtime-config';
+
+export type TalentReviewStatus = 'draft' | 'submitted' | 'assigned' | 'needs_resubmission' | 'technically_approved' | 'technically_rejected' | 'publication_pending' | 'published' | 'withdrawn';
+export type TalentReviewRequest = { id: string; status: TalentReviewStatus; submittedAt: string | null; assignedAt?: string | null; version: number; ageBand?: string | null; createdAt: string; updatedAt?: string };
+export type TalentReviewAssessmentInput = {
+  scores: { accuracy: number; clarity: number; performance: number; etiquette: number };
+  gates: { makharij: 'pass' | 'fail'; tajweed: 'pass' | 'fail' };
+  feedback: string;
+  decision: 'technically_approved' | 'needs_resubmission' | 'technically_rejected';
+  expectedVersion: number;
+};
+
+function endpoint(path: string): string {
+  const raw = MOBILE_RUNTIME_CONFIG.apiUrl.trim();
+  if (!raw) throw new PlatformApiError('PLATFORM_API_NOT_CONFIGURED', 0);
+  let base: URL;
+  try { base = new URL(raw); } catch { throw new PlatformApiError('PLATFORM_API_URL_INVALID', 0); }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
+  if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !(base.protocol === 'http:' && local))) throw new PlatformApiError('PLATFORM_API_URL_INVALID', 0);
+  return new URL('/api/v1' + path, base.origin).toString();
+}
+async function request<T>(path: string, token: string, method: 'GET' | 'POST' = 'GET', body?: unknown): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  let response: Response;
+  try {
+    response = await fetch(endpoint(path), { method, headers: { Accept: 'application/json', Authorization: 'Bearer ' + token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: controller.signal });
+  } catch { throw new PlatformApiError('PLATFORM_API_UNAVAILABLE', 0); }
+  finally { clearTimeout(timeout); }
+  let payload: Record<string, unknown> | null = null;
+  try { const parsed: unknown = await response.json(); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payload = parsed as Record<string, unknown>; } catch { payload = null; }
+  if (!response.ok || !payload) throw new PlatformApiError(typeof payload?.message === 'string' ? payload.message : 'PLATFORM_API_REQUEST_FAILED', response.status, typeof payload?.code === 'string' ? payload.code : undefined);
+  return payload as T;
+}
+function parseRequest(value: unknown): TalentReviewRequest {
+  if (!value || typeof value !== 'object') throw new PlatformApiError('TALENT_REVIEW_RESPONSE_INVALID', 502);
+  const item = value as Record<string, unknown>;
+  const states: TalentReviewStatus[] = ['draft','submitted','assigned','needs_resubmission','technically_approved','technically_rejected','publication_pending','published','withdrawn'];
+  if (typeof item.id !== 'string' || typeof item.status !== 'string' || !states.includes(item.status as TalentReviewStatus) || typeof item.version !== 'number' || typeof item.createdAt !== 'string') throw new PlatformApiError('TALENT_REVIEW_RESPONSE_INVALID', 502);
+  return { id: item.id, status: item.status as TalentReviewStatus, submittedAt: typeof item.submittedAt === 'string' ? item.submittedAt : null, assignedAt: typeof item.assignedAt === 'string' ? item.assignedAt : null, version: item.version, ageBand: typeof item.ageBand === 'string' ? item.ageBand : null, createdAt: item.createdAt, updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : undefined };
+}
+export async function fetchMyTalentReviews(token: string): Promise<TalentReviewRequest[]> {
+  const data = await request<{ requests: unknown[] }>('/talent-reviews/me', token);
+  if (!Array.isArray(data.requests)) throw new PlatformApiError('TALENT_REVIEW_RESPONSE_INVALID', 502);
+  return data.requests.map(parseRequest);
+}
+export async function createTalentReviewRequest(token: string): Promise<TalentReviewRequest> {
+  const data = await request<Record<string, unknown>>('/talent-reviews', token, 'POST');
+  return parseRequest({ ...data, createdAt: data.createdAt ?? new Date().toISOString() });
+}
+export async function fetchAssignedTalentReviews(token: string): Promise<TalentReviewRequest[]> {
+  const data = await request<{ requests: unknown[] }>('/teacher/talent-reviews/assigned', token);
+  if (!Array.isArray(data.requests)) throw new PlatformApiError('TALENT_REVIEW_RESPONSE_INVALID', 502);
+  return data.requests.map(parseRequest);
+}
+export async function submitTalentReviewAssessment(token: string, requestId: string, input: TalentReviewAssessmentInput): Promise<{ id: string; requestId: string; status: TalentReviewStatus; version: number }> {
+  return request('/teacher/talent-reviews/' + encodeURIComponent(requestId) + '/assessment', token, 'POST', { scores: input.scores, gates: input.gates, feedback: input.feedback, decision: input.decision, expectedVersion: input.expectedVersion });
+}
