@@ -114,7 +114,7 @@ export default function TeacherRecitationsScreen() {
             onPress={() => chooseRequest(item.id)}
             style={({ pressed }) => [styles.queueItem, selectedId === item.id && styles.queueItemSelected, pressed && styles.pressed]}
           >
-            <View style={styles.queueIcon}><AppIcon name="file-audio" color="#087C68" size={20} /></View>
+            <View style={styles.queueIcon}><AppIcon name="mic" color="#087C68" size={20} /></View>
             <View style={styles.queueCopy}>
               <Text style={styles.student}>{item.student}</Text>
               <Text style={styles.surah}>سورة {item.surah}</Text>
