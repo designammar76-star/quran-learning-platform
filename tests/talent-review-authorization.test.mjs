@@ -35,13 +35,20 @@ test('talent review lifecycle documents allowed transitions and terminal withdra
   assert.match(policy, /اجتاز الطالب بوابتي المخارج والتجويد/);
 });
 
-test('the existing global guardian-consent gate is explicitly tracked as a blocker, not bypassed', async () => {
+test('guardian consent remains mandatory for general student features while talent review uses a narrow capability', async () => {
   const policy = await read('../docs/architecture/talent-review-authorization.md');
   const guard = await read('../apps/api/src/modules/auth/platform-access.guard.ts');
+  const decorator = await read('../apps/api/src/modules/auth/platform-access.decorator.ts');
+  const accessTests = await read('../tests/platform-authorization.test.mjs');
 
+  assert.match(guard, /policyMode === 'student_talent_review_request'/);
   assert.match(guard, /if \(!account\.guardian_consent_verified\)/);
   assert.match(guard, /GUARDIAN_CONSENT_REQUIRED/);
-  assert.match(policy, /تعارض قائم يجب حله قبل إنشاء نقاط API/);
-  assert.match(policy, /لا يجوز الالتفاف على الحارس أو تعطيل شرط الموافقة لكل ميزات الطلاب/);
-  assert.match(policy, /أي استثناء مستقبلي يجب أن يكون محدوداً بمسارات المراجعة/);
+  assert.match(decorator, /AllowStudentTalentReviewRequest/);
+  assert.match(policy, /student_talent_review_request/);
+  assert.match(policy, /حتى إن كانت حالة الحساب `pending`/);
+  assert.match(policy, /لا يجوز استخدام هذه السياسة لمسارات الصوت أو بقية ميزات الطالب/);
+  assert.match(policy, /لا توجد endpoints للمراجعة أو الإسناد/);
+  assert.match(accessTests, /ordinary student features still require active account and verified guardian consent/);
+  assert.match(accessTests, /scoped talent-review request capability permits pending students without guardian consent/);
 });
