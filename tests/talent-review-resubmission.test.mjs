@@ -34,3 +34,10 @@ test('mobile renders assessment feedback and submits resubmission using current 
   assert.match(screen, /needsResubmission\.version/);
   assert.match(screen, /إعادة إرسال الطلب بعد التحسين/);
 });
+
+test('database state machine permits needs_resubmission to return to the unassigned submitted queue', async () => {
+  const migration = await read('../infra/database/migrations/004_talent_review_resubmission_assignment.sql');
+  assert.match(migration, /OLD\.status='needs_resubmission' AND NEW\.status IN \('submitted','withdrawn'\)/);
+  assert.match(migration, /NEW\.status='submitted' AND OLD\.status IN \('draft','needs_resubmission'\)/);
+  assert.match(migration, /NEW\.assigned_teacher_id:=NULL/);
+});
