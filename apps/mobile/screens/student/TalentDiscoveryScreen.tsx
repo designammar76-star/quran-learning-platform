@@ -111,7 +111,7 @@ export default function TalentDiscoveryScreen() {
       </PreviewCard>
 
       <PreviewEmptyState
-        icon="star"
+        icon="book"
         title="كل تلاوة متقنة إنجاز"
         body="حتى إن لم يتم قبول التسجيل للنشر، سيحصل الطالب على ملاحظات تساعده على التحسن."
       />
