@@ -32,7 +32,8 @@ test('public publishing is separate from private review and remains unavailable 
   const screen = await read('../apps/mobile/screens/student/TalentDiscoveryScreen.tsx');
   const app = await read('../apps/mobile/App.tsx');
 
-  assert.match(spec, /النشر العام: قرار مستقل لاحق عن القبول الفني/);
+  // Accept the optional Markdown bold markers following the policy label.
+  assert.match(spec, /النشر العام:\*{0,2}\s*قرار مستقل لاحق عن القبول الفني/);
   assert.match(spec, /التسجيلات خاصة افتراضياً/);
   assert.match(screen, /رفع التسجيل غير مفعّل بعد/);
   assert.match(screen, /قرار النشر منفصل عن قبول التلاوة/);
