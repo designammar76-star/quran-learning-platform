@@ -2,7 +2,7 @@ import { PlatformApiError } from './platform-account';
 import { MOBILE_RUNTIME_CONFIG } from '../config/runtime-config';
 
 export type TalentReviewStatus = 'draft' | 'submitted' | 'assigned' | 'needs_resubmission' | 'technically_approved' | 'technically_rejected' | 'publication_pending' | 'published' | 'withdrawn';
-export type TalentReviewRequest = { id: string; status: TalentReviewStatus; submittedAt: string | null; assignedAt?: string | null; version: number; ageBand?: string | null; createdAt: string; updatedAt?: string };
+export type TalentReviewRequest = { id: string; status: TalentReviewStatus; submittedAt: string | null; assignedAt?: string | null; version: number; ageBand?: string | null; createdAt: string; updatedAt?: string; assessment?: { scores: { accuracy: number; clarity: number; performance: number; etiquette: number }; gates: { makharij: 'pass' | 'fail'; tajweed: 'pass' | 'fail' }; feedback: string; decision: 'technically_approved' | 'needs_resubmission' | 'technically_rejected'; createdAt: string } | null };
 export type TalentReviewAssessmentInput = {
   scores: { accuracy: number; clarity: number; performance: number; etiquette: number };
   gates: { makharij: 'pass' | 'fail'; tajweed: 'pass' | 'fail' };
@@ -38,7 +38,26 @@ function parseRequest(value: unknown): TalentReviewRequest {
   const item = value as Record<string, unknown>;
   const states: TalentReviewStatus[] = ['draft','submitted','assigned','needs_resubmission','technically_approved','technically_rejected','publication_pending','published','withdrawn'];
   if (typeof item.id !== 'string' || typeof item.status !== 'string' || !states.includes(item.status as TalentReviewStatus) || typeof item.version !== 'number' || typeof item.createdAt !== 'string') throw new PlatformApiError('TALENT_REVIEW_RESPONSE_INVALID', 502);
-  return { id: item.id, status: item.status as TalentReviewStatus, submittedAt: typeof item.submittedAt === 'string' ? item.submittedAt : null, assignedAt: typeof item.assignedAt === 'string' ? item.assignedAt : null, version: item.version, ageBand: typeof item.ageBand === 'string' ? item.ageBand : null, createdAt: item.createdAt, updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : undefined };
+  let assessment: TalentReviewRequest['assessment'];
+  if (item.assessment && typeof item.assessment === 'object') {
+    const value = item.assessment as Record<string, unknown>;
+    const scores = value.scores as Record<string, unknown> | undefined;
+    const gates = value.gates as Record<string, unknown> | undefined;
+    if (!scores || !gates || typeof value.feedback !== 'string' ||
+        !['technically_approved', 'needs_resubmission', 'technically_rejected'].includes(String(value.decision)) ||
+        !['pass', 'fail'].includes(String(gates.makharij)) || !['pass', 'fail'].includes(String(gates.tajweed)) ||
+        ['accuracy', 'clarity', 'performance', 'etiquette'].some(key => typeof scores[key] !== 'number')) {
+      throw new PlatformApiError('TALENT_REVIEW_ASSESSMENT_INVALID', 502);
+    }
+    assessment = {
+      scores: { accuracy: scores.accuracy as number, clarity: scores.clarity as number, performance: scores.performance as number, etiquette: scores.etiquette as number },
+      gates: { makharij: gates.makharij as 'pass' | 'fail', tajweed: gates.tajweed as 'pass' | 'fail' },
+      feedback: value.feedback,
+      decision: value.decision as 'technically_approved' | 'needs_resubmission' | 'technically_rejected',
+      createdAt: typeof value.createdAt === 'string' ? value.createdAt : '',
+    };
+  } else assessment = null;
+  return { id: item.id, status: item.status as TalentReviewStatus, submittedAt: typeof item.submittedAt === 'string' ? item.submittedAt : null, assignedAt: typeof item.assignedAt === 'string' ? item.assignedAt : null, version: item.version, ageBand: typeof item.ageBand === 'string' ? item.ageBand : null, createdAt: item.createdAt, updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : undefined, assessment };
 }
 export async function fetchMyTalentReviews(token: string): Promise<TalentReviewRequest[]> {
   const data = await request<{ requests: unknown[] }>('/talent-reviews/me', token);
@@ -56,4 +75,9 @@ export async function fetchAssignedTalentReviews(token: string): Promise<TalentR
 }
 export async function submitTalentReviewAssessment(token: string, requestId: string, input: TalentReviewAssessmentInput): Promise<{ id: string; requestId: string; status: TalentReviewStatus; version: number }> {
   return request<{ id: string; requestId: string; status: TalentReviewStatus; version: number }>('/teacher/talent-reviews/' + encodeURIComponent(requestId) + '/assessment', token, 'POST', { scores: input.scores, gates: input.gates, feedback: input.feedback, decision: input.decision, expectedVersion: input.expectedVersion });
+}
+
+export async function resubmitTalentReviewRequest(token: string, requestId: string, expectedVersion: number): Promise<TalentReviewRequest> {
+  const data = await request<Record<string, unknown>>('/talent-reviews/' + encodeURIComponent(requestId) + '/resubmit', token, 'POST', { expectedVersion });
+  return parseRequest({ ...data, createdAt: data.createdAt ?? new Date().toISOString() });
 }
