@@ -55,5 +55,5 @@ export async function fetchAssignedTalentReviews(token: string): Promise<TalentR
   return data.requests.map(parseRequest);
 }
 export async function submitTalentReviewAssessment(token: string, requestId: string, input: TalentReviewAssessmentInput): Promise<{ id: string; requestId: string; status: TalentReviewStatus; version: number }> {
-  return request('/teacher/talent-reviews/' + encodeURIComponent(requestId) + '/assessment', token, 'POST', { scores: input.scores, gates: input.gates, feedback: input.feedback, decision: input.decision, expectedVersion: input.expectedVersion });
+  return request<{ id: string; requestId: string; status: TalentReviewStatus; version: number }>('/teacher/talent-reviews/' + encodeURIComponent(requestId) + '/assessment', token, 'POST', { scores: input.scores, gates: input.gates, feedback: input.feedback, decision: input.decision, expectedVersion: input.expectedVersion });
 }
