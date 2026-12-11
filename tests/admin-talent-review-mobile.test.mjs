@@ -60,7 +60,8 @@ test('admin mobile workflow uses authenticated API, optimistic version, and no m
   const app = await read('../apps/mobile/App.tsx');
   assert.match(screen, /fetchAdminTalentReviewQueue\(token\)/);
   assert.match(screen, /fetchVerifiedTalentReviewTeachers\(token\)/);
-  assert.match(screen, /assignAdminTalentReview\(token, selectedRequest\.id, selectedTeacher\.id, selectedRequest\.version\)/);
+  assert.match(screen, /assignAdminTalentReview\(token,selectedRequest\.id,selectedTeacher\.id,selectedRequest\.version\)/);
+  assert.match(screen, /reassignAdminTalentReview\(token,selectedRequest\.id,selectedTeacher\.id,selectedRequest\.version\)/);
   assert.match(screen, /لا توجد ملفات صوتية متاحة/);
   assert.doesNotMatch(screen + api, /storage_key|media_url|uploadBytes\(|audioUrl/i);
   assert.match(api, /\/admin\/talent-reviews\/teachers/);
