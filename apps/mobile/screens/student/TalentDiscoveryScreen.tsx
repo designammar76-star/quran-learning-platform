@@ -6,7 +6,7 @@ import type { StudentTabParamList } from '../../navigation/types';
 import { AppIcon } from '../../components/app-icon';
 import { PreviewCard, PreviewEmptyState, PreviewPage, PreviewPill, PreviewSection } from '../../components/preview-ui';
 import { useAuth } from '../../src/auth/auth-provider';
-import { createTalentReviewRequest, fetchMyTalentReviews } from '../../src/api/talent-reviews';
+import { createTalentReviewRequest, fetchMyTalentReviews, resubmitTalentReviewRequest } from '../../src/api/talent-reviews';
 import type { TalentReviewRequest, TalentReviewStatus } from '../../src/api/talent-reviews';
 
 const statusLabels: Record<TalentReviewStatus, string> = {
@@ -15,7 +15,7 @@ const statusLabels: Record<TalentReviewStatus, string> = {
   technically_rejected: 'لم تجتز المراجعة الفنية', publication_pending: 'بانتظار قرار النشر',
   published: 'منشور', withdrawn: 'مسحوب',
 };
-const openStatuses: TalentReviewStatus[] = ['draft', 'submitted', 'assigned', 'needs_resubmission', 'technically_approved', 'publication_pending'];
+const openStatuses: TalentReviewStatus[] = ['draft', 'submitted', 'assigned', 'technically_approved', 'publication_pending'];
 
 export default function TalentDiscoveryScreen({ onBack }: { onBack?: () => void } = {}) {
   const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
@@ -35,6 +35,20 @@ export default function TalentDiscoveryScreen({ onBack }: { onBack?: () => void 
   }, [token]);
   useEffect(() => { void refresh(); }, [refresh]);
   const hasOpenRequest = requests.some(item => openStatuses.includes(item.status));
+  const needsResubmission = requests.find(item => item.status === 'needs_resubmission');
+
+  const resubmit = async () => {
+    if (!token || !needsResubmission || submitting) return;
+    setSubmitting(true);
+    try {
+      await resubmitTalentReviewRequest(token, needsResubmission.id, needsResubmission.version);
+      Alert.alert('تمت إعادة إرسال الطلب', 'عاد طلبك إلى قائمة المراجعة بعد تحديثه.');
+      await refresh();
+    } catch {
+      Alert.alert('تعذرت إعادة الإرسال', 'ربما تغيرت حالة الطلب. حدّث القائمة ثم حاول مجدداً.');
+      await refresh();
+    } finally { setSubmitting(false); }
+  };
 
   const submit = async () => {
     if (!token || submitting || hasOpenRequest) return;
@@ -68,7 +82,13 @@ export default function TalentDiscoveryScreen({ onBack }: { onBack?: () => void 
         <PreviewCard>
           {loading ? <ActivityIndicator color="#087C68" /> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
-          {hasOpenRequest ? <View style={styles.notice}><AppIcon name="info" color="#A77B24" size={18} /><Text style={styles.body}>لديك طلب مفتوح بالفعل. يمكنك متابعة حالته أدناه؛ لا حاجة لإنشاء طلب مكرر.</Text></View> :
+          {needsResubmission ? <View style={styles.actionGroup}>
+            <View style={styles.notice}><AppIcon name="info" color="#A77B24" size={18} /><Text style={styles.body}>طلبك السابق يحتاج إلى تحسين. اقرأ ملاحظات المعلم أدناه ثم أعد إرسال الطلب بعد المراجعة.</Text></View>
+            <Pressable accessibilityRole="button" disabled={submitting || loading} onPress={() => void resubmit()} style={[styles.submitButton, (submitting || loading) && styles.disabled]}>
+              {submitting ? <ActivityIndicator color="#FFFFFF" /> : <AppIcon name="arrowLeft" color="#FFFFFF" size={17} />}
+              <Text style={styles.submitText}>إعادة إرسال الطلب بعد التحسين</Text>
+            </Pressable>
+          </View> : hasOpenRequest ? <View style={styles.notice}><AppIcon name="info" color="#A77B24" size={18} /><Text style={styles.body}>لديك طلب مفتوح بالفعل. يمكنك متابعة حالته أدناه؛ لا حاجة لإنشاء طلب مكرر.</Text></View> :
             <Pressable accessibilityRole="button" disabled={submitting || loading} onPress={() => void submit()} style={[styles.submitButton, (submitting || loading) && styles.disabled]}>
               {submitting ? <ActivityIndicator color="#FFFFFF" /> : <AppIcon name="arrowLeft" color="#FFFFFF" size={17} />}
               <Text style={styles.submitText}>إرسال طلب المراجعة</Text>
@@ -85,6 +105,13 @@ export default function TalentDiscoveryScreen({ onBack }: { onBack?: () => void 
             </View>
             <Text style={styles.requestId}>طلب مراجعة · {item.id.slice(0, 8)}</Text>
             <Text style={styles.body}>رقم الإصدار: {item.version}</Text>
+            {item.assessment ? <View style={styles.assessment}>
+              <Text style={styles.assessmentTitle}>تغذية المعلم الراجعة</Text>
+              <Text style={styles.body}>المخارج: {item.assessment.gates.makharij === 'pass' ? 'اجتاز' : 'لم يجتز'} · التجويد: {item.assessment.gates.tajweed === 'pass' ? 'اجتاز' : 'لم يجتز'}</Text>
+              <Text style={styles.body}>صحة التلاوة {item.assessment.scores.accuracy}/100 · الوضوح {item.assessment.scores.clarity}/100</Text>
+              <Text style={styles.body}>الأداء {item.assessment.scores.performance}/100 · آداب التلاوة {item.assessment.scores.etiquette}/100</Text>
+              <Text style={styles.feedback}>{item.assessment.feedback}</Text>
+            </View> : null}
           </PreviewCard>)}
         <Pressable accessibilityRole="button" onPress={() => { setLoading(true); void refresh(); }} style={styles.refreshButton}>
           <AppIcon name="clock" color="#087C68" size={15} /><Text style={styles.refreshText}>تحديث الحالة</Text>
@@ -112,6 +139,10 @@ const styles = StyleSheet.create({
   body: { color: '#64756F', fontSize: 10, lineHeight: 18, textAlign: 'right' },
   privacy: { color: '#76591D', fontSize: 9, lineHeight: 17, textAlign: 'right' },
   notice: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8 },
+  actionGroup: { gap: 10 },
+  assessment: { backgroundColor: '#F0F8F4', borderRadius: 12, padding: 10, gap: 6 },
+  assessmentTitle: { color: '#173A32', fontSize: 11, fontWeight: '900', textAlign: 'right' },
+  feedback: { color: '#173A32', fontSize: 10, lineHeight: 19, textAlign: 'right', backgroundColor: '#FFFFFF', borderRadius: 9, padding: 9 },
   noticeTitle: { color: '#76591D', fontSize: 12, fontWeight: '900' },
   submitButton: { minHeight: 47, borderRadius: 14, backgroundColor: '#087C68', flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 8 },
   submitText: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
