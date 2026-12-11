@@ -12,6 +12,7 @@ import PendingAccountScreen from './screens/PendingAccountScreen';
 import AccountUnavailableScreen from './screens/AccountUnavailableScreen';
 import RoomScreen from './screens/RoomScreen';
 import StudentHomeScreen from './screens/student/HomeScreen';
+import StudentTalentDiscoveryScreen from './screens/student/TalentDiscoveryScreen';
 import StudentQuranScreen from './screens/student/QuranScreen';
 import StudentJourneyScreen from './screens/student/JourneyScreen';
 import StudentCommunicationScreen from './screens/student/CommunicationScreen';
@@ -57,6 +58,7 @@ function StudentTabs() {
       <StudentTab.Screen name="Communication" component={StudentCommunicationScreen} options={{ title: 'التواصل', tabBarLabel: 'التواصل', tabBarIcon: ({ color }) => <AppIcon name="message" color={color} size={21} /> }} />
       <StudentTab.Screen name="Profile" component={StudentProfileScreen} options={{ title: 'حسابي', tabBarLabel: 'حسابي', tabBarIcon: ({ color }) => <AppIcon name="user" color={color} size={21} /> }} />
       <StudentTab.Screen name="Classrooms" component={StudentClassroomsScreen} options={{ tabBarButton: () => null }} />
+      <StudentTab.Screen name="TalentDiscovery" component={StudentTalentDiscoveryScreen} options={{ tabBarButton: () => null }} />
     </StudentTab.Navigator>
   );
 }

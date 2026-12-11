@@ -18,6 +18,7 @@ export type StudentTabParamList = {
   Communication: undefined;
   Profile: undefined;
   Classrooms: undefined;
+  TalentDiscovery: undefined;
 };
 
 export type TeacherTabParamList = {

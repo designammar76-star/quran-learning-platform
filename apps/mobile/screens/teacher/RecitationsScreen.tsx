@@ -35,6 +35,29 @@ export default function TeacherRecitationsScreen() {
         <Text style={styles.noticeBody}>هذه الصفحة تعرض تخطيطاً تجريبياً للجلسات فقط. لا توجد ملفات صوتية أو تسجيل أو تشغيل أو تنزيل، إلى أن تُعتمد سياسة الخصوصية والتخزين والاحتفاظ.</Text>
       </PreviewCard>
 
+      <PreviewSection title="مراجعة مواهب التلاوة" subtitle="القبول والنشر لا يتمان إلا بقرار يدوي من معلم مختص.">
+        <PreviewCard tone="mint">
+          <View style={styles.noticeHeading}>
+            <AppIcon name="sparkles" color="#087C68" size={22} />
+            <Text style={styles.noticeTitle}>قائمة مراجعة المواهب</Text>
+          </View>
+          <Text style={styles.noticeBody}>ستظهر هنا التسجيلات الخاصة التي أرسلها الطلاب بعد موافقة ولي الأمر، ثم تُسند إلى معلم مختص.</Text>
+          <View style={styles.sessionTop}>
+            <PreviewPill label="نموذج توضيحي فقط" tone="muted" />
+            <View style={styles.sessionCopy}>
+              <Text style={styles.student}>طلب تلاوة تجريبي</Text>
+              <Text style={styles.surah}>لا يوجد تسجيل حقيقي متاح للمراجعة</Text>
+            </View>
+            <View style={styles.mic}><AppIcon name="shield" color="#087C68" size={21} /></View>
+          </View>
+          <View style={styles.reviewRule}>
+            <Text style={styles.reviewRuleTitle}>بوابة القبول الإلزامية</Text>
+            <Text style={styles.reviewRuleBody}>٦٠٪ على الأقل، مع سلامة المخارج وصحة أساسيات التجويد. لا يمكن تجاوز الشرطين الإلزاميين بالنتيجة الرقمية.</Text>
+          </View>
+          <Text style={styles.reviewRuleBody}>يسجل المعلم درجته وملاحظاته، ثم يختار يدوياً: قبول للنشر، طلب إعادة التسجيل/التدريب، أو رفض مسبب.</Text>
+        </PreviewCard>
+      </PreviewSection>
+
       <PreviewSection title="جلسات مقترحة" subtitle="أمثلة افتراضية على قائمة متابعة المعلم.">
         {sessions.map((session) => (
           <PreviewCard key={session.id}>
@@ -56,6 +79,9 @@ export default function TeacherRecitationsScreen() {
 }
 
 const styles = StyleSheet.create({
+  reviewRule: { backgroundColor: '#FFFFFF', borderRadius: 13, padding: 11, gap: 5, borderWidth: 1, borderColor: '#DCEDE4' },
+  reviewRuleTitle: { color: '#087C68', fontSize: 11, fontWeight: '900', textAlign: 'right' },
+  reviewRuleBody: { color: '#64756F', fontSize: 10, lineHeight: 18, textAlign: 'right' },
   noticeHeading: { flexDirection: 'row-reverse', alignItems: 'center', gap: 9 },
   noticeTitle: { color: '#76591D', fontSize: 13, fontWeight: '900', textAlign: 'right' },
   noticeBody: { color: '#6F623F', fontSize: 10, lineHeight: 19, textAlign: 'right' },

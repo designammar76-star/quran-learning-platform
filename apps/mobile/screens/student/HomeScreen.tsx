@@ -224,6 +224,23 @@ export default function StudentHomeScreen() {
           </View>
         </View>
 
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="اكتشاف المواهب، شارك تلاوتك بعد مراجعة المعلم"
+          onPress={() => navigation.navigate('TalentDiscovery')}
+          style={({ pressed }) => [styles.talentCard, pressed && styles.pressed]}
+        >
+          <View style={styles.talentIcon}>
+            <AppIcon name="sparkles" color="#A77B24" size={25} />
+          </View>
+          <View style={styles.talentCopy}>
+            <Text style={styles.talentEyebrow}>مساحة جديدة للمبدعين</Text>
+            <Text style={styles.talentTitle}>اكتشاف المواهب</Text>
+            <Text style={styles.talentSubtitle}>شارك تلاوتك بعد اعتمادها من معلم مختص</Text>
+          </View>
+          <View style={styles.talentArrow}><Text style={styles.talentArrowText}>←</Text></View>
+        </Pressable>
+
         <View style={styles.messageCard}>
           <View style={styles.messageIcon}>
             <Icon name="message" color={C.white} size={20} />
@@ -364,6 +381,26 @@ const styles = StyleSheet.create({
   taskArrow: { width: 24, height: 24, borderRadius: 12, backgroundColor: C.emerald, alignItems: 'center', justifyContent: 'center' },
   taskArrowGold: { backgroundColor: C.gold },
   taskArrowText: { color: C.white, fontSize: 15, fontWeight: '900' },
+  talentCard: {
+    marginHorizontal: 16,
+    marginTop: 18,
+    minHeight: 92,
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: '#EBDDB8',
+    backgroundColor: '#FFFBF0',
+    flexDirection: 'row-reverse',
+    alignItems: 'center',
+    padding: 13,
+    gap: 11,
+  },
+  talentIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#FFF1C9', alignItems: 'center', justifyContent: 'center' },
+  talentCopy: { flex: 1, alignItems: 'flex-end', gap: 4 },
+  talentEyebrow: { color: '#A77B24', fontSize: 9, fontWeight: '900' },
+  talentTitle: { color: C.deep, fontSize: 15, fontWeight: '900', textAlign: 'right' },
+  talentSubtitle: { color: C.secondary, fontSize: 10, textAlign: 'right' },
+  talentArrow: { width: 29, height: 29, borderRadius: 15, backgroundColor: C.gold, alignItems: 'center', justifyContent: 'center' },
+  talentArrowText: { color: C.white, fontSize: 17, fontWeight: '900' },
   messageCard: {
     marginHorizontal: 16,
     marginTop: 18,
