@@ -32,6 +32,12 @@ export function resolveReadiness(row: CurrentAccountRow): AccountReadiness {
       : 'pending_account';
   }
 
+  if (row.role === 'admin') {
+    return row.account_status === 'active'
+      ? 'ready_for_role_authorization'
+      : 'pending_account';
+  }
+
   return row.account_status === 'active'
     ? 'unsupported_role'
     : 'pending_account';

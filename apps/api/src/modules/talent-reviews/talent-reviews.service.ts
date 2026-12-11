@@ -103,6 +103,20 @@ export class TalentReviewsService {
     });
   }
 
+  async listVerifiedTeachers(adminSubject: string) {
+    return this.database.transaction(async tx => {
+      await this.resolveAdmin(tx, adminSubject);
+      const rows = await tx.query<{ id: string; display_name: string }>([
+        'SELECT u.id::text AS id, u.display_name',
+        'FROM users u JOIN teacher_profiles tp ON tp.user_id = u.id',
+        "WHERE u.role = 'teacher' AND u.status = 'active'",
+        "AND tp.verification_status = 'approved' AND tp.verified_at IS NOT NULL",
+        'ORDER BY u.display_name ASC LIMIT 100',
+      ].join(' '));
+      return { teachers: rows.map(row => ({ id: row.id, displayName: row.display_name })) };
+    });
+  }
+
   async assignRequest(adminSubject: string, requestId: string, teacherId: string, expectedVersion: number) {
     return this.database.transaction(async tx => {
       const adminId = await this.resolveAdmin(tx, adminSubject);

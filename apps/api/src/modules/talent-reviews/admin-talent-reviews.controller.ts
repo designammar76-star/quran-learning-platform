@@ -18,6 +18,11 @@ export class AdminTalentReviewsController {
     return this.talentReviews.listUnassignedRequests(auth.subject, limit);
   }
 
+  @Get('teachers')
+  listVerifiedTeachers(@CurrentAuth() auth: AuthContext) {
+    return this.talentReviews.listVerifiedTeachers(auth.subject);
+  }
+
   @Post(':requestId/assign')
   assign(
     @CurrentAuth() auth: AuthContext,

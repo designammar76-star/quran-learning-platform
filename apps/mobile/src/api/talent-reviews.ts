@@ -81,3 +81,39 @@ export async function resubmitTalentReviewRequest(token: string, requestId: stri
   const data = await request<Record<string, unknown>>('/talent-reviews/' + encodeURIComponent(requestId) + '/resubmit', token, 'POST', { expectedVersion });
   return parseRequest({ ...data, createdAt: data.createdAt ?? new Date().toISOString() });
 }
+
+
+export type AdminTalentReviewTeacher = { id: string; displayName: string };
+
+export async function fetchAdminTalentReviewQueue(token: string): Promise<TalentReviewRequest[]> {
+  const data = await request<{ requests: unknown[] }>('/admin/talent-reviews/queue?limit=100', token);
+  if (!Array.isArray(data.requests)) throw new PlatformApiError('TALENT_REVIEW_RESPONSE_INVALID', 502);
+  return data.requests.map(parseRequest);
+}
+
+export async function fetchVerifiedTalentReviewTeachers(token: string): Promise<AdminTalentReviewTeacher[]> {
+  const data = await request<{ teachers: unknown[] }>('/admin/talent-reviews/teachers', token);
+  if (!Array.isArray(data.teachers)) throw new PlatformApiError('TALENT_REVIEW_TEACHERS_RESPONSE_INVALID', 502);
+  return data.teachers.map(value => {
+    if (!value || typeof value !== 'object') throw new PlatformApiError('TALENT_REVIEW_TEACHER_INVALID', 502);
+    const teacher = value as Record<string, unknown>;
+    if (typeof teacher.id !== 'string' || typeof teacher.displayName !== 'string' || !teacher.displayName.trim()) {
+      throw new PlatformApiError('TALENT_REVIEW_TEACHER_INVALID', 502);
+    }
+    return { id: teacher.id, displayName: teacher.displayName };
+  });
+}
+
+export async function assignAdminTalentReview(
+  token: string,
+  requestId: string,
+  teacherId: string,
+  expectedVersion: number,
+): Promise<{ id: string; status: TalentReviewStatus; version: number }> {
+  return request<{ id: string; status: TalentReviewStatus; version: number }>(
+    '/admin/talent-reviews/' + encodeURIComponent(requestId) + '/assign',
+    token,
+    'POST',
+    { teacherId, expectedVersion },
+  );
+}

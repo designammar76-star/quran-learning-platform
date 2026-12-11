@@ -1,4 +1,4 @@
-export type AppNavigationMode = 'auth' | 'setup' | 'pending' | 'unavailable' | 'student' | 'teacher' | 'talentReview';
+export type AppNavigationMode = 'auth' | 'setup' | 'pending' | 'unavailable' | 'student' | 'teacher' | 'admin' | 'talentReview';
 
 export type AccountFlowState =
   | 'checking'
@@ -47,6 +47,14 @@ export function resolveAppNavigationMode(input: {
     account.role === 'teacher'
   ) {
     return 'teacher';
+  }
+
+  if (
+    account?.accountStatus === 'active' &&
+    account.accountReadiness === 'ready_for_role_authorization' &&
+    account.role === 'admin'
+  ) {
+    return 'admin';
   }
 
   return 'pending';

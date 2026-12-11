@@ -9,6 +9,7 @@ export type RootStackParamList = {
   Unavailable: undefined;
   Student: undefined;
   Teacher: undefined;
+  Admin: undefined;
   Room: undefined;
 };
 

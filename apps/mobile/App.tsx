@@ -25,6 +25,7 @@ import TeacherClassroomsScreen from './screens/teacher/ClassroomsScreen';
 import TeacherRecitationsScreen from './screens/teacher/RecitationsScreen';
 import TeacherProfileScreen from './screens/teacher/ProfileScreen';
 import TeacherTasksScreen from './screens/teacher/TasksScreen';
+import AdminTalentReviewsScreen from './screens/admin/TalentReviewsScreen';
 import { AuthProvider, useAuth } from './src/auth/auth-provider';
 import { MOBILE_RUNTIME_CONFIG } from './src/config/runtime-config';
 import DesignPreviewHubScreen from './screens/DesignPreviewHubScreen';
@@ -115,7 +116,7 @@ function AppNavigator() {
     mode === 'pending' ? 'Pending' :
     mode === 'talentReview' ? 'TalentReview' :
     mode === 'unavailable' ? 'Unavailable' :
-    mode === 'student' ? 'Student' : 'Teacher';
+    mode === 'student' ? 'Student' : mode === 'admin' ? 'Admin' : 'Teacher';
 
   return (
     <NavigationContainer theme={navigationTheme}>
@@ -149,6 +150,7 @@ function AppNavigator() {
           <RootStack.Screen name="Teacher" component={TeacherTabs} />
           <RootStack.Screen name="Room" component={RoomScreen} />
         </> : null}
+        {mode === 'admin' ? <RootStack.Screen name="Admin" component={AdminTalentReviewsScreen} /> : null}
       </RootStack.Navigator>
     </NavigationContainer>
   );
