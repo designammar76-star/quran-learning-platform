@@ -6,6 +6,9 @@ interface OwnerRow { id: string }
 interface RequestRow {
   id: string; status: string; submitted_at: Date | null; assigned_at: Date | null;
   withdrawn_at: Date | null; version: number; created_at: Date; updated_at: Date;
+  accuracy_score?: number | null; clarity_score?: number | null; performance_score?: number | null;
+  etiquette_score?: number | null; makharij_gate?: string | null; tajweed_gate?: string | null;
+  assessment_feedback?: string | null; assessment_decision?: string | null; assessment_created_at?: Date | null;
 }
 interface QueueRow {
   id: string; status: string; submitted_at: Date | null; version: number;
@@ -19,15 +22,48 @@ export class TalentReviewsService {
 
   async listOwnRequests(subject: string) {
     const rows = await this.database.query<RequestRow>([
-      'SELECT tr.id::text AS id, tr.status, tr.submitted_at, tr.assigned_at, tr.withdrawn_at, tr.version, tr.created_at, tr.updated_at',
+      'SELECT tr.id::text AS id, tr.status, tr.submitted_at, tr.assigned_at, tr.withdrawn_at, tr.version, tr.created_at, tr.updated_at,',
+      'ta.accuracy_score, ta.clarity_score, ta.performance_score, ta.etiquette_score, ta.makharij_gate, ta.tajweed_gate,',
+      'ta.feedback AS assessment_feedback, ta.decision AS assessment_decision, ta.created_at AS assessment_created_at',
       'FROM talent_review_requests tr JOIN users u ON u.id = tr.student_id',
+      'LEFT JOIN LATERAL (SELECT accuracy_score, clarity_score, performance_score, etiquette_score, makharij_gate, tajweed_gate, feedback, decision, created_at',
+      'FROM talent_review_assessments WHERE request_id = tr.id ORDER BY created_at DESC LIMIT 1) ta ON TRUE',
       "WHERE u.auth_provider = 'supabase' AND u.auth_subject = $1",
       'ORDER BY tr.created_at DESC LIMIT 50',
     ].join(' '), [subject]);
     return { requests: rows.map(r => ({
       id: r.id, status: r.status, submittedAt: r.submitted_at, assignedAt: r.assigned_at,
       withdrawnAt: r.withdrawn_at, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at,
+      assessment: r.assessment_decision ? {
+        scores: { accuracy: r.accuracy_score, clarity: r.clarity_score, performance: r.performance_score, etiquette: r.etiquette_score },
+        gates: { makharij: r.makharij_gate, tajweed: r.tajweed_gate },
+        feedback: r.assessment_feedback, decision: r.assessment_decision, createdAt: r.assessment_created_at,
+      } : null,
     })) };
+  }
+
+  async resubmitRequest(subject: string, requestId: string, expectedVersion: number) {
+    return this.database.transaction(async tx => {
+      const student = await this.resolveStudent(tx, subject);
+      const rows = await tx.query<{ id: string; status: string; version: number }>([
+        'SELECT id::text AS id, status, version FROM talent_review_requests',
+        'WHERE id = $1::uuid AND student_id = $2::uuid FOR UPDATE',
+      ].join(' '), [requestId, student.id]);
+      const request = rows[0];
+      if (!request) throw new NotFoundException({ code: 'TALENT_REVIEW_NOT_FOUND', message: 'The talent review request was not found.' });
+      if (request.status !== 'needs_resubmission' || request.version !== expectedVersion) {
+        throw new ConflictException({ code: 'TALENT_REVIEW_NOT_RESUBMITTABLE', message: 'The request is no longer awaiting resubmission or has changed.' });
+      }
+      await tx.query("SELECT set_config('app.actor_id', $1, true)", [student.id]);
+      const updated = await tx.query<RequestRow>([
+        "UPDATE talent_review_requests SET status = 'submitted'",
+        'WHERE id = $1::uuid AND student_id = $2::uuid AND status = \'needs_resubmission\' AND version = $3',
+        'RETURNING id::text AS id, status, submitted_at, version, created_at, updated_at',
+      ].join(' '), [requestId, student.id, expectedVersion]);
+      if (!updated[0]) throw new ConflictException({ code: 'TALENT_REVIEW_RESUBMISSION_CONFLICT', message: 'The request changed while resubmitting.' });
+      const row = updated[0];
+      return { id: row.id, status: row.status, submittedAt: row.submitted_at, version: row.version, createdAt: row.created_at, updatedAt: row.updated_at };
+    });
   }
 
   async createRequest(subject: string) {
