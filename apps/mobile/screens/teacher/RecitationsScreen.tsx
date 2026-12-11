@@ -97,7 +97,7 @@ export default function TeacherRecitationsScreen() {
         {requests.map(item => <Pressable key={item.id} onPress={() => chooseRequest(item.id)}
           accessibilityRole="button" accessibilityState={{ selected: selectedId === item.id }}
           style={[styles.queueItem, selectedId === item.id && styles.queueSelected]}>
-          <View style={styles.queueIcon}><AppIcon name="fileText" color="#087C68" size={19} /></View>
+          <View style={styles.queueIcon}><AppIcon name="clipboard" color="#087C68" size={19} /></View>
           <View style={styles.queueCopy}>
             <Text style={styles.queueTitle}>طلب مراجعة · {item.id.slice(0, 8)}</Text>
             <Text style={styles.queueMeta}>الفئة العمرية: {item.ageBand ?? 'غير محددة'} · الإصدار {item.version}</Text>
@@ -105,7 +105,7 @@ export default function TeacherRecitationsScreen() {
           <PreviewPill label="بانتظار التقييم" tone="muted" />
         </Pressable>)}
         <Pressable accessibilityRole="button" onPress={() => { setLoading(true); void refresh(); }} style={styles.refreshButton}>
-          <AppIcon name="refreshCw" color="#087C68" size={15} /><Text style={styles.refreshText}>تحديث القائمة</Text>
+          <AppIcon name="clock" color="#087C68" size={15} /><Text style={styles.refreshText}>تحديث القائمة</Text>
         </Pressable>
       </PreviewSection>
       {selected ? <PreviewSection title="نموذج التقييم اليدوي" subtitle="لا يوجد مجموع نهائي أو عتبة رقمية معتمدة حالياً.">
