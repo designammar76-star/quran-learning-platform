@@ -12,7 +12,7 @@ interface RequestRow {
 }
 interface QueueRow {
   id: string; status: string; submitted_at: Date | null; version: number;
-  age_band: string | null; created_at: Date;
+  age_band: string | null; created_at: Date; assigned_teacher_id?: string;
 }
 interface TeacherRow { id: string; verification_status: string; verified_at: Date | null; account_status: string }
 
