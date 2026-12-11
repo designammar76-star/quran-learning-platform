@@ -92,6 +92,35 @@ export class PlatformAccessGuard implements CanActivate {
       );
     }
 
+    // Talent-review request access is a deliberately narrow student capability.
+    // It permits request metadata only; it does not authorize audio upload,
+    // media retrieval, publication, or any other student feature.
+    if (policy.mode === 'student_talent_review_request') {
+      if (account.role !== 'student') {
+        throw forbidden(
+          'PLATFORM_ROLE_NOT_ALLOWED',
+          'Only student accounts can submit a talent review request.',
+        );
+      }
+      if (account.account_status === 'suspended') {
+        throw forbidden('ACCOUNT_SUSPENDED', 'This platform account is suspended.');
+      }
+      if (account.account_status === 'closed') {
+        throw forbidden('ACCOUNT_CLOSED', 'This platform account is closed.');
+      }
+      if (account.account_status !== 'active' && account.account_status !== 'pending') {
+        throw forbidden('ACCOUNT_NOT_ACTIVE', 'This platform account is not eligible.');
+      }
+      if (!account.has_student_profile) {
+        throw forbidden('PROFILE_INCOMPLETE', 'The student profile is incomplete.');
+      }
+
+      // Guardian consent is intentionally not a product-level prerequisite for
+      // creating a private review request. Any future audio-processing endpoint
+      // must have its own approved privacy/legal and secure-media controls.
+      return true;
+    }
+
     if (!policy.roles.includes(account.role)) {
       throw forbidden(
         'PLATFORM_ROLE_NOT_ALLOWED',
