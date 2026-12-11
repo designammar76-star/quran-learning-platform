@@ -42,15 +42,16 @@ test('pull-request CI never pushes lockfile synchronization to a synthetic merge
 test('native navigation gates role spaces behind account readiness', () => {
   const app = read('apps/mobile/App.tsx');
   const routes = read('apps/mobile/navigation/types.ts');
-  for (const token of ['NavigationContainer', 'createNativeStackNavigator', 'createBottomTabNavigator', 'SafeAreaProvider', 'ready_for_role_authorization']) {
-    assert.ok(app.includes(token), 'Missing account route guard: ' + token);
+  const navigation = read('apps/mobile/src/auth/account-navigation.ts');
+  for (const token of ['NavigationContainer', 'createNativeStackNavigator', 'createBottomTabNavigator', 'SafeAreaProvider']) {
+    assert.ok(app.includes(token), 'Missing native navigation primitive: ' + token);
   }
-  for (const screen of ['Entry','SignIn','SignUp','AccountSetup','Pending','Unavailable','Student','Teacher','Room']) {
+  for (const screen of ['Entry','SignIn','SignUp','AccountSetup','Pending','TalentReview','Unavailable','Student','Teacher','Room']) {
     assert.match(routes, new RegExp('^  ' + screen + ': undefined;', 'm'));
   }
-  assert.match(app, /accountFlowState === 'not_linked'/);
-  assert.match(app, /account\?\.accountStatus === 'active'/);
-  assert.match(app, /account\.accountReadiness === 'ready_for_role_authorization'/);
+  assert.ok(navigation.includes("accountFlowState === 'not_linked'"));
+  assert.ok(navigation.includes("account?.accountStatus === 'active'"));
+  assert.ok(navigation.includes("account.accountReadiness === 'ready_for_role_authorization'"));
 });
 
 test('entry screen has no direct student or teacher preview bypass', () => {

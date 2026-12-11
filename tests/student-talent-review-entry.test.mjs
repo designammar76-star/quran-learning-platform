@@ -114,6 +114,6 @@ test('the restricted entry screen is registered without exposing the student tab
   const app = await readFile(path.join(root, 'apps/mobile/App.tsx'), 'utf8');
   assert.match(app, /mode === 'talentReview'/);
   assert.match(app, /name="TalentReview" component={StudentTalentReviewEntryScreen}/);
-  assert.match(app, /navigation.replace('Pending')/);
+  assert.ok(app.includes("navigation.replace('Pending')"));
   assert.match(app, /StudentTalentDiscoveryScreen onBack=/);
 });
