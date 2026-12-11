@@ -11,21 +11,6 @@ import { TasksModule } from './modules/tasks/tasks.module';
 import { AssessmentsModule } from './modules/assessments/assessments.module';
 import { SafetyModule } from './modules/safety/safety.module';
 import { AdminModule } from './modules/admin/admin.module';
-
-@Module({
-  imports: [
-    HealthModule,
-    AuthModule,
-    UsersModule,
-    OnboardingModule,
-    ClassroomsModule,
-    QuranModule,
-    JourneyModule,
-    MessagingModule,
-    TasksModule,
-    AssessmentsModule,
-    SafetyModule,
-    AdminModule,
-  ],
-})
+import { TalentReviewsModule } from './modules/talent-reviews/talent-reviews.module';
+@Module({ imports: [HealthModule, AuthModule, UsersModule, OnboardingModule, ClassroomsModule, QuranModule, JourneyModule, MessagingModule, TasksModule, AssessmentsModule, SafetyModule, AdminModule, TalentReviewsModule] })
 export class AppModule {}
