@@ -34,3 +34,17 @@ test('mobile API exposes typed event history, assigned queue and versioned reass
  assert.match(api, /expectedVersion/);
  assert.doesNotMatch(api, /storage_key|media_url|audioUrl|uploadBytes\(/i);
 });
+test('admin workspace integrates teacher verification and talent review lifecycle', async () => {
+ const screen=await read('../apps/mobile/screens/admin/TalentReviewsScreen.tsx');
+ const api=await read('../apps/mobile/src/api/talent-reviews.ts');
+ assert.match(screen,/fetchAdminTeacherReviewCandidates/);
+ assert.match(screen,/reviewAdminTeacherAccount/);
+ assert.match(screen,/مرجع التحقق الخارجي/);
+ assert.match(screen,/fetchAdminAssignedTalentReviews/);
+ assert.match(screen,/fetchAdminTalentReviewEvents/);
+ assert.match(screen,/reassignAdminTalentReview/);
+ assert.match(screen,/السجل الزمني للطلب المحدد/);
+ assert.match(api,/ADMIN_TEACHER_REVIEW_CANDIDATE_INVALID/);
+ assert.match(api,/\/admin\/teachers\/' \+ encodeURIComponent\(teacherId\) \+ '\/review/);
+ assert.doesNotMatch(screen+api,/storage_key|media_url|audioUrl|uploadBytes\(/i);
+});

@@ -160,13 +160,13 @@ export class TalentReviewsService {
     return this.database.transaction(async tx => {
       await this.resolveAdmin(tx, adminSubject);
       const rows = await tx.query<QueueRow & { teacher_name: string }>([
-        'SELECT tr.id::text AS id, tr.status, tr.submitted_at, tr.version, tr.created_at, sp.age_band, u.display_name AS teacher_name',
+        'SELECT tr.id::text AS id, tr.status, tr.submitted_at, tr.version, tr.created_at, sp.age_band, tr.assigned_teacher_id::text AS assigned_teacher_id, u.display_name AS teacher_name',
         'FROM talent_review_requests tr JOIN student_profiles sp ON sp.user_id = tr.student_id',
         'JOIN users u ON u.id = tr.assigned_teacher_id',
         "WHERE tr.status = 'assigned' AND tr.assigned_teacher_id IS NOT NULL",
         'ORDER BY tr.assigned_at ASC NULLS LAST, tr.created_at ASC LIMIT 100',
       ].join(' '));
-      return { requests: rows.map(r => ({ id: r.id, status: r.status, submittedAt: r.submitted_at, version: r.version, ageBand: r.age_band, createdAt: r.created_at, assignedTeacherName: r.teacher_name })) };
+      return { requests: rows.map(r => ({ id: r.id, status: r.status, submittedAt: r.submitted_at, version: r.version, ageBand: r.age_band, createdAt: r.created_at, assignedTeacherName: r.teacher_name, assignedTeacherId: r.assigned_teacher_id })) };
     });
   }
 

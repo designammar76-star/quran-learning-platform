@@ -8,6 +8,7 @@ import {
   StatusBar,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,10 +17,17 @@ import { useAuth } from '../../src/auth/auth-provider';
 import {
   assignAdminTalentReview,
   fetchAdminTalentReviewQueue,
+  fetchAdminAssignedTalentReviews,
+  fetchAdminTalentReviewEvents,
+  fetchAdminTeacherReviewCandidates,
+  reviewAdminTeacherAccount,
+  reassignAdminTalentReview,
   fetchVerifiedTalentReviewTeachers,
 } from '../../src/api/talent-reviews';
 import type {
   AdminTalentReviewTeacher,
+  AdminTeacherReviewCandidate,
+  TalentReviewEvent,
   TalentReviewRequest,
 } from '../../src/api/talent-reviews';
 
@@ -47,6 +55,13 @@ export default function AdminTalentReviewsScreen() {
   const token = session?.access_token;
   const [requests, setRequests] = useState<TalentReviewRequest[]>([]);
   const [teachers, setTeachers] = useState<AdminTalentReviewTeacher[]>([]);
+  const [assignedRequests, setAssignedRequests] = useState<TalentReviewRequest[]>([]);
+  const [events, setEvents] = useState<TalentReviewEvent[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [teacherCandidates, setTeacherCandidates] = useState<AdminTeacherReviewCandidate[]>([]);
+  const [evidenceReference, setEvidenceReference] = useState('');
+  const [privateNotes, setPrivateNotes] = useState('');
+  const [reviewingTeacherId, setReviewingTeacherId] = useState<string | null>(null);
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [selectedTeacherId, setSelectedTeacherId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,19 +72,15 @@ export default function AdminTalentReviewsScreen() {
   const refresh = useCallback(async () => {
     if (!token) {
       setRequests([]);
-      setTeachers([]);
+      setTeachers([]); setAssignedRequests([]); setTeacherCandidates([]);
       setLoading(false);
       return;
     }
     setError(null);
     try {
-      const [queue, verifiedTeachers] = await Promise.all([
-        fetchAdminTalentReviewQueue(token),
-        fetchVerifiedTalentReviewTeachers(token),
-      ]);
-      setRequests(queue);
-      setTeachers(verifiedTeachers);
-      setSelectedRequestId(current => queue.some(item => item.id === current) ? current : queue[0]?.id ?? null);
+      const [queue, verifiedTeachers, assigned, candidates] = await Promise.all([fetchAdminTalentReviewQueue(token),fetchVerifiedTalentReviewTeachers(token),fetchAdminAssignedTalentReviews(token),fetchAdminTeacherReviewCandidates(token)]);
+      setRequests(queue); setAssignedRequests(assigned); setTeachers(verifiedTeachers); setTeacherCandidates(candidates);
+      setSelectedRequestId(current => [...queue,...assigned].some(item => item.id === current) ? current : queue[0]?.id ?? assigned[0]?.id ?? null);
       setSelectedTeacherId(current => verifiedTeachers.some(item => item.id === current) ? current : verifiedTeachers[0]?.id ?? null);
     } catch {
       setError('تعذر تحميل قائمة الطلبات أو المعلمين المعتمدين. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.');
@@ -82,9 +93,16 @@ export default function AdminTalentReviewsScreen() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   const selectedRequest = useMemo(
-    () => requests.find(item => item.id === selectedRequestId) ?? null,
-    [requests, selectedRequestId],
+    () => [...requests,...assignedRequests].find(item => item.id === selectedRequestId) ?? null,
+    [requests,assignedRequests,selectedRequestId],
   );
+  useEffect(() => {
+    if (!token || !selectedRequestId) { setEvents([]); return; }
+    let active=true; setEventsLoading(true);
+    void fetchAdminTalentReviewEvents(token,selectedRequestId).then(value=>{if(active)setEvents(value);}).catch(()=>{if(active)setEvents([]);}).finally(()=>{if(active)setEventsLoading(false);});
+    return ()=>{active=false;};
+  },[token,selectedRequestId]);
+
   const selectedTeacher = useMemo(
     () => teachers.find(item => item.id === selectedTeacherId) ?? null,
     [teachers, selectedTeacherId],
@@ -94,15 +112,16 @@ export default function AdminTalentReviewsScreen() {
     if (!token || !selectedRequest || !selectedTeacher || assigning) return;
     setAssigning(true);
     try {
-      await assignAdminTalentReview(token, selectedRequest.id, selectedTeacher.id, selectedRequest.version);
-      Alert.alert('تم إسناد الطلب', 'أُسند الطلب إلى المعلم المعتمد، وسيظهر في قائمة طلباته.');
-      setSelectedRequestId(null);
+      const reassignment=selectedRequest.status==='assigned';
+      if(reassignment) await reassignAdminTalentReview(token,selectedRequest.id,selectedTeacher.id,selectedRequest.version);
+      else await assignAdminTalentReview(token,selectedRequest.id,selectedTeacher.id,selectedRequest.version);
+      Alert.alert(reassignment?'تم تغيير المعلم':'تم إسناد الطلب',reassignment?'تم تسجيل تغيير المعلم في سجل الأحداث.':'أُسند الطلب إلى المعلم المعتمد، وسيظهر في قائمة طلباته.');
       await refresh();
     } catch (cause) {
       const code = (cause as { code?: string }).code;
       Alert.alert(
         'تعذر إسناد الطلب',
-        code === 'TALENT_REVIEW_STALE_OR_NOT_ASSIGNABLE' || code === 'TALENT_REVIEW_ASSIGNMENT_CONFLICT'
+        code === 'TALENT_REVIEW_STALE_OR_NOT_ASSIGNABLE' || code === 'TALENT_REVIEW_ASSIGNMENT_CONFLICT' || code === 'TALENT_REVIEW_STALE_OR_NOT_REASSIGNABLE' || code === 'TALENT_REVIEW_REASSIGNMENT_CONFLICT'
           ? 'تغير الطلب أو أُسند مسبقاً. حدّث القائمة قبل المحاولة مجدداً.'
           : code === 'VERIFIED_TEACHER_REQUIRED'
             ? 'لم يعد حساب المعلم مستوفياً لشروط الاعتماد.'
@@ -117,13 +136,35 @@ export default function AdminTalentReviewsScreen() {
   const confirmAssignment = () => {
     if (!selectedRequest || !selectedTeacher) return;
     Alert.alert(
-      'تأكيد إسناد الطلب',
-      'سيُسند الطلب ' + selectedRequest.id.slice(0, 8) + ' إلى ' + selectedTeacher.displayName + '.',
+      selectedRequest.status==='assigned'?'تأكيد تغيير المعلم':'تأكيد إسناد الطلب',
+      (selectedRequest.status==='assigned'?'سيُنقل الطلب ':'سيُسند الطلب ')+selectedRequest.id.slice(0,8)+' إلى '+selectedTeacher.displayName+'.',
       [
         { text: 'إلغاء', style: 'cancel' },
-        { text: 'تأكيد الإسناد', onPress: () => { void performAssignment(); } },
+        { text: selectedRequest.status==='assigned'?'تأكيد التغيير':'تأكيد الإسناد', onPress:()=>{void performAssignment();} },
       ],
     );
+  };
+
+
+  const performTeacherReview = async (teacherId: string, decision: 'approved' | 'rejected') => {
+    if (!token || reviewingTeacherId) return;
+    const reference=evidenceReference.trim();
+    if(decision==='approved'&&!/^[A-Za-z0-9][A-Za-z0-9._-]{7,159}$/.test(reference)){Alert.alert('مرجع التحقق مطلوب','أدخل مرجعاً خارجياً صالحاً من 8 إلى 160 حرفاً قبل اعتماد المعلم.');return;}
+    setReviewingTeacherId(teacherId);
+    try{
+      await reviewAdminTeacherAccount(token,teacherId,{decision,...(reference?{evidenceReference:reference}:{}),...(privateNotes.trim()?{privateNotes:privateNotes.trim()}:{})});
+      Alert.alert(decision==='approved'?'تم اعتماد المعلم':'تم رفض طلب المعلم',decision==='approved'?'أصبح الحساب نشطاً ويمكنه استلام الطلبات.':'تم تعليق الحساب وتسجيل قرار المراجعة.');
+      setEvidenceReference('');setPrivateNotes('');await refresh();
+    }catch(cause){
+      const code=(cause as {code?:string}).code;
+      Alert.alert('تعذرت مراجعة الحساب',code==='TEACHER_EVIDENCE_REFERENCE_REQUIRED'?'يلزم مرجع تحقق قبل الاعتماد.':code==='TEACHER_ACCOUNT_CLOSED'?'الحساب مغلق ولا يمكن مراجعته.':'لم يكتمل القرار. تحقق من صلاحيات الإدارة والاتصال ثم أعد المحاولة.');
+    }finally{setReviewingTeacherId(null);}
+  };
+  const confirmTeacherReview=(teacher:AdminTeacherReviewCandidate,decision:'approved'|'rejected')=>{
+    Alert.alert(decision==='approved'?'اعتماد حساب المعلم':'رفض طلب المعلم','سيتم '+(decision==='approved'?'اعتماد ':'رفض ')+teacher.displayName+' وتسجيل القرار في سجل التدقيق.',[
+      {text:'إلغاء',style:'cancel'},
+      {text:'تأكيد',style:decision==='rejected'?'destructive':'default',onPress:()=>{void performTeacherReview(teacher.id,decision);}}
+    ]);
   };
 
   return (
@@ -167,8 +208,10 @@ export default function AdminTalentReviewsScreen() {
           </View>
         </View>
 
-        <View style={styles.sectionHeading}>
-          <Text style={styles.sectionTitle}>طابور الطلبات</Text>
+        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>مراجعة حسابات المعلمين</Text><Text style={styles.sectionMeta}>{teacherCandidates.length} طلب قيد المراجعة</Text></View>
+        {teacherCandidates.map(candidate=><View key={candidate.id} style={styles.accountCard}><View style={styles.accountHeader}><View style={styles.accountStatus}><Text style={styles.accountStatusText}>{candidate.verificationStatus==='rejected'?'مرفوض سابقاً':candidate.accountStatus==='suspended'?'معلّق':'بانتظار المراجعة'}</Text></View><View style={styles.accountCopy}><Text style={styles.teacherName}>{candidate.displayName}</Text><Text style={styles.teacherMeta}>تاريخ التسجيل: {formatDate(candidate.createdAt)}</Text></View></View><Text style={styles.accountHint}>لا تُعرض مستندات الهوية أو بيانات الاتصال في هذه القائمة.</Text><View style={styles.reviewActions}><Pressable accessibilityRole="button" disabled={reviewingTeacherId!==null} onPress={()=>confirmTeacherReview(candidate,'rejected')} style={[styles.rejectButton,reviewingTeacherId!==null&&styles.assignDisabled]}><Text style={styles.rejectText}>رفض وتعليق</Text></Pressable><Pressable accessibilityRole="button" disabled={reviewingTeacherId!==null} onPress={()=>confirmTeacherReview(candidate,'approved')} style={[styles.approveButton,reviewingTeacherId!==null&&styles.assignDisabled]}><Text style={styles.approveText}>اعتماد وتنشيط</Text></Pressable></View></View>)}
+        {teacherCandidates.length>0?<View style={styles.formCard}><Text style={styles.sectionTitle}>بيانات قرار التحقق</Text><Text style={styles.inputLabel}>مرجع التحقق الخارجي (إلزامي عند الاعتماد)</Text><TextInput value={evidenceReference} onChangeText={setEvidenceReference} placeholder="teacher-review-2026-001" autoCapitalize="none" style={styles.textInput} maxLength={160}/><Text style={styles.inputLabel}>ملاحظات إدارية خاصة (اختياري)</Text><TextInput value={privateNotes} onChangeText={setPrivateNotes} placeholder="ملاحظات لا تظهر للمعلم" multiline style={[styles.textInput,styles.notesInput]} maxLength={1000}/></View>:null}
+        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>طابور الطلبات</Text>
           <Text style={styles.sectionMeta}>الأقدم أولاً</Text>
         </View>
         {loading ? <ActivityIndicator color={COLORS.emerald} size="large" style={styles.loader} /> : null}
@@ -208,8 +251,9 @@ export default function AdminTalentReviewsScreen() {
           </Pressable>
         ))}
 
-        <View style={styles.sectionHeading}>
-          <Text style={styles.sectionTitle}>اختيار المعلم المعتمد</Text>
+        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>الطلبات المسندة حالياً</Text><Text style={styles.sectionMeta}>{assignedRequests.length} طلب</Text></View>
+        {assignedRequests.map(item=><Pressable key={item.id} accessibilityRole="button" accessibilityState={{selected:selectedRequestId===item.id}} onPress={()=>setSelectedRequestId(item.id)} style={[styles.requestCard,selectedRequestId===item.id&&styles.requestSelected]}><View style={styles.requestTop}><View style={[styles.statusPill,{backgroundColor:'#E7F0FF'}]}><Text style={[styles.statusText,{color:'#426A9B'}]}>قيد التقييم</Text></View><Text style={styles.requestId}>طلب · {item.id.slice(0,8)}</Text></View><View style={styles.requestMetaRow}><Text style={styles.requestMeta}>{item.ageBand??'الفئة العمرية غير محددة'}</Text><Text style={styles.requestMeta}>المعلم: {item.assignedTeacherName??'مُسند'}</Text></View><Text style={styles.version}>إصدار الطلب {item.version}</Text></Pressable>)}
+        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>{selectedRequest?.status==='assigned'?'اختيار المعلم البديل':'اختيار المعلم المعتمد'}</Text>
           <Text style={styles.sectionMeta}>{teachers.length} متاح</Text>
         </View>
         {!loading && teachers.length === 0 ? (
@@ -238,6 +282,10 @@ export default function AdminTalentReviewsScreen() {
           </Pressable>
         ))}
 
+        <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>السجل الزمني للطلب المحدد</Text><Text style={styles.sectionMeta}>{events.length} حدث</Text></View>
+        {eventsLoading?<ActivityIndicator color={COLORS.emerald}/>:null}
+        {!eventsLoading&&selectedRequest&&events.length===0?<Text style={styles.emptyBody}>لا توجد أحداث مسجلة لهذا الطلب.</Text>:null}
+        {events.map(event=><View key={event.id} style={styles.eventCard}><Text style={styles.eventTitle}>{event.type==='submitted'?'إرسال الطلب':event.type==='assigned'?'إسناد الطلب':event.type==='reassigned'?'تغيير المعلم':event.type==='withdrawn'?'سحب الطلب':'تحديث حالة الطلب'}</Text><Text style={styles.eventMeta}>{event.actorName?'بواسطة '+event.actorName:'حدث نظامي'} · {formatDate(event.createdAt)}</Text>{event.fromTeacherName||event.toTeacherName?<Text style={styles.eventMeta}>{event.fromTeacherName?event.fromTeacherName+' ← ':''}{event.toTeacherName??''}</Text>:null}<Text style={styles.eventMeta}>الحالة: {event.fromStatus??'بداية'} ← {event.toStatus} · الإصدار {event.version??'—'}</Text></View>)}
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: !selectedRequest || !selectedTeacher || assigning }}
@@ -246,7 +294,7 @@ export default function AdminTalentReviewsScreen() {
           style={[styles.assignButton, (!selectedRequest || !selectedTeacher || assigning) && styles.assignDisabled]}
         >
           {assigning ? <ActivityIndicator color={COLORS.white} /> : <AppIcon name="checkCircle" color={COLORS.white} size={18} />}
-          <Text style={styles.assignText}>{assigning ? 'جارٍ الإسناد...' : 'تأكيد إسناد الطلب'}</Text>
+          <Text style={styles.assignText}>{assigning?'جارٍ الحفظ...':selectedRequest?.status==='assigned'?'تأكيد تغيير المعلم':'تأكيد إسناد الطلب'}</Text>
         </Pressable>
         <Text style={styles.footer}>الإسناد مسجل باسم المدير في سجل الأحداث، ويُتحقق من إصدار الطلب عند التنفيذ.</Text>
       </ScrollView>
@@ -302,5 +350,6 @@ const styles = StyleSheet.create({
   emptyCard: { alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.border, borderRadius: 15, padding: 20, gap: 8 },
   emptyTitle: { color: COLORS.text, fontSize: 12, fontWeight: '900', textAlign: 'center' },
   emptyBody: { color: COLORS.muted, fontSize: 10, lineHeight: 17, textAlign: 'center' },
+  accountCard:{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.border,borderRadius:15,padding:13,gap:10},accountHeader:{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',gap:10},accountCopy:{flex:1,alignItems:'flex-end',gap:4},accountStatus:{backgroundColor:'#FFF6DF',borderRadius:18,paddingHorizontal:9,paddingVertical:5},accountStatusText:{color:COLORS.gold,fontSize:9,fontWeight:'900'},accountHint:{color:COLORS.muted,fontSize:9,textAlign:'right'},reviewActions:{flexDirection:'row-reverse',gap:8},approveButton:{flex:1,minHeight:40,backgroundColor:COLORS.emerald,borderRadius:11,alignItems:'center',justifyContent:'center'},approveText:{color:COLORS.white,fontSize:10,fontWeight:'900'},rejectButton:{flex:1,minHeight:40,backgroundColor:'#FCEDEB',borderRadius:11,alignItems:'center',justifyContent:'center'},rejectText:{color:COLORS.red,fontSize:10,fontWeight:'900'},formCard:{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.border,borderRadius:15,padding:13,gap:9},inputLabel:{color:COLORS.text,fontSize:10,fontWeight:'800',textAlign:'right'},textInput:{minHeight:42,borderWidth:1,borderColor:COLORS.border,borderRadius:10,paddingHorizontal:11,color:COLORS.text,textAlign:'right',fontSize:11},notesInput:{minHeight:76,textAlignVertical:'top',paddingTop:10},eventCard:{backgroundColor:COLORS.white,borderWidth:1,borderColor:COLORS.border,borderRadius:13,padding:12,gap:5},eventTitle:{color:COLORS.text,fontSize:11,fontWeight:'900',textAlign:'right'},eventMeta:{color:COLORS.muted,fontSize:9,textAlign:'right'},
   footer: { color: '#8A9A91', fontSize: 9, lineHeight: 16, textAlign: 'center', marginTop: 4 },
 });

@@ -2,7 +2,7 @@ import { PlatformApiError } from './platform-account';
 import { MOBILE_RUNTIME_CONFIG } from '../config/runtime-config';
 
 export type TalentReviewStatus = 'draft' | 'submitted' | 'assigned' | 'needs_resubmission' | 'technically_approved' | 'technically_rejected' | 'publication_pending' | 'published' | 'withdrawn';
-export type TalentReviewRequest = { id: string; status: TalentReviewStatus; submittedAt: string | null; assignedAt?: string | null; version: number; ageBand?: string | null; createdAt: string; updatedAt?: string; assessment?: { scores: { accuracy: number; clarity: number; performance: number; etiquette: number }; gates: { makharij: 'pass' | 'fail'; tajweed: 'pass' | 'fail' }; feedback: string; decision: 'technically_approved' | 'needs_resubmission' | 'technically_rejected'; createdAt: string } | null };
+export type TalentReviewRequest = { id: string; status: TalentReviewStatus; submittedAt: string | null; assignedAt?: string | null; version: number; ageBand?: string | null; createdAt: string; updatedAt?: string; assignedTeacherName?: string | null; assignedTeacherId?: string | null; assessment?: { scores: { accuracy: number; clarity: number; performance: number; etiquette: number }; gates: { makharij: 'pass' | 'fail'; tajweed: 'pass' | 'fail' }; feedback: string; decision: 'technically_approved' | 'needs_resubmission' | 'technically_rejected'; createdAt: string } | null };
 export type TalentReviewAssessmentInput = {
   scores: { accuracy: number; clarity: number; performance: number; etiquette: number };
   gates: { makharij: 'pass' | 'fail'; tajweed: 'pass' | 'fail' };
@@ -57,7 +57,7 @@ function parseRequest(value: unknown): TalentReviewRequest {
       createdAt: typeof value.createdAt === 'string' ? value.createdAt : '',
     };
   } else assessment = null;
-  return { id: item.id, status: item.status as TalentReviewStatus, submittedAt: typeof item.submittedAt === 'string' ? item.submittedAt : null, assignedAt: typeof item.assignedAt === 'string' ? item.assignedAt : null, version: item.version, ageBand: typeof item.ageBand === 'string' ? item.ageBand : null, createdAt: item.createdAt, updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : undefined, assessment };
+  return { id: item.id, status: item.status as TalentReviewStatus, submittedAt: typeof item.submittedAt === 'string' ? item.submittedAt : null, assignedAt: typeof item.assignedAt === 'string' ? item.assignedAt : null, version: item.version, ageBand: typeof item.ageBand === 'string' ? item.ageBand : null, createdAt: item.createdAt, updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : undefined, assignedTeacherName: typeof item.assignedTeacherName === 'string' ? item.assignedTeacherName : null, assignedTeacherId: typeof item.assignedTeacherId === 'string' ? item.assignedTeacherId : null, assessment };
 }
 export async function fetchMyTalentReviews(token: string): Promise<TalentReviewRequest[]> {
   const data = await request<{ requests: unknown[] }>('/talent-reviews/me', token);
@@ -139,4 +139,18 @@ export async function fetchAdminTalentReviewEvents(token: string, requestId: str
 
 export async function reassignAdminTalentReview(token: string, requestId: string, teacherId: string, expectedVersion: number): Promise<{ id: string; status: TalentReviewStatus; version: number }> {
   return request('/admin/talent-reviews/' + encodeURIComponent(requestId) + '/reassign', token, 'POST', { teacherId, expectedVersion });
+}
+export type AdminTeacherReviewCandidate = { id: string; displayName: string; accountStatus: 'pending' | 'active' | 'suspended'; verificationStatus: string; createdAt: string };
+export async function fetchAdminTeacherReviewCandidates(token: string): Promise<AdminTeacherReviewCandidate[]> {
+ const data = await request<{ teachers: unknown[] }>('/admin/account-reviews?limit=100', token);
+ if (!Array.isArray(data.teachers)) throw new PlatformApiError('ADMIN_TEACHER_REVIEW_RESPONSE_INVALID', 502);
+ return data.teachers.map(value => {
+  if (!value || typeof value !== 'object') throw new PlatformApiError('ADMIN_TEACHER_REVIEW_CANDIDATE_INVALID', 502);
+  const item = value as Record<string, unknown>;
+  if (typeof item.id !== 'string' || typeof item.displayName !== 'string' || !['pending','active','suspended'].includes(String(item.accountStatus)) || typeof item.verificationStatus !== 'string' || typeof item.createdAt !== 'string') throw new PlatformApiError('ADMIN_TEACHER_REVIEW_CANDIDATE_INVALID', 502);
+  return { id:item.id, displayName:item.displayName, accountStatus:item.accountStatus as AdminTeacherReviewCandidate['accountStatus'], verificationStatus:item.verificationStatus, createdAt:item.createdAt };
+ });
+}
+export async function reviewAdminTeacherAccount(token: string, teacherId: string, input: {decision:'approved'|'rejected'; evidenceReference?:string; privateNotes?:string}): Promise<{teacherId:string;accountStatus:'active'|'suspended';verificationStatus:'approved'|'rejected'}> {
+ return request('/admin/teachers/'+encodeURIComponent(teacherId)+'/review',token,'POST',input);
 }
