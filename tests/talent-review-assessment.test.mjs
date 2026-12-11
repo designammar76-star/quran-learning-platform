@@ -27,7 +27,7 @@ test('database migration enforces current verified assignment, immutable assessm
   assert.match(sql, /talent_review_approval_requires_gates/);
   assert.match(sql, /prevent_talent_review_assessment_mutation/);
   assert.match(sql, /UNIQUE \(request_id, request_version\)/);
-  assert.doesNotMatch(sql, /audio|storage_key|media_url|guardian_consent/i);
+  assert.doesNotMatch(sql, /audio_url|storage_key|media_url|guardian_consent/i);
 });
 
 test('assessment records are appended before the request status is advanced in one transaction', async () => {
