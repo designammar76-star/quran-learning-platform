@@ -5,6 +5,7 @@ export type RootStackParamList = {
   DesignPreview: undefined;
   AccountSetup: undefined;
   Pending: undefined;
+  TalentReview: undefined;
   Unavailable: undefined;
   Student: undefined;
   Teacher: undefined;

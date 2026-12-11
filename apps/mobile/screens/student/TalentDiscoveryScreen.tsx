@@ -26,7 +26,7 @@ const stages = [
   { number: '٣', title: 'قرار فني يدوي', description: 'يصدر المعلم قرار القبول أو طلب التحسين أو الرفض مع ملاحظات واضحة.' },
 ];
 
-export default function TalentDiscoveryScreen() {
+export default function TalentDiscoveryScreen({ onBack }: { onBack?: () => void } = {}) {
   const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
 
   return (
@@ -34,7 +34,7 @@ export default function TalentDiscoveryScreen() {
       role="student"
       title="اكتشاف المواهب"
       subtitle="مساحة نحتفي فيها بإتقان التلاوة وجمال الأداء."
-      onBack={() => navigation.navigate('Home')}
+      onBack={onBack ?? (() => navigation.navigate('Home'))}
     >
       <PreviewCard tone="mint">
         <View style={styles.heroRow}>

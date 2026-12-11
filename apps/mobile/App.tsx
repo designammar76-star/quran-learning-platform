@@ -1,7 +1,8 @@
 import { I18nManager, StatusBar, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, useNavigation } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppIcon } from './components/app-icon';
 import EntryScreen from './screens/EntryScreen';
@@ -28,6 +29,7 @@ import { AuthProvider, useAuth } from './src/auth/auth-provider';
 import { MOBILE_RUNTIME_CONFIG } from './src/config/runtime-config';
 import DesignPreviewHubScreen from './screens/DesignPreviewHubScreen';
 import type { RootStackParamList, StudentTabParamList, TeacherTabParamList } from './navigation/types';
+import { resolveAppNavigationMode } from './src/auth/account-navigation';
 
 I18nManager.allowRTL(true);
 I18nManager.forceRTL(true);
@@ -63,6 +65,11 @@ function StudentTabs() {
   );
 }
 
+function StudentTalentReviewEntryScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  return <StudentTalentDiscoveryScreen onBack={() => navigation.replace('Pending')} />;
+}
+
 function TeacherTabs() {
   return (
     <TeacherTab.Navigator initialRouteName="Home" screenOptions={{
@@ -96,28 +103,17 @@ function AppNavigator() {
 
   if (isLoading || (session && accountFlowState === 'checking')) return <LoadingScreen />;
 
-  let mode: 'auth' | 'setup' | 'pending' | 'unavailable' | 'student' | 'teacher';
-  if (!session) mode = 'auth';
-  else if (accountFlowState === 'not_linked') mode = 'setup';
-  else if (
-    accountFlowState === 'linked' &&
-    account?.accountStatus === 'active' &&
-    account.accountReadiness === 'ready_for_role_authorization' &&
-    account.role === 'student'
-  ) mode = 'student';
-  else if (
-    accountFlowState === 'linked' &&
-    account?.accountStatus === 'active' &&
-    account.accountReadiness === 'ready_for_role_authorization' &&
-    account.role === 'teacher'
-  ) mode = 'teacher';
-  else if (accountFlowState === 'linked') mode = 'pending';
-  else mode = 'unavailable';
+  const mode = resolveAppNavigationMode({
+    hasSession: Boolean(session),
+    accountFlowState,
+    account,
+  });
 
   const initialRoute =
     mode === 'auth' ? 'Entry' :
     mode === 'setup' ? 'AccountSetup' :
     mode === 'pending' ? 'Pending' :
+    mode === 'talentReview' ? 'TalentReview' :
     mode === 'unavailable' ? 'Unavailable' :
     mode === 'student' ? 'Student' : 'Teacher';
 
@@ -140,6 +136,10 @@ function AppNavigator() {
         </> : null}
         {mode === 'setup' ? <RootStack.Screen name="AccountSetup" component={AccountSetupScreen} /> : null}
         {mode === 'pending' ? <RootStack.Screen name="Pending" component={PendingAccountScreen} /> : null}
+        {mode === 'talentReview' ? <>
+          <RootStack.Screen name="Pending" component={PendingAccountScreen} />
+          <RootStack.Screen name="TalentReview" component={StudentTalentReviewEntryScreen} />
+        </> : null}
         {mode === 'unavailable' ? <RootStack.Screen name="Unavailable" component={AccountUnavailableScreen} /> : null}
         {mode === 'student' ? <>
           <RootStack.Screen name="Student" component={StudentTabs} />
