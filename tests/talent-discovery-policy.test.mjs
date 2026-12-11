@@ -39,3 +39,15 @@ test('public publishing is separate from private review and remains unavailable 
   assert.match(screen, /قرار النشر منفصل عن قبول التلاوة/);
   assert.match(app, /TalentDiscovery/);
 });
+
+test('teacher review preview enforces score bounds, mandatory gates, and manual decisions', async () => {
+  const teacher = await read('../apps/mobile/screens/teacher/RecitationsScreen.tsx');
+
+  assert.match(teacher, /Math\.max\(0, Math\.min\(max, current\[key\] \+ delta\)\)/);
+  assert.match(teacher, /total >= 60 && makharij === 'pass' && tajweed === 'pass'/);
+  assert.match(teacher, /decision === 'technically_approved' && !eligible/);
+  assert.match(teacher, /feedback\.trim\(\)\.length >= 8/);
+  assert.match(teacher, /setSavedDecision\(decision\)/);
+  assert.match(teacher, /لا توجد ملفات صوتية أو تسجيل أو تشغيل أو تنزيل أو رفع إلى خادم/);
+  assert.doesNotMatch(teacher, /fetch\(|supabase\.|uploadBytes\(/);
+});
