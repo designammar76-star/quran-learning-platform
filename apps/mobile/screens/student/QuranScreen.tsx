@@ -143,11 +143,12 @@ export default function StudentQuranScreen() {
   const [ayahListY, setAyahListY] = useState(0);
   const [selectedBoundaryAyahY, setSelectedBoundaryAyahY] = useState<number | null>(null);
   const [readingProgressReady, setReadingProgressReady] = useState(false);
+  const [readingProgressReadyForKey, setReadingProgressReadyForKey] = useState<string | null>(null);
   const [lastReadingProgress, setLastReadingProgress] = useState<ReturnType<typeof parseReadingProgressRecord>>(null);
 
   useEffect(() => {
     let active = true;
-    setReadingProgressReady(false); setLastReadingProgress(null);
+    setReadingProgressReady(false); setReadingProgressReadyForKey(null); setLastReadingProgress(null);
     setSelectedSurahNumber(null); setSelectedPageNumber(null); setSelectedBoundaryVerseKey(null);
     const restoreReadingProgress = async () => {
       if (!progressStorageKey) { setReadingProgressReady(true); return; }
@@ -170,7 +171,7 @@ export default function StudentQuranScreen() {
       } catch {
         // Reading progress is optional; storage failures must never block Quran access.
       } finally {
-        if (active) setReadingProgressReady(true);
+        if (active) { setReadingProgressReadyForKey(progressStorageKey); setReadingProgressReady(true); }
       }
     };
 
@@ -242,7 +243,7 @@ export default function StudentQuranScreen() {
     : null;
 
   useEffect(() => {
-    if (!progressStorageKey || !readingProgressReady || selectedSurahNumber === null || selectedPageNumber === null) return;
+    if (!progressStorageKey || !readingProgressReady || readingProgressReadyForKey !== progressStorageKey || selectedSurahNumber === null || selectedPageNumber === null) return;
 
     const page = mushafPages[selectedPageNumber - 1];
     if (!page) return;
@@ -263,7 +264,7 @@ export default function StudentQuranScreen() {
     if (!progress) return;
     setLastReadingProgress(progress);
     void AsyncStorage.setItem(progressStorageKey, JSON.stringify(progress)).catch(() => undefined);
-  }, [progressStorageKey, readingProgressReady, selectedBoundaryVerseKey, selectedPageNumber, selectedSurahNumber]);
+  }, [progressStorageKey, readingProgressReady, readingProgressReadyForKey, selectedBoundaryVerseKey, selectedPageNumber, selectedSurahNumber]);
 
   useEffect(() => {
     if (!selectedBoundaryVerseKey || selectedBoundaryAyahY === null) return;
