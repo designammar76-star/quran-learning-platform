@@ -35,6 +35,8 @@ export class AudioStorageService {
   private readonly playbackTtl = this.readInteger('AUDIO_PLAYBACK_URL_TTL_SECONDS', 60, 30, 300);
   private readonly retentionDays = this.readInteger('AUDIO_RETENTION_DAYS', 0, 0, 3650);
   private readonly auditRetentionDays = this.readInteger('AUDIO_AUDIT_RETENTION_DAYS', 0, 0, 3650);
+  private validatorChecked = false;
+  private validatorAvailable = false;
   private readonly maxDurationSeconds = this.readInteger('AUDIO_MAX_DURATION_SECONDS', 600, 1, 1800);
 
   constructor(private readonly database: DatabaseService) {}
@@ -64,8 +66,12 @@ export class AudioStorageService {
     if (!this.enabled) throw new ServiceUnavailableException({ code:'AUDIO_FEATURE_DISABLED', message:'Audio submissions are not enabled yet.' });
     if (this.retentionDays < 1 || this.auditRetentionDays < 1) throw new ServiceUnavailableException({ code:'AUDIO_RETENTION_POLICY_REQUIRED', message:'Approved audio and audit retention periods are required before uploads can be enabled.' });
     const endpoint = this.storageConfiguration();
-    const validator = spawnSync(process.env.AUDIO_FFPROBE_PATH?.trim() || 'ffprobe',['-version'],{timeout:2000,stdio:['ignore','ignore','ignore']});
-    if (validator.error || validator.status !== 0) throw new ServiceUnavailableException({code:'AUDIO_VALIDATOR_UNAVAILABLE',message:'The server audio validator must be installed before audio submissions can be enabled.'});
+    if (!this.validatorChecked) {
+      const validator = spawnSync(process.env.AUDIO_FFPROBE_PATH?.trim() || 'ffprobe',['-version'],{timeout:2000,stdio:['ignore','ignore','ignore']});
+      this.validatorAvailable = !validator.error && validator.status === 0;
+      this.validatorChecked = true;
+    }
+    if (!this.validatorAvailable) throw new ServiceUnavailableException({code:'AUDIO_VALIDATOR_UNAVAILABLE',message:'The server audio validator must be installed before audio submissions can be enabled.'});
     return endpoint;
   }
 
@@ -334,7 +340,7 @@ export class AudioStorageService {
       const lock = await tx.query<{ acquired:boolean }>("SELECT pg_try_advisory_xact_lock(hashtext('hifzroom:recitation-audio-retention')) AS acquired");
       if (!lock[0]?.acquired) return { deleted:0, skipped:true as const };
       const expired = await tx.query<AudioAsset>(
-        "SELECT * FROM recitation_audio_assets WHERE status='deletion_pending' OR (status='upload_pending' AND (upload_expires_at<=now() OR retention_expires_at<=now())) OR (status IN ('ready','rejected') AND retention_expires_at<=now()) ORDER BY retention_expires_at ASC LIMIT $1",
+        "SELECT * FROM recitation_audio_assets WHERE (status='deletion_pending' AND updated_at<=now()-interval '5 minutes') OR (status='upload_pending' AND (upload_expires_at<=now() OR retention_expires_at<=now())) OR (status IN ('ready','rejected') AND retention_expires_at<=now()) ORDER BY retention_expires_at ASC LIMIT $1 FOR UPDATE SKIP LOCKED",
         [limit],
       );
       let deleted = 0;
