@@ -17,11 +17,11 @@ function apiUrl(path: string): string {
   if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !(base.protocol === 'http:' && local))) throw new PlatformApiError('PLATFORM_API_URL_INVALID', 0);
   return new URL('/api/v1' + path, base.origin).toString();
 }
-async function request<T>(path: string, token: string, method: 'GET' | 'POST' = 'GET'): Promise<T> {
+async function request<T>(path: string, token: string, method: 'GET' | 'POST' = 'GET', body?: unknown): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
-    const response = await fetch(apiUrl(path), { method, headers: { Accept: 'application/json', Authorization: 'Bearer ' + token }, signal: controller.signal });
+    const response = await fetch(apiUrl(path), { method, headers: { Accept: 'application/json', Authorization: 'Bearer ' + token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: controller.signal });
     const payload: unknown = await response.json().catch(() => null);
     if (!response.ok || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
       const data = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
