@@ -40,7 +40,7 @@ export class MessagingService {
         'LEFT JOIN classrooms cl ON cl.id = c.classroom_id',
         'LEFT JOIN users other_user ON other_user.id = CASE WHEN c.student_id = $1::uuid THEN c.teacher_id WHEN c.teacher_id = $1::uuid THEN c.student_id ELSE NULL END',
         'LEFT JOIN LATERAL (SELECT m.body, m.created_at FROM messages m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 1) latest ON TRUE',
-        'WHERE cm.user_id = $1::uuid AND cm.left_at IS NULL',
+        `WHERE cm.user_id = $1::uuid AND cm.left_at IS NULL AND ((c.type = 'classroom_group' AND EXISTS (SELECT 1 FROM classrooms active_room WHERE active_room.id = c.classroom_id AND active_room.status = 'active')) OR (c.type = 'teacher_student_private' AND EXISTS (SELECT 1 FROM teacher_student_relationships rel WHERE rel.teacher_id = c.teacher_id AND rel.student_id = c.student_id AND rel.status = 'active')))`,
         'ORDER BY COALESCE(latest.created_at, c.created_at) DESC, c.id DESC LIMIT 100',
       ].join(' '), [account.id]);
       return { conversations: rows.map(row => ({
@@ -91,6 +91,26 @@ export class MessagingService {
     return this.database.transaction(async tx => {
       const account = await this.account(tx, subject);
       await this.assertMember(tx, conversationId, account.id);
+      const contexts = await tx.query<ConversationRow>(
+        'SELECT id::text AS id, type::text AS type, classroom_id::text AS classroom_id, student_id::text AS student_id, teacher_id::text AS teacher_id, created_at FROM conversations WHERE id = $1::uuid',
+        [conversationId],
+      );
+      const context = contexts[0];
+      if (!context) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'The conversation was not found.' });
+      if (context.type === 'classroom_group') {
+        const access = await tx.query<{ ok: boolean }>(
+          "SELECT EXISTS (SELECT 1 FROM classroom_memberships cm JOIN classrooms c ON c.id = cm.classroom_id WHERE cm.classroom_id = $1::uuid AND cm.user_id = $2::uuid AND cm.status = 'active' AND c.status = 'active') AS ok",
+          [context.classroom_id, account.id],
+        );
+        if (!access[0]?.ok) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'The conversation was not found.' });
+      } else {
+        if (account.id !== context.student_id && account.id !== context.teacher_id) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'The conversation was not found.' });
+        const relation = await tx.query<{ ok: boolean }>(
+          "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships WHERE teacher_id = $1::uuid AND student_id = $2::uuid AND status = 'active') AS ok",
+          [context.teacher_id, context.student_id],
+        );
+        if (!relation[0]?.ok) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'The conversation was not found.' });
+      }
       const rows = await tx.query<MessageRow>([
         'SELECT m.id::text AS id, m.body, m.created_at, m.sender_id::text AS sender_id, u.display_name AS sender_name',
         'FROM messages m JOIN users u ON u.id = m.sender_id',
@@ -114,13 +134,18 @@ export class MessagingService {
       if (!conversation[0]) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'The conversation was not found.' });
       if (conversation[0].type === 'classroom_group') {
         const membership = await tx.query<{ ok: boolean }>(
-          "SELECT EXISTS (SELECT 1 FROM classroom_memberships WHERE classroom_id = $1::uuid AND user_id = $2::uuid AND status = 'active') AS ok",
+          "SELECT EXISTS (SELECT 1 FROM classroom_memberships cm JOIN classrooms c ON c.id = cm.classroom_id WHERE cm.classroom_id = $1::uuid AND cm.user_id = $2::uuid AND cm.status = 'active' AND c.status = 'active') AS ok",
           [conversation[0].classroom_id, account.id],
         );
         if (!membership[0]?.ok) throw new ForbiddenException({ code: 'CLASSROOM_MEMBERSHIP_REQUIRED', message: 'An active classroom membership is required.' });
       } else {
         const pairMember = account.id === conversation[0].student_id || account.id === conversation[0].teacher_id;
         if (!pairMember) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'The conversation was not found.' });
+        const relation = await tx.query<{ ok: boolean }>(
+          "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships WHERE teacher_id = $1::uuid AND student_id = $2::uuid AND status = 'active') AS ok",
+          [conversation[0].teacher_id, conversation[0].student_id],
+        );
+        if (!relation[0]?.ok) throw new ForbiddenException({ code: 'TEACHER_STUDENT_RELATIONSHIP_REQUIRED', message: 'An active teaching relationship is required.' });
       }
       const inserted = await tx.query<MessageRow>(
         'INSERT INTO messages (conversation_id, sender_id, body) VALUES ($1::uuid, $2::uuid, $3) RETURNING id::text AS id, body, created_at, sender_id::text AS sender_id, $4::text AS sender_name',

@@ -36,11 +36,11 @@ export default function StudentClassroomsScreen() {
     finally { setBusyId(null); }
   };
   const card = (room: Classroom, joined: boolean) => <PreviewCard key={room.id}>
-    <View style={styles.heading}><PreviewPill label={joined ? (room.membershipStatus === 'active' ? 'عضوية نشطة' : 'بانتظار الموافقة') : 'متاحة لك'} tone={joined ? 'green' : 'gold'} /><Text style={styles.roomTitle}>{room.title}</Text></View>
+    <View style={styles.heading}><PreviewPill label={joined ? (room.membershipStatus === 'active' ? 'عضوية نشطة' : 'بانتظار الموافقة') : room.membershipStatus === 'pending' ? 'بانتظار الموافقة' : 'متاحة لك'} tone={joined ? 'green' : 'gold'} /><Text style={styles.roomTitle}>{room.title}</Text></View>
     <PreviewRow label="المعلم" value={room.teacherName} icon="user" />
     <PreviewRow label="النوع" value={room.type === 'group' ? 'جماعية' : 'فردية'} icon="book" />
     <PreviewRow label="المشاركون" value={String(room.memberCount)} icon="users" />
-    {!joined ? <Pressable disabled={busyId === room.id} onPress={() => void join(room)} style={styles.join}><Text style={styles.joinText}>{busyId === room.id ? 'جارٍ الإرسال...' : 'طلب الانضمام'}</Text></Pressable> : null}
+    {!joined && room.membershipStatus !== 'pending' ? <Pressable disabled={busyId === room.id} onPress={() => void join(room)} style={styles.join}><Text style={styles.joinText}>{busyId === room.id ? 'جارٍ الإرسال...' : 'طلب الانضمام'}</Text></Pressable> : null}
   </PreviewCard>;
   return <PreviewPage role="student" title="حلقاتي التعليمية" subtitle="حلقاتك وطلبات الانضمام المرتبطة بمعلميك." onBack={() => navigation.navigate('Home')}>
     {loading ? <ActivityIndicator color="#087C68" /> : null}

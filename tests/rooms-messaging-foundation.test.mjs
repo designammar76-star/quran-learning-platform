@@ -25,7 +25,7 @@ test('messaging is member-scoped and private chats are limited to active teacher
   assert.match(controller, /@RequirePlatformRoles\('teacher', 'student'\)/);
   assert.match(service, /conversation_members WHERE conversation_id = \$1::uuid AND user_id = \$2::uuid AND left_at IS NULL/);
   assert.match(service, /STUDENT_TEACHER_PAIR_REQUIRED/);
-  assert.match(service, /TEACHER_STUDENT_RELATIONSHIP_REQUIRED/);
+  assert.match(service, /TEACHER_STUDENT_RELATIONSHIP_REQUIRED/);\n  assert.match(service, /active_room\.status = 'active'/);\n  assert.match(service, /teacher_student_relationships rel WHERE rel\.teacher_id = c\.teacher_id AND rel\.student_id = c\.student_id AND rel\.status = 'active'/);
   assert.match(service, /body.trim\(\)/);
   assert.doesNotMatch(service, /media_asset_id|audio_url|storage_key/);
 });
