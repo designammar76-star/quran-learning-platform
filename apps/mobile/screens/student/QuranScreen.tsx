@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../src/auth/auth-provider';
+import { fetchQuranSurahs } from '../../src/api/quran-journey';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { AppIcon } from '../../components/app-icon';
 import type { StudentTabParamList } from '../../navigation/types';
@@ -130,6 +131,27 @@ export default function StudentQuranScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
   const { session } = useAuth();
   const progressStorageKey = getQuranReadingProgressStorageKey(session?.user.id);
+  useEffect(() => {
+    let active = true;
+    setCatalogSurahs(surahs);
+    const token = session?.access_token;
+    if (!token) return () => { active = false; };
+    void fetchQuranSurahs(token).then(remote => {
+      if (!active || remote.length !== 114) return;
+      const byNumber = new Map(remote.map(item => [item.number, item]));
+      const consistent = surahs.every(local => {
+        const item = byNumber.get(local.number);
+        return item && item.verseCount === local.ayah_count;
+      });
+      if (!consistent) return;
+      setCatalogSurahs(surahs.map(local => {
+        const item = byNumber.get(local.number);
+        return item ? { ...local, name_arabic: item.arabicName, ayah_count: item.verseCount } : local;
+      }));
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [session?.access_token]);
+  const [catalogSurahs, setCatalogSurahs] = useState<Surah[]>(surahs);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<SurahFilter>('all');
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(null);
@@ -182,12 +204,12 @@ export default function StudentQuranScreen() {
   }, [progressStorageKey]);
 
   const selectedSurah = selectedSurahNumber
-    ? surahs.find((surah) => surah.number === selectedSurahNumber) ?? null
+    ? catalogSurahs.find((surah) => surah.number === selectedSurahNumber) ?? null
     : null;
 
   const filteredSurahs = useMemo(() => {
     const normalizedQuery = normalizeArabicSearchText(query);
-    return surahs.filter((surah) => {
+    return catalogSurahs.filter((surah) => {
       const matchesQuery =
         !normalizedQuery ||
         normalizeArabicSearchText(surah.name_arabic).includes(normalizedQuery) ||
@@ -197,7 +219,7 @@ export default function StudentQuranScreen() {
       const matchesFilter = filter === 'all' || surah.revelation_type === filter;
       return matchesQuery && matchesFilter;
     });
-  }, [filter, query]);
+  }, [catalogSurahs, filter, query]);
 
   const openReadingBoundary = (boundary: ReadingBoundary) => {
     const targetAyahIndex = ayahIndexByKey.get(boundary.verse_key);
@@ -219,7 +241,7 @@ export default function StudentQuranScreen() {
   const openJuz = (juzNumber: number) => openReadingBoundary(juzBoundaries[juzNumber - 1]);
 
   const openSurah = (number: number) => {
-    const surah = surahs[number - 1];
+    const surah = catalogSurahs[number - 1];
     setSelectedBoundaryVerseKey(null);
     setSelectedSurahNumber(number);
     setSelectedPageNumber(surah.page_start);
