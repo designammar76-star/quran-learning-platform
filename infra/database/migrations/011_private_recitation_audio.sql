@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS recitation_audio_assets (
   object_key TEXT NOT NULL UNIQUE,
   mime_type VARCHAR(32) NOT NULL CHECK (mime_type IN ('audio/mpeg','audio/mp4','audio/wav','audio/webm','audio/aac')),
   size_bytes BIGINT NOT NULL CHECK (size_bytes BETWEEN 1024 AND 26214400),
-  status VARCHAR(24) NOT NULL DEFAULT 'upload_pending' CHECK (status IN ('upload_pending','ready','rejected','deleted')),
+  status VARCHAR(24) NOT NULL DEFAULT 'upload_pending' CHECK (status IN ('upload_pending','ready','rejected','deletion_pending','deleted')),
   progress_id UUID REFERENCES student_journey_progress(id) ON DELETE RESTRICT,
   memorization_attempt_id UUID REFERENCES memorization_attempts(id) ON DELETE RESTRICT,
   talent_review_request_id UUID REFERENCES talent_review_requests(id) ON DELETE RESTRICT,
@@ -26,14 +26,14 @@ CREATE TABLE IF NOT EXISTS recitation_audio_assets (
   CONSTRAINT recitation_audio_state_check CHECK (
     (status='ready' AND uploaded_at IS NOT NULL AND verified_at IS NOT NULL AND deleted_at IS NULL)
     OR (status='deleted' AND deleted_at IS NOT NULL)
-    OR (status IN ('upload_pending','rejected') AND deleted_at IS NULL)
+    OR (status IN ('upload_pending','rejected','deletion_pending') AND deleted_at IS NULL)
   )
 );
 CREATE INDEX IF NOT EXISTS recitation_audio_student_history_idx
   ON recitation_audio_assets(student_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS recitation_audio_retention_idx
   ON recitation_audio_assets(retention_expires_at ASC)
-  WHERE status IN ('ready','rejected','upload_pending');
+  WHERE status IN ('ready','rejected','upload_pending','deletion_pending');
 CREATE INDEX IF NOT EXISTS recitation_audio_teacher_access_idx
   ON recitation_audio_assets(assigned_teacher_id,student_id,status)
   WHERE status='ready';
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS recitation_audio_access_events (
   actor_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   event_type VARCHAR(40) NOT NULL CHECK (event_type IN (
     'upload_intent_created','upload_verified','upload_rejected',
-    'playback_url_issued','deleted_by_owner','retention_purge'
+    'playback_url_issued','deletion_requested','deleted_by_owner','retention_purge'
   )),
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(metadata)='object'),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
