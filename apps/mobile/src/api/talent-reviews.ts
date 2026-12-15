@@ -21,15 +21,29 @@ function endpoint(path: string): string {
   return new URL('/api/v1' + path, base.origin).toString();
 }
 async function request<T>(path: string, token: string, method: 'GET' | 'POST' = 'GET', body?: unknown): Promise<T> {
+  // Resolve configuration before entering the network error boundary so configuration
+  // errors are not incorrectly reported as connectivity failures.
+  const url = endpoint(path);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   let response: Response;
-  try {
-    response = await fetch(endpoint(path), { method, headers: { Accept: 'application/json', Authorization: 'Bearer ' + token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: controller.signal });
-  } catch { throw new PlatformApiError('PLATFORM_API_UNAVAILABLE', 0); }
-  finally { clearTimeout(timeout); }
   let payload: Record<string, unknown> | null = null;
-  try { const parsed: unknown = await response.json(); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payload = parsed as Record<string, unknown>; } catch { payload = null; }
+  try {
+    response = await fetch(url, { method, headers: { Accept: 'application/json', Authorization: 'Bearer ' + token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: controller.signal });
+    try {
+      const parsed: unknown = await response.json();
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) payload = parsed as Record<string, unknown>;
+    } catch {
+      if (controller.signal.aborted) throw new PlatformApiError('PLATFORM_API_TIMEOUT', 0);
+      payload = null;
+    }
+  } catch (error) {
+    if (error instanceof PlatformApiError) throw error;
+    throw new PlatformApiError(controller.signal.aborted ? 'PLATFORM_API_TIMEOUT' : 'PLATFORM_API_UNAVAILABLE', 0);
+  } finally {
+    // Keep the timeout active until the response body has been consumed.
+    clearTimeout(timeout);
+  }
   if (!response.ok || !payload) throw new PlatformApiError(typeof payload?.message === 'string' ? payload.message : 'PLATFORM_API_REQUEST_FAILED', response.status, typeof payload?.code === 'string' ? payload.code : undefined);
   return payload as T;
 }
@@ -46,7 +60,11 @@ function parseRequest(value: unknown): TalentReviewRequest {
     if (!scores || !gates || typeof value.feedback !== 'string' ||
         !['technically_approved', 'needs_resubmission', 'technically_rejected'].includes(String(value.decision)) ||
         !['pass', 'fail'].includes(String(gates.makharij)) || !['pass', 'fail'].includes(String(gates.tajweed)) ||
-        ['accuracy', 'clarity', 'performance', 'etiquette'].some(key => typeof scores[key] !== 'number')) {
+        typeof value.createdAt !== 'string' || !value.createdAt ||
+        ['accuracy', 'clarity', 'performance', 'etiquette'].some(key => {
+          const score = scores[key];
+          return typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 100;
+        })) {
       throw new PlatformApiError('TALENT_REVIEW_ASSESSMENT_INVALID', 502);
     }
     assessment = {

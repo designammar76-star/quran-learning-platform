@@ -13,6 +13,24 @@ test('mobile talent-review API uses authenticated student and teacher routes', a
   assert.match(api, /TALENT_REVIEW_RESPONSE_INVALID/);
 });
 
+test('talent-review API keeps the request timeout active through response-body parsing', async () => {
+  const api = await read('../apps/mobile/src/api/talent-reviews.ts');
+  const endpointAt = api.indexOf('const url = endpoint(path)');
+  const tryAt = api.indexOf('try {', endpointAt);
+  const parseAt = api.indexOf('await response.json()', tryAt);
+  const clearAt = api.indexOf('clearTimeout(timeout)', parseAt);
+  assert.ok(endpointAt >= 0 && tryAt > endpointAt, 'runtime configuration must be validated before network error handling');
+  assert.ok(parseAt > tryAt && clearAt > parseAt, 'timeout must cover response-body parsing');
+  assert.match(api, /controller\.signal\.aborted \? 'PLATFORM_API_TIMEOUT' : 'PLATFORM_API_UNAVAILABLE'/);
+});
+
+test('talent-review client rejects non-finite, out-of-range, or incomplete assessment data', async () => {
+  const api = await read('../apps/mobile/src/api/talent-reviews.ts');
+  assert.match(api, /!Number\.isFinite\(score\) \|\| score < 0 \|\| score > 100/);
+  assert.match(api, /typeof value\.createdAt !== 'string' \|\| !value\.createdAt/);
+  assert.match(api, /TALENT_REVIEW_ASSESSMENT_INVALID/);
+});
+
 test('student screen creates and lists real requests without activating audio upload', async () => {
   const screen = await read('../apps/mobile/screens/student/TalentDiscoveryScreen.tsx');
   assert.match(screen, /createTalentReviewRequest/);
