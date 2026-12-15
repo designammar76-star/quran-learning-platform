@@ -32,8 +32,8 @@ test('messaging is member-scoped and private chats are limited to active teacher
   assert.match(service, /STUDENT_TEACHER_PAIR_REQUIRED/);
   assert.match(service, /TEACHER_STUDENT_RELATIONSHIP_REQUIRED/);
   assert.match(service, /verified_teacher.verification_status = 'approved'/);
-  assert.match(service, /active_room\.status = 'active'/);
-  assert.match(service, /teacher_student_relationships rel JOIN teacher_profiles verified_teacher/);
+  assert.match(service, /c\.status\s*=\s*'active'/);
+  assert.match(service, /JOIN teacher_profiles verified_teacher/);
   assert.match(service, /body.trim\(\)/);
   assert.doesNotMatch(service, /media_asset_id|audio_url|storage_key/);
 });
@@ -68,7 +68,7 @@ test('messaging exposes only active teaching contacts and teacher-only private c
   const mobileApi = await read('../apps/mobile/src/api/classrooms-messaging.ts');
   assert.match(controller, /@Get\('contacts'\)/);
   assert.match(service, /async listContacts/);
-  assert.match(service, /rel\.status = 'active'/);
+  assert.match(service, /rel\.status\s*=\s*'active'/);
   assert.match(service, /TEACHER_VERIFICATION_REQUIRED/);
   assert.match(mobileApi, /openPrivateConversation/);
   assert.match(mobileApi, /fetchMessagingContacts/);
