@@ -7,7 +7,7 @@ interface AttemptRow {
   id: string; progress_id: string; student_id: string; teacher_id: string;
   status: string; attempt_version: number; submitted_at: Date;
   stage_number: number; surah_name: string; age_band: string | null;
-  student_name?: string; teacher_feedback?: string | null;
+  student_name?: string; teacher_feedback?: string | null; audio_asset_id?: string | null;
 }
 
 @Injectable()
@@ -76,6 +76,10 @@ export class MemorizationService {
         if (!replay || replay.progress_id !== progress.id) throw new ConflictException({ code: 'MEMORIZATION_ATTEMPT_SUBMISSION_CONFLICT', message: 'The attempt was submitted concurrently. Refresh the journey.' });
         return { id: replay.id, status: replay.status, version: replay.attempt_version, submittedAt: replay.submitted_at, reviewMode: 'live' as const };
       }
+      await tx.query(
+        "UPDATE recitation_audio_assets SET memorization_attempt_id=$1::uuid,updated_at=now() WHERE progress_id=$2::uuid AND assigned_teacher_id=$3::uuid AND status='ready' AND memorization_attempt_id IS NULL",
+        [inserted[0].id,progress.id,reviewers[0].id],
+      );
       const submittedProgress = await tx.query<{ id: string }>(
         "UPDATE student_journey_progress SET status='submitted',updated_at=now() WHERE id=$1::uuid AND student_id=$2::uuid AND status='in_progress' RETURNING id::text AS id",
         [progress.id,student.id],
@@ -90,7 +94,8 @@ export class MemorizationService {
       const teacher = await this.teacher(tx, subject);
       const rows = await tx.query<AttemptRow>([
         'SELECT a.id::text AS id,a.progress_id::text AS progress_id,a.student_id::text AS student_id,a.teacher_id::text AS teacher_id,',
-        'a.status,a.attempt_version,a.submitted_at,stage.stage_number,surah.arabic_name AS surah_name,sp.age_band,u.display_name AS student_name',
+        'a.status,a.attempt_version,a.submitted_at,stage.stage_number,surah.arabic_name AS surah_name,sp.age_band,u.display_name AS student_name,',
+        '(SELECT audio.id::text FROM recitation_audio_assets audio WHERE audio.memorization_attempt_id=a.id AND audio.status=\'ready\' ORDER BY audio.created_at DESC LIMIT 1) AS audio_asset_id',
         'FROM memorization_attempts a JOIN student_journey_progress p ON p.id=a.progress_id',
         'JOIN journey_stages stage ON stage.id=p.stage_id JOIN quran_surahs surah ON surah.number=stage.surah_number',
         'JOIN student_profiles sp ON sp.user_id=a.student_id JOIN users u ON u.id=a.student_id',
@@ -99,7 +104,7 @@ export class MemorizationService {
       ].join(' '), [teacher.id]);
       return { attempts: rows.map(row => ({
         id: row.id, stageNumber: row.stage_number, surahName: row.surah_name,
-        studentName: row.student_name, ageBand: row.age_band,
+        studentName: row.student_name, ageBand: row.age_band, audioAssetId: row.audio_asset_id ?? null,
         status: row.status, version: row.attempt_version, submittedAt: row.submitted_at,
         reviewMode: 'live' as const,
       })) };
