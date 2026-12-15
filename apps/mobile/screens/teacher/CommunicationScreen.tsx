@@ -59,18 +59,20 @@ export default function TeacherCommunicationScreen() {
     return () => { if (sessionTokenRef.current === token) sessionTokenRef.current = null; };
   }, [token, refresh]);
   useEffect(() => { selectedRef.current = selected; }, [selected]);
+  useEffect(() => { setMessages([]); }, [selected]);
 
   useEffect(() => {
     const classroomId = route.params?.classroomId;
-    if (!classroomId || loading) return;
+    if (!classroomId || loading || error) return;
     const target = conversations.find(item => item.classroomId === classroomId && item.type === 'classroom_group');
     if (target) setSelected(target.id);
     else setError('لم نعثر على محادثة نشطة لهذه الحلقة. تحقق من عضويتك ثم حدّث القائمة.');
     navigation.setParams({ classroomId: undefined });
-  }, [route.params?.classroomId, conversations, loading, navigation]);
+  }, [route.params?.classroomId, conversations, loading, error, navigation]);
 
   useEffect(() => {
-    if (!token || !selected || appState !== 'active') { setMessages([]); setConnectionStatus('connected'); return; }
+    if (!token || !selected) { setMessages([]); setConnectionStatus('connected'); return; }
+    if (appState !== 'active') return;
     const requestToken = token;
     let active = true;
     let failures = 0;

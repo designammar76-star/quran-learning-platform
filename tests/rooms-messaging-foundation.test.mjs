@@ -99,6 +99,8 @@ test('room cards deep-link to their active conversation and chat ignores stale s
     assert.ok(source.includes('navigation.setParams({ classroomId: undefined })'));
     assert.ok(source.includes('sessionTokenRef.current !== requestToken'));
     assert.ok(source.includes('AppState.addEventListener'));
+    assert.ok(source.includes("if (appState !== 'active') return;"));
+    assert.ok(source.includes('useEffect(() => { setMessages([]); }, [selected])'));
     assert.ok(source.includes('setTimeout(poll, 5000)'));
     assert.ok(source.includes('Math.min(30000'));
   }
