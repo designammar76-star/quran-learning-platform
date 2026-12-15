@@ -140,7 +140,7 @@ export class ClassroomsService {
         [classroomId, teacher.id],
       );
       const room = rooms[0];
-      if (!room) throw NotFoundException ? new NotFoundException({ code: 'CLASSROOM_NOT_FOUND', message: 'The classroom was not found.' }) : new Error();
+      if (!room) throw new NotFoundException({ code: 'CLASSROOM_NOT_FOUND', message: 'The classroom was not found.' });
       const members = await tx.query<{ id: string }>(
         "SELECT id::text AS id FROM classroom_memberships WHERE classroom_id = $1::uuid AND user_id = $2::uuid AND status = 'pending' FOR UPDATE",
         [classroomId, studentId],
