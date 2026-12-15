@@ -17,6 +17,8 @@ test('classroom service enforces ownership, verified teachers, teaching relation
   assert.match(service, /teacher_student_relationships WHERE teacher_id = \$1::uuid AND student_id = \$2::uuid AND status = 'active'/);
   assert.match(service, /INDIVIDUAL_CLASSROOM_FULL/);
   assert.match(service, /membership_status/);
+  assert.match(service, /JOIN teacher_profiles owner_profile/);
+  assert.match(service, /tp.verification_status = 'approved'/);
 });
 
 test('messaging is member-scoped and private chats are limited to active teacher-student pairs', async () => {

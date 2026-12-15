@@ -162,7 +162,7 @@ export class ClassroomsService {
       const room = rooms[0];
       if (!room) throw new NotFoundException({ code: 'CLASSROOM_NOT_FOUND', message: 'The classroom was not found.' });
       const relation = await tx.query<{ ok: boolean }>(
-        "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships WHERE teacher_id = $1::uuid AND student_id = $2::uuid AND status = 'active') AS ok",
+        "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships rel JOIN teacher_profiles tp ON tp.user_id = rel.teacher_id AND tp.verification_status = 'approved' AND tp.verified_at IS NOT NULL JOIN users teacher ON teacher.id = rel.teacher_id AND teacher.status = 'active' JOIN users student ON student.id = rel.student_id AND student.status = 'active' WHERE rel.teacher_id = $1::uuid AND rel.student_id = $2::uuid AND rel.status = 'active') AS ok",
         [room.owner_teacher_id, student.id],
       );
       if (!relation[0]?.ok) throw new ForbiddenException({ code: 'TEACHER_STUDENT_RELATIONSHIP_REQUIRED', message: 'This classroom is not available to this student.' });
@@ -196,7 +196,7 @@ export class ClassroomsService {
         if (active[0].count > 0) throw new ConflictException({ code: 'INDIVIDUAL_CLASSROOM_FULL', message: 'An individual classroom can contain only one student.' });
       }
       const relationship = await tx.query<{ ok: boolean }>(
-        "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships WHERE teacher_id = $1::uuid AND student_id = $2::uuid AND status = 'active') AS ok",
+        "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships rel JOIN teacher_profiles tp ON tp.user_id = rel.teacher_id AND tp.verification_status = 'approved' AND tp.verified_at IS NOT NULL JOIN users teacher ON teacher.id = rel.teacher_id AND teacher.status = 'active' JOIN users student ON student.id = rel.student_id AND student.status = 'active' WHERE rel.teacher_id = $1::uuid AND rel.student_id = $2::uuid AND rel.status = 'active') AS ok",
         [teacher.id, studentId],
       );
       if (!relationship[0]?.ok) throw new ForbiddenException({ code: 'TEACHER_STUDENT_RELATIONSHIP_REQUIRED', message: 'An active teaching relationship is required.' });
