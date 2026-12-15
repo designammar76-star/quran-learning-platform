@@ -116,6 +116,22 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
     assert.equal(sent.body, 'رسالة اختبار من الطالب');
     const teacherMessages = await messaging.listMessages(teacher.subject, groupConversation.id);
     assert.equal(teacherMessages.messages.at(-1).body, 'رسالة اختبار من الطالب');
+    for (let index = 0; index < 12; index += 1) {
+      await messaging.sendMessage(studentA.subject, groupConversation.id, 'صفحة تاريخ ' + index, randomUUID());
+    }
+    const latestPage = await messaging.listMessages(teacher.subject, groupConversation.id, 5);
+    assert.equal(latestPage.messages.length, 5);
+    assert.equal(latestPage.hasOlder, true);
+    assert.ok(latestPage.previousCursor);
+    const olderPage = await messaging.listMessages(teacher.subject, groupConversation.id, 5, undefined, latestPage.previousCursor);
+    assert.equal(olderPage.messages.length, 5);
+    assert.equal(olderPage.hasOlder, true);
+    assert.ok(Date.parse(olderPage.messages.at(-1).createdAt) <= Date.parse(latestPage.messages[0].createdAt));
+    assert.equal(new Set([...latestPage.messages,...olderPage.messages].map(message => message.id)).size, 10);
+    await messaging.sendMessage(studentA.subject, groupConversation.id, 'رسالة أحدث من المؤشر', randomUUID());
+    const newerPage = await messaging.listMessages(teacher.subject, groupConversation.id, 5, latestPage.nextCursor);
+    assert.equal(newerPage.messages.length, 1);
+    assert.equal(newerPage.messages[0].body, 'رسالة أحدث من المؤشر');
     await assert.rejects(
       messaging.listMessages(studentB.subject, groupConversation.id),
       error => error.getStatus() === 404 && error.getResponse().code === 'CONVERSATION_NOT_FOUND',
