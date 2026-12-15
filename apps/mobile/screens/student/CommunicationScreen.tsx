@@ -1,83 +1,78 @@
-import { useNavigation } from '@react-navigation/native';
-import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import type { StudentTabParamList } from '../../navigation/types';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppIcon } from '../../components/app-icon';
-import {
-  PreviewCard,
-  PreviewPage,
-  PreviewPill,
-  PreviewRow,
-  PreviewSection,
-} from '../../components/preview-ui';
-import { StyleSheet, Text, View } from 'react-native';
-
-const messages = [
-  {
-    id: 'message-1',
-    author: 'المعلمة سارة',
-    time: 'اليوم · ٤:١٥ م',
-    body: 'أحسنت في متابعة وردك اليومي. خصص وقتًا قصيرًا للمراجعة قبل اللقاء القادم.',
-    kind: 'توجيه تعليمي',
-  },
-  {
-    id: 'message-2',
-    author: 'إدارة الحلقة',
-    time: 'أمس · ٧:٠٠ م',
-    body: 'موعد اللقاء القادم مخصص لمراجعة المحفوظ والاستماع إلى أسئلة الطلاب.',
-    kind: 'إعلان الحلقة',
-  },
-];
+import { PreviewCard, PreviewEmptyState, PreviewPage, PreviewSection } from '../../components/preview-ui';
+import { useAuth } from '../../src/auth/auth-provider';
+import { fetchChatMessages, fetchConversations, sendChatMessage } from '../../src/api/classrooms-messaging';
+import type { ChatMessage, Conversation } from '../../src/api/classrooms-messaging';
 
 export default function StudentCommunicationScreen() {
-  const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
-
-  return (
-    <PreviewPage
-      role="student"
-      title="التواصل مع معلمك"
-      subtitle="إعلانات الحلقة والتوجيهات التعليمية في مكان واحد."
-      onBack={() => navigation.navigate('Home')}
-    >
-      <PreviewSection title="صندوق الرسائل" subtitle="أمثلة محلية لتوضيح شكل المحادثة.">
-        <PreviewCard tone="mint">
-          <View style={styles.summary}>
-            <View style={styles.iconCircle}>
-              <AppIcon name="message" color="#087C68" size={22} />
-            </View>
-            <View style={styles.summaryCopy}>
-              <Text style={styles.summaryTitle}>التواصل مرتبط بالحلقات</Text>
-              <Text style={styles.summaryBody}>في النسخة الفعلية ستظهر هنا محادثات المعلم والطالب وفق العلاقة التعليمية وصلاحياتها.</Text>
-            </View>
-          </View>
-          <PreviewRow label="الرسائل الخاصة" value="طالب ↔ معلمه فقط" />
-          <PreviewRow label="رسائل الحلقة" value="ضمن أعضاء الحلقة" />
-        </PreviewCard>
-      </PreviewSection>
-
-      <PreviewSection title="أمثلة على الرسائل" subtitle="لا يوجد إرسال أو استقبال حقيقي في هذه المعاينة.">
-        {messages.map((message) => (
-          <PreviewCard key={message.id}>
-            <View style={styles.messageTop}>
-              <PreviewPill label={message.kind} tone="blue" />
-              <Text style={styles.author}>{message.author}</Text>
-            </View>
-            <Text style={styles.messageBody}>{message.body}</Text>
-            <Text style={styles.time}>{message.time}</Text>
-          </PreviewCard>
-        ))}
-      </PreviewSection>
-    </PreviewPage>
-  );
+  const { session } = useAuth();
+  const token = session?.access_token;
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(async () => {
+    if (!token) { setConversations([]); setMessages([]); setSelected(null); setLoading(false); return; }
+    setError(null);
+    try {
+      const list = await fetchConversations(token);
+      setConversations(list);
+      setSelected(current => list.some(item => item.id === current) ? current : list[0]?.id ?? null);
+    } catch { setError('تعذر تحميل المحادثات.'); }
+    finally { setLoading(false); }
+  }, [token]);
+  useEffect(() => { setConversations([]); setMessages([]); setSelected(null); setLoading(true); void refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!token || !selected) { setMessages([]); return; }
+    let active = true;
+    void fetchChatMessages(token, selected).then(rows => { if (active) setMessages(rows); }).catch(() => { if (active) setError('تعذر تحميل الرسائل أو لم تعد عضواً في هذه المحادثة.'); });
+    return () => { active = false; };
+  }, [token, selected]);
+  const send = async () => {
+    const body = draft.trim();
+    if (!token || !selected || !body || sending) return;
+    setSending(true);
+    try { await sendChatMessage(token, selected, body); setDraft(''); setMessages(await fetchChatMessages(token, selected)); await refresh(); }
+    catch { Alert.alert('تعذر إرسال الرسالة', 'تحقق من عضويتك في المحادثة ثم أعد المحاولة.'); }
+    finally { setSending(false); }
+  };
+  const active = conversations.find(item => item.id === selected);
+  return <PreviewPage role="student" title="التواصل مع معلمك" subtitle="محادثاتك الفعلية ضمن الحلقات والعلاقة التعليمية.">
+    {loading ? <ActivityIndicator color="#087C68" /> : null}
+    {error ? <Text style={styles.error}>{error}</Text> : null}
+    <PreviewSection title="المحادثات" subtitle="لا يمكن للطلاب مراسلة بعضهم مباشرة." trailing={String(conversations.length)}>
+      {!loading && !error && conversations.length === 0 ? <PreviewEmptyState icon="message" title="لا توجد محادثات بعد" body="ستظهر محادثة الحلقة أو معلمك هنا بعد تفعيل عضويتك." /> : conversations.map(item => <Pressable key={item.id} onPress={() => setSelected(item.id)} style={[styles.conversation, selected === item.id && styles.selected]}>
+        <Text style={styles.conversationTitle}>{item.title}</Text>
+        <Text style={styles.preview} numberOfLines={1}>{item.lastMessage ?? 'ابدأ محادثتك التعليمية'}</Text>
+      </Pressable>)}
+    </PreviewSection>
+    {active ? <PreviewSection title={active.title} subtitle="رسائل نصية ضمن صلاحيات العضوية.">
+      {messages.map(message => <PreviewCard key={message.id} tone={message.senderId === session?.user.id ? 'mint' : 'white'}>
+        <Text style={styles.sender}>{message.senderName}</Text><Text style={styles.message}>{message.body}</Text>
+      </PreviewCard>)}
+      <TextInput value={draft} onChangeText={setDraft} placeholder="اكتب رسالتك..." textAlign="right" multiline maxLength={2000} style={styles.input} />
+      <Pressable disabled={!draft.trim() || sending} onPress={() => void send()} style={[styles.send, (!draft.trim() || sending) && styles.disabled]}><AppIcon name="send" color="#FFFFFF" size={15} /><Text style={styles.sendText}>{sending ? 'جارٍ الإرسال...' : 'إرسال الرسالة'}</Text></Pressable>
+    </PreviewSection> : null}
+    <Pressable onPress={() => { setLoading(true); void refresh(); }} style={styles.refresh}><AppIcon name="refresh-cw" color="#087C68" size={16} /><Text style={styles.refreshText}>تحديث المحادثات</Text></Pressable>
+  </PreviewPage>;
 }
-
 const styles = StyleSheet.create({
-  summary: { flexDirection: 'row-reverse', alignItems: 'center', gap: 12 },
-  iconCircle: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  summaryCopy: { flex: 1, alignItems: 'flex-end', gap: 4 },
-  summaryTitle: { color: '#173A32', fontSize: 13, fontWeight: '900', textAlign: 'right' },
-  summaryBody: { color: '#64756F', fontSize: 10, lineHeight: 18, textAlign: 'right' },
-  messageTop: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
-  author: { color: '#173A32', fontSize: 13, fontWeight: '900', textAlign: 'right' },
-  messageBody: { color: '#465A52', fontSize: 12, lineHeight: 22, textAlign: 'right' },
-  time: { color: '#8B9A93', fontSize: 9, textAlign: 'left' },
+  conversation: { borderWidth: 1, borderColor: '#E2ECE7', borderRadius: 13, padding: 12, gap: 4 },
+  selected: { borderColor: '#087C68', backgroundColor: '#F0F8F4' },
+  conversationTitle: { color: '#173A32', fontSize: 12, fontWeight: '900', textAlign: 'right' },
+  preview: { color: '#75847E', fontSize: 10, textAlign: 'right' },
+  sender: { color: '#087C68', fontSize: 10, fontWeight: '900', textAlign: 'right' },
+  message: { color: '#173A32', fontSize: 12, lineHeight: 20, textAlign: 'right' },
+  input: { minHeight: 48, maxHeight: 110, borderWidth: 1, borderColor: '#DDE9E3', borderRadius: 12, padding: 10, color: '#173A32' },
+  send: { minHeight: 43, borderRadius: 12, backgroundColor: '#087C68', flexDirection: 'row-reverse', justifyContent: 'center', alignItems: 'center', gap: 7 },
+  sendText: { color: '#FFFFFF', fontWeight: '800', fontSize: 11 },
+  disabled: { opacity: 0.5 },
+  error: { color: '#A34D43', fontSize: 11, textAlign: 'right' },
+  refresh: { minHeight: 40, flexDirection: 'row-reverse', justifyContent: 'center', alignItems: 'center', gap: 7, backgroundColor: '#EAF5F1', borderRadius: 12 },
+  refreshText: { color: '#087C68', fontSize: 10, fontWeight: '800' },
 });

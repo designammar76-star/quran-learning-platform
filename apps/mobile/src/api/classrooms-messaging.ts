@@ -1,0 +1,73 @@
+import { MOBILE_RUNTIME_CONFIG } from '../config/runtime-config';
+import { PlatformApiError } from './platform-account';
+
+export type Classroom = {
+  id: string; type: 'group' | 'individual'; title: string; description: string | null;
+  status: string; createdAt: string; teacherName: string; teacherId: string;
+  membershipStatus: string | null; memberCount: number;
+};
+export type PendingClassroomMember = { membershipId: string; studentId: string; displayName: string; status: string };
+export type Conversation = { id: string; type: 'classroom_group' | 'teacher_student_private'; classroomId: string | null; title: string; lastMessage: string | null; lastMessageAt: string };
+export type ChatMessage = { id: string; body: string | null; createdAt: string; senderId: string; senderName: string };
+
+function endpoint(path: string): string {
+  const raw = MOBILE_RUNTIME_CONFIG.apiUrl.trim();
+  if (!raw) throw new PlatformApiError('PLATFORM_API_NOT_CONFIGURED', 0);
+  let base: URL;
+  try { base = new URL(raw); } catch { throw new PlatformApiError('PLATFORM_API_URL_INVALID', 0); }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
+  if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !(base.protocol === 'http:' && local))) {
+    throw new PlatformApiError('PLATFORM_API_URL_INVALID', 0);
+  }
+  return new URL('/api/v1' + path, base.origin).toString();
+}
+async function request<T>(path: string, token: string, method: 'GET' | 'POST' = 'GET', body?: unknown): Promise<T> {
+  const url = endpoint(path);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url, {
+      method,
+      headers: { Accept: 'application/json', Authorization: 'Bearer ' + token, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: controller.signal,
+    });
+    let payload: unknown = null;
+    try { payload = await response.json(); } catch { payload = null; }
+    if (!response.ok || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      const data = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
+      throw new PlatformApiError(typeof data.message === 'string' ? data.message : 'PLATFORM_API_REQUEST_FAILED', response.status, typeof data.code === 'string' ? data.code : undefined);
+    }
+    return payload as T;
+  } catch (error) {
+    if (error instanceof PlatformApiError) throw error;
+    throw new PlatformApiError(controller.signal.aborted ? 'PLATFORM_API_TIMEOUT' : 'PLATFORM_API_UNAVAILABLE', 0);
+  } finally { clearTimeout(timeout); }
+}
+export async function fetchMyClassrooms(token: string): Promise<Classroom[]> {
+  return (await request<{ classrooms: Classroom[] }>('/classrooms/me', token)).classrooms;
+}
+export async function fetchAvailableClassrooms(token: string): Promise<Classroom[]> {
+  return (await request<{ classrooms: Classroom[] }>('/classrooms/available', token)).classrooms;
+}
+export async function createGroupClassroom(token: string, title: string): Promise<void> {
+  await request('/classrooms', token, 'POST', { type: 'group', title });
+}
+export async function requestClassroomJoin(token: string, classroomId: string): Promise<void> {
+  await request('/classrooms/' + encodeURIComponent(classroomId) + '/join', token, 'POST');
+}
+export async function fetchPendingClassroomMembers(token: string, classroomId: string): Promise<PendingClassroomMember[]> {
+  return (await request<{ members: PendingClassroomMember[] }>('/classrooms/' + encodeURIComponent(classroomId) + '/pending', token)).members;
+}
+export async function approveClassroomMember(token: string, classroomId: string, studentId: string): Promise<void> {
+  await request('/classrooms/' + encodeURIComponent(classroomId) + '/members/' + encodeURIComponent(studentId) + '/approve', token, 'POST');
+}
+export async function fetchConversations(token: string): Promise<Conversation[]> {
+  return (await request<{ conversations: Conversation[] }>('/messaging/conversations', token)).conversations;
+}
+export async function fetchChatMessages(token: string, conversationId: string): Promise<ChatMessage[]> {
+  return (await request<{ messages: ChatMessage[] }>('/messaging/conversations/' + encodeURIComponent(conversationId) + '/messages', token)).messages;
+}
+export async function sendChatMessage(token: string, conversationId: string, body: string): Promise<void> {
+  await request('/messaging/conversations/' + encodeURIComponent(conversationId) + '/messages', token, 'POST', { body });
+}

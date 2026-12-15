@@ -57,6 +57,46 @@ export class ClassroomsService {
     });
   }
 
+  async listAvailable(subject: string) {
+    return this.database.transaction(async tx => {
+      const student = await this.account(tx, subject, 'student');
+      const rows = await tx.query<ClassroomRow & { membership_status: string | null; member_count: number }>([
+        'SELECT c.id::text AS id, c.type::text AS type, c.title, c.description, c.status, c.created_at,',
+        'c.owner_teacher_id::text AS owner_teacher_id, owner.display_name AS owner_name, cm.status::text AS membership_status,',
+        '(SELECT count(*)::int FROM classroom_memberships active_members WHERE active_members.classroom_id = c.id AND active_members.status = \'active\') AS member_count',
+        'FROM classrooms c JOIN users owner ON owner.id = c.owner_teacher_id',
+        'JOIN teacher_student_relationships rel ON rel.teacher_id = c.owner_teacher_id AND rel.student_id = $1::uuid AND rel.status = \'active\'',
+        'LEFT JOIN classroom_memberships cm ON cm.classroom_id = c.id AND cm.user_id = $1::uuid',
+        'WHERE c.status = \'active\' AND (cm.id IS NULL OR cm.status IN (\'pending\', \'rejected\'))',
+        'ORDER BY c.updated_at DESC, c.id DESC LIMIT 100',
+      ].join(' '), [student.id]);
+      return { classrooms: rows.map(row => ({
+        id: row.id, type: row.type, title: row.title, description: row.description,
+        status: row.status, createdAt: row.created_at, teacherName: row.owner_name,
+        teacherId: row.owner_teacher_id, membershipStatus: row.membership_status,
+        memberCount: row.member_count,
+      })) };
+    });
+  }
+
+  async listPendingMembers(subject: string, classroomId: string) {
+    return this.database.transaction(async tx => {
+      const teacher = await this.account(tx, subject, 'teacher');
+      const room = await tx.query<{ id: string }>(
+        "SELECT id::text AS id FROM classrooms WHERE id = $1::uuid AND owner_teacher_id = $2::uuid AND status = 'active'",
+        [classroomId, teacher.id],
+      );
+      if (!room[0]) throw new NotFoundException({ code: 'CLASSROOM_NOT_FOUND', message: 'The classroom was not found.' });
+      const rows = await tx.query<MemberRow>([
+        'SELECT cm.id::text AS id, cm.user_id::text AS user_id, cm.status::text AS status, u.display_name, u.role::text AS role',
+        'FROM classroom_memberships cm JOIN users u ON u.id = cm.user_id',
+        "WHERE cm.classroom_id = $1::uuid AND cm.status = 'pending' AND u.role = 'student'",
+        'ORDER BY cm.created_at ASC LIMIT 100',
+      ].join(' '), [classroomId]);
+      return { members: rows.map(row => ({ membershipId: row.id, studentId: row.user_id, displayName: row.display_name, status: row.status })) };
+    });
+  }
+
   async create(subject: string, input: { type: 'group' | 'individual'; title: string; description?: string; studentId?: string }) {
     if (input.type === 'individual' && !input.studentId) {
       throw new BadRequestException({ code: 'INDIVIDUAL_CLASSROOM_STUDENT_REQUIRED', message: 'An individual classroom must identify its student.' });

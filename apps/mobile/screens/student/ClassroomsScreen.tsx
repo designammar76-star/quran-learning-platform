@@ -1,70 +1,65 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { StudentTabParamList } from '../../navigation/types';
 import { AppIcon } from '../../components/app-icon';
-import {
-  PreviewCard,
-  PreviewPage,
-  PreviewPill,
-  PreviewRow,
-  PreviewSection,
-} from '../../components/preview-ui';
-
-const rooms = [
-  {
-    id: 'room-1',
-    name: 'حلقة النور',
-    teacher: 'المعلمة سارة',
-    type: 'جماعية',
-    schedule: 'الأحد والثلاثاء · ٥:٠٠ م',
-    members: '٨ طلاب',
-    state: 'عضوية نشطة',
-    tone: 'green' as const,
-  },
-  {
-    id: 'room-2',
-    name: 'مراجعة جزء عمّ',
-    teacher: 'الأستاذ خالد',
-    type: 'فردية',
-    schedule: 'الاثنين · ٦:٣٠ م',
-    members: 'تعلم فردي',
-    state: 'بانتظار الموافقة',
-    tone: 'gold' as const,
-  },
-];
+import { PreviewCard, PreviewEmptyState, PreviewPage, PreviewPill, PreviewRow, PreviewSection } from '../../components/preview-ui';
+import { useAuth } from '../../src/auth/auth-provider';
+import { fetchAvailableClassrooms, fetchMyClassrooms, requestClassroomJoin } from '../../src/api/classrooms-messaging';
+import type { Classroom } from '../../src/api/classrooms-messaging';
 
 export default function StudentClassroomsScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
-
-  return (
-    <PreviewPage
-      role="student"
-      title="حلقاتي التعليمية"
-      subtitle="مساحات التعلم والمتابعة مع معلمك."
-      onBack={() => navigation.navigate('Home')}
-    >
-      <PreviewSection title="ملخص الحلقات" subtitle="بيانات توضيحية لا تمثل عضويات حقيقية.">
-        <PreviewCard tone="mint">
-          <PreviewRow label="الحلقات النشطة" value="١" icon="users" />
-          <PreviewRow label="طلبات الانضمام" value="١" icon="calendar" />
-          <PreviewRow label="المراسلة" value="غير متصلة" icon="bell" />
-        </PreviewCard>
-      </PreviewSection>
-
-      <PreviewSection title="حلقاتي" subtitle="نموذج للبطاقات التي ستظهر بعد ربط حساب الطالب.">
-        {rooms.map((room) => (
-          <PreviewCard key={room.id}>
-            <PreviewPill label={room.state} tone={room.tone} />
-            <AppIcon name="users" color="#087C68" size={25} />
-            <AppIcon name="book" color="#D5A943" size={18} />
-            <PreviewRow label="اسم الحلقة" value={room.name} />
-            <PreviewRow label="المعلم" value={room.teacher} />
-            <PreviewRow label="نوع الحلقة" value={room.type} />
-            <PreviewRow label="الموعد" value={room.schedule} icon="clock" />
-            <PreviewRow label="السعة / المشاركون" value={room.members} />
-          </PreviewCard>
-        ))}
-      </PreviewSection>
-    </PreviewPage>
-  );
+  const { session } = useAuth();
+  const token = session?.access_token;
+  const [mine, setMine] = useState<Classroom[]>([]);
+  const [available, setAvailable] = useState<Classroom[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = useCallback(async () => {
+    if (!token) { setMine([]); setAvailable([]); setLoading(false); return; }
+    setError(null);
+    try {
+      const [joined, discoverable] = await Promise.all([fetchMyClassrooms(token), fetchAvailableClassrooms(token)]);
+      setMine(joined); setAvailable(discoverable);
+    } catch { setError('تعذر تحميل الحلقات. تحقق من الاتصال والصلاحيات ثم أعد المحاولة.'); }
+    finally { setLoading(false); }
+  }, [token]);
+  useEffect(() => { setMine([]); setAvailable([]); setLoading(true); void refresh(); }, [refresh]);
+  const join = async (room: Classroom) => {
+    if (!token || busyId) return;
+    setBusyId(room.id);
+    try { await requestClassroomJoin(token, room.id); Alert.alert('تم إرسال الطلب', 'سيظهر طلب الانضمام لدى معلم الحلقة للمراجعة.'); await refresh(); }
+    catch { Alert.alert('تعذر إرسال الطلب', 'قد لا تكون هناك علاقة تعليم نشطة مع المعلم أو أن حالة الحلقة تغيرت.'); }
+    finally { setBusyId(null); }
+  };
+  const card = (room: Classroom, joined: boolean) => <PreviewCard key={room.id}>
+    <View style={styles.heading}><PreviewPill label={joined ? (room.membershipStatus === 'active' ? 'عضوية نشطة' : 'بانتظار الموافقة') : 'متاحة لك'} tone={joined ? 'green' : 'gold'} /><Text style={styles.roomTitle}>{room.title}</Text></View>
+    <PreviewRow label="المعلم" value={room.teacherName} icon="user" />
+    <PreviewRow label="النوع" value={room.type === 'group' ? 'جماعية' : 'فردية'} icon="book" />
+    <PreviewRow label="المشاركون" value={String(room.memberCount)} icon="users" />
+    {!joined ? <Pressable disabled={busyId === room.id} onPress={() => void join(room)} style={styles.join}><Text style={styles.joinText}>{busyId === room.id ? 'جارٍ الإرسال...' : 'طلب الانضمام'}</Text></Pressable> : null}
+  </PreviewCard>;
+  return <PreviewPage role="student" title="حلقاتي التعليمية" subtitle="حلقاتك وطلبات الانضمام المرتبطة بمعلميك.">
+    {loading ? <ActivityIndicator color="#087C68" /> : null}
+    {error ? <Text style={styles.error}>{error}</Text> : null}
+    <PreviewSection title="حلقاتي" subtitle="الغرف التي أصبحت عضواً فيها." trailing={String(mine.length)}>
+      {!loading && !error && mine.length === 0 ? <PreviewEmptyState icon="users" title="لا توجد عضويات بعد" body="ستظهر حلقاتك هنا بعد قبول طلب الانضمام." /> : mine.map(room => card(room, true))}
+    </PreviewSection>
+    <PreviewSection title="حلقات متاحة" subtitle="لا تظهر إلا الحلقات التي توجد لك مع مالكها علاقة تعليم نشطة." trailing={String(available.length)}>
+      {!loading && !error && available.length === 0 ? <PreviewEmptyState icon="search" title="لا توجد حلقات متاحة" body="عندما يربطك معلم بحسابك ستظهر حلقاته هنا." /> : available.map(room => card(room, false))}
+    </PreviewSection>
+    <Pressable onPress={() => { setLoading(true); void refresh(); }} style={styles.refresh}><AppIcon name="refresh-cw" color="#087C68" size={16} /><Text style={styles.refreshText}>تحديث الحلقات</Text></Pressable>
+  </PreviewPage>;
 }
+const styles = StyleSheet.create({
+  heading: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
+  roomTitle: { color: '#173A32', fontSize: 13, fontWeight: '900', textAlign: 'right' },
+  join: { minHeight: 42, borderRadius: 12, backgroundColor: '#087C68', alignItems: 'center', justifyContent: 'center' },
+  joinText: { color: '#FFFFFF', fontWeight: '800', fontSize: 11 },
+  error: { color: '#A34D43', textAlign: 'right', fontSize: 11 },
+  refresh: { minHeight: 40, flexDirection: 'row-reverse', justifyContent: 'center', alignItems: 'center', gap: 7, backgroundColor: '#EAF5F1', borderRadius: 12 },
+  refreshText: { color: '#087C68', fontSize: 10, fontWeight: '800' },
+});

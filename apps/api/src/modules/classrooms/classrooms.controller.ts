@@ -15,6 +15,16 @@ export class ClassroomsController {
     return this.classrooms.listMine(auth.subject);
   }
 
+  @Get('available')
+  listAvailable(@CurrentAuth() auth: AuthContext) {
+    return this.classrooms.listAvailable(auth.subject);
+  }
+
+  @Get(':classroomId/pending')
+  listPendingMembers(@CurrentAuth() auth: AuthContext, @Param('classroomId', new ParseUUIDPipe()) classroomId: string) {
+    return this.classrooms.listPendingMembers(auth.subject, classroomId);
+  }
+
   @Post()
   create(@CurrentAuth() auth: AuthContext, @Body() input: CreateClassroomDto) {
     return this.classrooms.create(auth.subject, input);

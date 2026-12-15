@@ -22,6 +22,7 @@ import StudentClassroomsScreen from './screens/student/ClassroomsScreen';
 import TeacherHomeScreen from './screens/teacher/HomeScreen';
 import TeacherStudentsScreen from './screens/teacher/StudentsScreen';
 import TeacherClassroomsScreen from './screens/teacher/ClassroomsScreen';
+import TeacherCommunicationScreen from './screens/teacher/CommunicationScreen';
 import TeacherRecitationsScreen from './screens/teacher/RecitationsScreen';
 import TeacherProfileScreen from './screens/teacher/ProfileScreen';
 import TeacherTasksScreen from './screens/teacher/TasksScreen';
@@ -83,6 +84,7 @@ function TeacherTabs() {
       <TeacherTab.Screen name="Home" component={TeacherHomeScreen} options={{ title: 'الرئيسية', tabBarLabel: 'الرئيسية', tabBarIcon: ({ color }) => <AppIcon name="home" color={color} size={21} /> }} />
       <TeacherTab.Screen name="Students" component={TeacherStudentsScreen} options={{ title: 'الطلاب', tabBarLabel: 'الطلاب', tabBarIcon: ({ color }) => <AppIcon name="users" color={color} size={21} /> }} />
       <TeacherTab.Screen name="Classrooms" component={TeacherClassroomsScreen} options={{ title: 'الحلقات', tabBarLabel: 'الحلقات', tabBarIcon: ({ color }) => <AppIcon name="book" color={color} size={21} /> }} />
+      <TeacherTab.Screen name="Communication" component={TeacherCommunicationScreen} options={{ title: 'التواصل', tabBarLabel: 'التواصل', tabBarIcon: ({ color }) => <AppIcon name="message" color={color} size={21} /> }} />
       <TeacherTab.Screen name="Recitations" component={TeacherRecitationsScreen} options={{ title: 'التسميع', tabBarLabel: 'التسميع', tabBarIcon: ({ color }) => <AppIcon name="mic" color={color} size={21} /> }} />
       <TeacherTab.Screen name="Profile" component={TeacherProfileScreen} options={{ title: 'حسابي', tabBarLabel: 'حسابي', tabBarIcon: ({ color }) => <AppIcon name="user" color={color} size={21} /> }} />
       <TeacherTab.Screen name="Tasks" component={TeacherTasksScreen} options={{ tabBarButton: () => null }} />

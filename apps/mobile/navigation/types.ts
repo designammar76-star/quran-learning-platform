@@ -27,6 +27,7 @@ export type TeacherTabParamList = {
   Home: undefined;
   Students: undefined;
   Classrooms: undefined;
+  Communication: undefined;
   Recitations: undefined;
   Profile: undefined;
   Tasks: undefined;
