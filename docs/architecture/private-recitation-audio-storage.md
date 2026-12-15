@@ -27,7 +27,7 @@ This is preferable to Supabase signed-upload URLs for this child-facing use case
 - Student upload intent: the API validates active student identity, profile, purpose, stage/request ownership, teacher relationship where relevant, MIME allowlist, and declared byte size.
 - The API signs a PUT URL for five minutes and binds the exact content length, content type, and opaque recording ID metadata.
 - Completion: the API checks object size/type/metadata, file signature, then decodes the file through FFprobe. It requires exactly one audio stream, an allowed codec, and a duration between 0.5 seconds and the configured maximum (600 seconds by default).
-- Playback: the API re-checks owner or assigned-teacher authorization and issues a private GET URL valid for 60 seconds.
+- Playback: the API re-checks owner or assigned-teacher authorization and issues a private GET URL valid for 60 seconds. The mobile API wrapper is ready, but the teacher UI deliberately does not open signed URLs in an external browser; an in-app audio player must be integrated before playback is enabled in the client.
 - Deletion: the database first records `deletion_pending`; the object is deleted; then the asset is marked deleted. Failed deletion remains retryable.
 - Retention: each asset receives an expiry derived from the explicit `AUDIO_RETENTION_DAYS`. A six-hour worker interval is the default; PostgreSQL advisory transaction locking prevents concurrent cleanup across API replicas.
 - Audit: upload intent, verification/rejection, playback URL issuance, owner deletion, and retention purge events are append-only.
