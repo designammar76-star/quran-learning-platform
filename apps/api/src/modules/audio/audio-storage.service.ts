@@ -34,6 +34,7 @@ export class AudioStorageService {
   private readonly uploadTtl = this.readInteger('AUDIO_UPLOAD_URL_TTL_SECONDS', 300, 60, 600);
   private readonly playbackTtl = this.readInteger('AUDIO_PLAYBACK_URL_TTL_SECONDS', 60, 30, 300);
   private readonly retentionDays = this.readInteger('AUDIO_RETENTION_DAYS', 0, 0, 3650);
+  private readonly auditRetentionDays = this.readInteger('AUDIO_AUDIT_RETENTION_DAYS', 0, 0, 3650);
   private readonly maxDurationSeconds = this.readInteger('AUDIO_MAX_DURATION_SECONDS', 600, 1, 1800);
 
   constructor(private readonly database: DatabaseService) {}
@@ -61,7 +62,7 @@ export class AudioStorageService {
 
   private configuration() {
     if (!this.enabled) throw new ServiceUnavailableException({ code:'AUDIO_FEATURE_DISABLED', message:'Audio submissions are not enabled yet.' });
-    if (this.retentionDays < 1) throw new ServiceUnavailableException({ code:'AUDIO_RETENTION_POLICY_REQUIRED', message:'An approved audio retention period is required before uploads can be enabled.' });
+    if (this.retentionDays < 1 || this.auditRetentionDays < 1) throw new ServiceUnavailableException({ code:'AUDIO_RETENTION_POLICY_REQUIRED', message:'Approved audio and audit retention periods are required before uploads can be enabled.' });
     return this.storageConfiguration();
   }
 
@@ -324,7 +325,7 @@ export class AudioStorageService {
 
   async purgeExpired(limit = 100) {
     this.storageConfiguration();
-    if (this.retentionDays < 1) throw new ServiceUnavailableException({code:'AUDIO_RETENTION_POLICY_REQUIRED',message:'An approved audio retention period is required for cleanup.'});
+    if (this.retentionDays < 1 || this.auditRetentionDays < 1) throw new ServiceUnavailableException({code:'AUDIO_RETENTION_POLICY_REQUIRED',message:'Approved audio and audit retention periods are required for cleanup.'});
     if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new BadRequestException('Invalid purge batch size.');
     return this.database.transaction(async tx => {
       const lock = await tx.query<{ acquired:boolean }>("SELECT pg_try_advisory_xact_lock(hashtext('hifzroom:recitation-audio-retention')) AS acquired");
@@ -340,6 +341,14 @@ export class AudioStorageService {
         await this.audit(tx,asset.id,null,'retention_purge');
         deleted += 1;
       }
-      return {deleted,skipped:false as const};
+      await tx.query("SELECT set_config('app.audio_audit_retention_purge','true',true)");
+      const expiredAudit = await tx.query<{id:string}>(
+        'DELETE FROM recitation_audio_access_events WHERE created_at <= now() - make_interval(days => $1) RETURNING id::text AS id',
+        [this.auditRetentionDays],
+      );
+      const purgedMetadata = await tx.query<{id:string}>(
+        "DELETE FROM recitation_audio_assets asset WHERE asset.status='deleted' AND asset.retention_expires_at<=now() AND NOT EXISTS (SELECT 1 FROM recitation_audio_access_events event WHERE event.asset_id=asset.id) RETURNING asset.id::text AS id",
+      );
+      return {deleted,deletedAuditEvents:expiredAudit.length,purgedMetadata:purgedMetadata.length,skipped:false as const};
     });
   }
