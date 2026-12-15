@@ -93,15 +93,18 @@ export default function TeacherRecitationsScreen() {
   };
 
   const selectedAttempt = memorizationAttempts.find(item => item.id === selectedAttemptId) ?? null;
-  const playAttemptAudio = async () => {
-    if (!token || !selectedAttempt?.audioAssetId || openingAudio) return;
+  const playAudioAsset = async (assetId: string) => {
+    if (!token || !assetId || openingAudio) return;
     setOpeningAudio(true);
     try {
-      const result = await createRecitationPlaybackUrl(token,selectedAttempt.audioAssetId);
+      const result = await createRecitationPlaybackUrl(token,assetId);
       await Linking.openURL(result.playbackUrl);
     } catch {
       Alert.alert('تعذر تشغيل التسجيل','قد يكون التسجيل محذوفًا أو انتهت صلاحيته أو لم يعد مسندًا إلى حسابك.');
     } finally { setOpeningAudio(false); }
+  };
+  const playAttemptAudio = async () => {
+    if (selectedAttempt?.audioAssetId) await playAudioAsset(selectedAttempt.audioAssetId);
   };
 
   const saveMemorizationDecision = async (decision: 'passed' | 'needs_revision' | 'rejected') => {
@@ -147,6 +150,7 @@ export default function TeacherRecitationsScreen() {
       {selected ? <PreviewSection title="نموذج التقييم اليدوي" subtitle="لا يوجد مجموع نهائي أو عتبة رقمية معتمدة حالياً.">
         <PreviewCard>
           <Text style={styles.selectedTitle}>طلب {selected.id}</Text>
+          {selected.audioAssetId ? <Pressable disabled={openingAudio} onPress={() => void playAudioAsset(selected.audioAssetId!)} style={styles.refreshButton}><AppIcon name="mic" color="#087C68" size={15} /><Text style={styles.refreshText}>{openingAudio ? 'جارٍ تجهيز رابط التشغيل...' : 'تشغيل تسجيل الموهبة · رابط مؤقت'}</Text></Pressable> : <Text style={styles.helper}>لا يوجد تسجيل صوتي مرفق بهذا الطلب بعد.</Text>
           <Text style={styles.helper}>أدخل درجة مستقلة لكل معيار من ٠ إلى ١٠٠. لا تُجمع الدرجات ولا يُشتق منها قرار آلي.</Text>
           {criteria.map(item => <View key={item.key} style={styles.criterion}>
             <View style={styles.criterionTop}><Text style={styles.score}>{scores[item.key]} / 100</Text><Text style={styles.criterionTitle}>{item.label}</Text></View>
