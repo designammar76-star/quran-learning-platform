@@ -59,6 +59,7 @@ test('S3-compatible private audio upload, FFprobe validation, playback and delet
   const studentId=randomUUID(),teacherId=randomUUID(),progressId=randomUUID();
   let asset=null;
   const db={
+    query:async()=>[],
     transaction:async operation=>operation({query:async(statement,values=[])=>{
       if(statement.includes("FROM users WHERE auth_provider='supabase'")) return [{id:studentId,role:'student',status:'active'}];
       if(statement.includes('SELECT COUNT(*)::text AS count FROM recitation_audio_assets')) return [{count:'0'}];
