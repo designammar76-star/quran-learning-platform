@@ -40,6 +40,15 @@ test('student screen creates and lists real requests without activating audio up
   assert.doesNotMatch(screen, /٦٠٪|60%|audio_url|storage_key/);
 });
 
+test('student and teacher worklists clear stale child records on session changes and avoid false empty states on errors', async () => {
+  const student = await read('../apps/mobile/screens/student/TalentDiscoveryScreen.tsx');
+  const teacher = await read('../apps/mobile/screens/teacher/RecitationsScreen.tsx');
+  assert.match(student, /useEffect\(\(\) => \{ setRequests\(\[\]\); setLoading\(true\); void refresh\(\); \}, \[refresh\]\)/);
+  assert.match(teacher, /useEffect\(\(\) => \{ setRequests\(\[\]\); setSelectedId\(null\); setLoading\(true\); void refresh\(\); \}, \[refresh\]\)/);
+  assert.match(student, /requests\.length === 0 && !loading && !error/);
+  assert.match(teacher, /!loading && requests\.length === 0 && !error/);
+});
+
 test('teacher screen loads assigned work and persists manual gate-based decisions', async () => {
   const screen = await read('../apps/mobile/screens/teacher/RecitationsScreen.tsx');
   assert.match(screen, /fetchAssignedTalentReviews/);

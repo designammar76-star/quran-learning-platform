@@ -33,7 +33,7 @@ export default function TalentDiscoveryScreen({ onBack }: { onBack?: () => void 
     catch { setError('تعذر تحميل طلباتك حالياً. تحقق من الاتصال ثم أعد المحاولة.'); }
     finally { setLoading(false); }
   }, [token]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { setRequests([]); setLoading(true); void refresh(); }, [refresh]);
   const hasOpenRequest = requests.some(item => openStatuses.includes(item.status));
   const needsResubmission = requests.find(item => item.status === 'needs_resubmission');
 
@@ -97,7 +97,7 @@ export default function TalentDiscoveryScreen({ onBack }: { onBack?: () => void 
         </PreviewCard>
       </PreviewSection>
       <PreviewSection title="طلباتي" subtitle="الحالات الفعلية التي يعيدها الخادم، وليست بيانات تجريبية." trailing={String(requests.length)}>
-        {requests.length === 0 && !loading ? <PreviewEmptyState icon="book" title="لا توجد طلبات بعد" body="عندما ترسل طلب مراجعة سيظهر هنا مع آخر حالة مسجلة." /> :
+        {requests.length === 0 && !loading && !error ? <PreviewEmptyState icon="book" title="لا توجد طلبات بعد" body="عندما ترسل طلب مراجعة سيظهر هنا مع آخر حالة مسجلة." /> :
           requests.map(item => <PreviewCard key={item.id}>
             <View style={styles.requestHeader}>
               <Text style={styles.requestDate}>{new Date(item.createdAt).toLocaleDateString('ar')}</Text>

@@ -46,7 +46,7 @@ export default function TeacherRecitationsScreen() {
     } catch { setError('تعذر تحميل الطلبات المسندة. تحقق من الاتصال ثم أعد المحاولة.'); }
     finally { setLoading(false); }
   }, [token]);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => { setRequests([]); setSelectedId(null); setLoading(true); void refresh(); }, [refresh]);
 
   const selected = useMemo(() => requests.find(item => item.id === selectedId) ?? null, [requests, selectedId]);
   const gatesComplete = makharij !== null && tajweed !== null;
@@ -93,7 +93,7 @@ export default function TeacherRecitationsScreen() {
       <PreviewSection title="الطلبات المسندة" subtitle="تعرض هذه القائمة الطلبات المسندة إلى حساب المعلم الحالي فقط." trailing={String(requests.length)}>
         {loading ? <ActivityIndicator color="#087C68" /> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
-        {!loading && requests.length === 0 ? <PreviewEmptyState icon="book" title="لا توجد طلبات مسندة" body="ستظهر هنا الطلبات التي تسندها الإدارة إلى حسابك." /> : null}
+        {!loading && requests.length === 0 && !error ? <PreviewEmptyState icon="book" title="لا توجد طلبات مسندة" body="ستظهر هنا الطلبات التي تسندها الإدارة إلى حسابك." /> : null}
         {requests.map(item => <Pressable key={item.id} onPress={() => chooseRequest(item.id)}
           accessibilityRole="button" accessibilityState={{ selected: selectedId === item.id }}
           style={[styles.queueItem, selectedId === item.id && styles.queueSelected]}>
