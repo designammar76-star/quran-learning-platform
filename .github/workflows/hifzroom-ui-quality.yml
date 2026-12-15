@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths: ["apps/mobile/**", "scripts/dev/**", "scripts/native/**", "tests/**", "packages/**", "docs/04-design/**", "package.json", "package-lock.json", ".github/workflows/hifzroom-ui-quality.yml"]
   pull_request:
-    branches: [main]
+    branches: [main, fix/stability-runtime-icons-release]
     types: [opened, synchronize, reopened, ready_for_review]
     paths: ["apps/mobile/**", "scripts/dev/**", "scripts/native/**", "tests/**", "packages/**", "docs/04-design/**", "package.json", "package-lock.json", ".github/workflows/hifzroom-ui-quality.yml"]
   workflow_dispatch:
