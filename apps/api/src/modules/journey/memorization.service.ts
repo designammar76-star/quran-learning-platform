@@ -53,7 +53,7 @@ export class MemorizationService {
       );
       if (existing[0]) {
         if (existing[0].progress_id !== progress.id) throw new ConflictException({ code: 'IDEMPOTENCY_KEY_REUSED', message: 'This submission key was already used for another stage.' });
-        return { id: existing[0].id, status: existing[0].status, version: existing[0].attempt_version, submittedAt: existing[0].submitted_at };
+        return { id: existing[0].id, status: existing[0].status, version: existing[0].attempt_version, submittedAt: existing[0].submitted_at, reviewMode: 'live' as const };
       }
 
       const reviewers = await tx.query<ActorRow>([
@@ -72,7 +72,12 @@ export class MemorizationService {
         'ON CONFLICT (student_id,idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING',
         'RETURNING id::text AS id, progress_id::text AS progress_id, student_id::text AS student_id, teacher_id::text AS teacher_id, status, attempt_version, submitted_at',
       ].join(' '), [progress.id, student.id, reviewers[0].id, idempotencyKey]);
-      if (!inserted[0]) throw new ConflictException({ code: 'MEMORIZATION_ATTEMPT_SUBMISSION_CONFLICT', message: 'The attempt was submitted concurrently. Refresh the journey.' });
+      if (!inserted[0]) {
+        const replay = (await tx.query<AttemptRow>('SELECT id::text AS id,progress_id::text AS progress_id,status,attempt_version,submitted_at FROM memorization_attempts WHERE student_id=$1::uuid AND idempotency_key=$2::uuid', [student.id,idempotencyKey]))[0];
+        if (!replay || replay.progress_id !== progress.id) throw new ConflictException({ code: 'MEMORIZATION_ATTEMPT_SUBMISSION_CONFLICT', message: 'The attempt was submitted concurrently. Refresh the journey.' });
+        return { id: replay.id, status: replay.status, version: replay.attempt_version, submittedAt: replay.submitted_at, reviewMode: 'live' as const };
+      }
+      await tx.query("UPDATE student_journey_progress SET status='submitted',updated_at=now() WHERE id=$1::uuid AND student_id=$2::uuid AND status='submitted'", [progress.id,student.id]);
       return { id: inserted[0].id, status: inserted[0].status, version: inserted[0].attempt_version, submittedAt: inserted[0].submitted_at, reviewMode: 'live' as const };
     });
   }
@@ -123,7 +128,7 @@ export class MemorizationService {
       if (!updated[0]) throw new ConflictException({ code: 'MEMORIZATION_ATTEMPT_REVIEW_CONFLICT', message: 'The attempt changed during review.' });
       if (decision === 'passed') {
         await tx.query(
-          "UPDATE student_journey_progress SET status='completed',approved_by_teacher_id=$2::uuid,completed_at=now(),updated_at=now() WHERE id=$1::uuid AND student_id=$3::uuid AND status='in_progress'",
+          "UPDATE student_journey_progress SET status='completed',approved_by_teacher_id=$2::uuid,completed_at=now(),updated_at=now() WHERE id=$1::uuid AND student_id=$3::uuid AND status='submitted'",
           [attempt.progress_id, teacher.id, attempt.student_id],
         );
       } else {
