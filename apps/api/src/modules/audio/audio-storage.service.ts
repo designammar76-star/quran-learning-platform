@@ -46,9 +46,8 @@ export class AudioStorageService {
     return value;
   }
 
-  private configuration() {
-    if (!this.enabled) throw new ServiceUnavailableException({ code:'AUDIO_FEATURE_DISABLED', message:'Audio submissions are not enabled yet.' });
-    if (!this.bucket || !this.endpoint || !this.accessKey || !this.secretKey || this.retentionDays < 1) {
+  private storageConfiguration() {
+    if (!this.bucket || !this.endpoint || !this.accessKey || !this.secretKey) {
       throw new ServiceUnavailableException({ code:'AUDIO_STORAGE_NOT_CONFIGURED', message:'Private audio storage is not fully configured.' });
     }
     let endpoint: URL;
@@ -60,8 +59,14 @@ export class AudioStorageService {
     return endpoint;
   }
 
+  private configuration() {
+    if (!this.enabled) throw new ServiceUnavailableException({ code:'AUDIO_FEATURE_DISABLED', message:'Audio submissions are not enabled yet.' });
+    if (this.retentionDays < 1) throw new ServiceUnavailableException({ code:'AUDIO_RETENTION_POLICY_REQUIRED', message:'An approved audio retention period is required before uploads can be enabled.' });
+    return this.storageConfiguration();
+  }
+
   private presign(method: string, objectKey: string, expires: number, headers: Record<string,string> = {}) {
-    const endpoint = this.configuration();
+    const endpoint = this.storageConfiguration();
     const now = new Date();
     const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g,'');
     const dateStamp = amzDate.slice(0,8);
@@ -172,6 +177,7 @@ export class AudioStorageService {
   }
 
   async completeUpload(subject: string, assetId: string) {
+    this.configuration();
     const result = await this.database.transaction(async tx => {
       const student = await this.actor(tx,subject,'student');
       const rows = await tx.query<AudioAsset>('SELECT * FROM recitation_audio_assets WHERE id=$1::uuid AND student_id=$2::uuid FOR UPDATE',[assetId,student.id]);
@@ -264,6 +270,7 @@ export class AudioStorageService {
   }
 
   async createPlaybackUrl(subject: string, assetId: string) {
+    this.configuration();
     return this.database.transaction(async tx => {
       const actorRows = await tx.query<Actor>("SELECT id::text AS id,role::text AS role,status::text AS status FROM users WHERE auth_provider='supabase' AND auth_subject=$1 AND role IN ('student','teacher') AND status='active' LIMIT 1",[subject]);
       const actor = actorRows[0];
@@ -313,7 +320,8 @@ export class AudioStorageService {
   }
 
   async purgeExpired(limit = 100) {
-    this.configuration();
+    this.storageConfiguration();
+    if (this.retentionDays < 1) throw new ServiceUnavailableException({code:'AUDIO_RETENTION_POLICY_REQUIRED',message:'An approved audio retention period is required for cleanup.'});
     if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new BadRequestException('Invalid purge batch size.');
     return this.database.transaction(async tx => {
       const lock = await tx.query<{ acquired:boolean }>("SELECT pg_try_advisory_xact_lock(hashtext('hifzroom:recitation-audio-retention')) AS acquired");
