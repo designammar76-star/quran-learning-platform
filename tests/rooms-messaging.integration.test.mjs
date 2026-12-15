@@ -61,8 +61,8 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
   async function createTeacher(name, verified = true) {
     const teacher = await createUser('teacher', name);
     await pool.query(
-      'INSERT INTO teacher_profiles (user_id, verification_status, verified_at) VALUES ($1::uuid, $2, CASE WHEN $2 = \'approved\' THEN now() ELSE NULL END)',
-      [teacher.id, verified ? 'approved' : 'submitted'],
+      'INSERT INTO teacher_profiles (user_id, verification_status, verified_at) VALUES ($1::uuid, $2, $3::timestamptz)',
+      [teacher.id, verified ? 'approved' : 'submitted', verified ? new Date() : null],
     );
     return teacher;
   }
