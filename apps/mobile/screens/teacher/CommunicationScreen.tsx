@@ -7,7 +7,7 @@ import { AppIcon } from '../../components/app-icon';
 import type { TeacherTabParamList } from '../../navigation/types';
 import { PreviewCard, PreviewEmptyState, WorkspacePage, PreviewSection } from '../../components/preview-ui';
 import { useAuth } from '../../src/auth/auth-provider';
-import { fetchChatMessages, fetchConversations, fetchMessagingContacts, openPrivateConversation, sendChatMessage } from '../../src/api/classrooms-messaging';
+import { fetchChatMessages, fetchOlderChatMessages, hasOlderChatMessages, fetchConversations, fetchMessagingContacts, openPrivateConversation, sendChatMessage } from '../../src/api/classrooms-messaging';
 import type { ChatMessage, Conversation, MessagingContact } from '../../src/api/classrooms-messaging';
 
 export default function TeacherCommunicationScreen() {
@@ -28,6 +28,8 @@ export default function TeacherCommunicationScreen() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<'connected' | 'reconnecting'>('connected');
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', setAppState);
@@ -53,13 +55,13 @@ export default function TeacherCommunicationScreen() {
   useEffect(() => {
     sessionTokenRef.current = token ?? null;
     setConversations([]); setContacts([]); setMessages([]); setSelected(null);
-    setDraft(''); setOpeningContact(null); setSending(false); setError(null); setConnectionStatus('connected');
+    setDraft(''); setOpeningContact(null); setSending(false); setError(null); setConnectionStatus('connected'); setHasOlder(false); setLoadingOlder(false);
     setLoading(Boolean(token));
     if (token) void refresh(); else setLoading(false);
     return () => { if (sessionTokenRef.current === token) sessionTokenRef.current = null; };
   }, [token, refresh]);
   useEffect(() => { selectedRef.current = selected; }, [selected]);
-  useEffect(() => { setMessages([]); }, [selected]);
+  useEffect(() => { setMessages([]); setHasOlder(false); }, [selected]);
 
   useEffect(() => {
     const classroomId = route.params?.classroomId;
@@ -81,7 +83,7 @@ export default function TeacherCommunicationScreen() {
       try {
         const [rows, list] = await Promise.all([fetchChatMessages(requestToken, selected), fetchConversations(requestToken)]);
         if (!active || sessionTokenRef.current !== requestToken || selectedRef.current !== selected) return;
-        setMessages(rows); setConversations(list); setConnectionStatus('connected'); failures = 0;
+        setMessages(rows); setConversations(list); setConnectionStatus('connected'); setHasOlder(hasOlderChatMessages(selected)); failures = 0;
         timer = setTimeout(poll, 5000);
       } catch {
         if (!active || sessionTokenRef.current !== requestToken || selectedRef.current !== selected) return;
@@ -128,6 +130,23 @@ export default function TeacherCommunicationScreen() {
     }
   };
 
+  const loadOlder = async () => {
+    const requestToken = token;
+    const conversationId = selected;
+    if (!requestToken || !conversationId || loadingOlder || !hasOlder) return;
+    setLoadingOlder(true);
+    try {
+      const page = await fetchOlderChatMessages(requestToken,conversationId);
+      if (sessionTokenRef.current !== requestToken || selectedRef.current !== conversationId) return;
+      setMessages(page.messages);
+      setHasOlder(page.hasMore);
+    } catch {
+      if (sessionTokenRef.current === requestToken && selectedRef.current === conversationId) Alert.alert('تعذر تحميل الرسائل', 'تحقق من الاتصال ثم حاول مجدداً.');
+    } finally {
+      if (sessionTokenRef.current === requestToken) setLoadingOlder(false);
+    }
+  };
+
   const active = conversations.find(item => item.id === selected);
   return <WorkspacePage role="teacher" title="التواصل التعليمي" subtitle="محادثات الغرف والطلاب المرتبطين بحسابك." onBack={() => navigation.navigate('Home')}>
     {loading ? <ActivityIndicator color="#087C68" /> : null}
@@ -145,6 +164,7 @@ export default function TeacherCommunicationScreen() {
       </Pressable>)}
     </PreviewSection>
     {active ? <PreviewSection title={active.title} subtitle="رسائل نصية ضمن صلاحيات العضوية.">
+      {hasOlder ? <Pressable disabled={loadingOlder} onPress={() => void loadOlder()} style={styles.refresh}><Text style={styles.refreshText}>{loadingOlder ? 'جارٍ تحميل الرسائل السابقة...' : 'تحميل الرسائل السابقة'}</Text></Pressable> : null}
       {messages.map(message => <PreviewCard key={message.id} tone={message.senderId === session?.user.id ? 'mint' : 'white'}>
         <Text style={styles.sender}>{message.senderName}</Text><Text style={styles.message}>{message.body}</Text>
       </PreviewCard>)}
