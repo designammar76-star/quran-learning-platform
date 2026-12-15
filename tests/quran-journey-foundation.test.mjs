@@ -25,9 +25,9 @@ test('Quran catalog and journey controllers enforce platform roles and server-ow
   assert.match(journey, /@RequirePlatformRoles\('student'\)/);
   assert.match(journey, /@Get\('me'\)/);
   assert.match(journey, /@Post\('stages\/:stageNumber\/start'\)/);
-  assert.match(journey, /@Post\\('stages\\/:stageNumber\\/attempts'\\)/);
+  assert.match(journey, /@Post\('stages\/:stageNumber\/attempts'\)/);
   assert.match(service, /PREVIOUS_JOURNEY_STAGE_NOT_COMPLETED/);
-  assert.match(service, /status IN \\('available','in_progress','needs_revision'\\)/);
+  assert.match(service, /status IN \('available','in_progress','needs_revision'\)/);
   assert.doesNotMatch(service, /SET status = 'completed'/);
 });
 
