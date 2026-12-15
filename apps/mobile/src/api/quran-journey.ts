@@ -97,8 +97,8 @@ export async function uploadRecitationAudioBlob(intent:RecitationAudioUploadInte
   } finally { clearTimeout(timeout); }
 }
 export async function completeRecitationAudioUpload(token:string,assetId:string):Promise<{id:string;status:'ready';verifiedAt:string}> {
-  return request('/recitations/audio/'+encodeURIComponent(assetId)+'/complete',token,'POST');
+  return request<{id:string;status:'ready';verifiedAt:string}>('/recitations/audio/'+encodeURIComponent(assetId)+'/complete',token,'POST');
 }
 export async function deleteOwnRecitationAudio(token:string,assetId:string):Promise<{id:string;status:'deleted'}> {
-  return request('/recitations/audio/'+encodeURIComponent(assetId),token,'DELETE');
+  return request<{id:string;status:'deleted'}>('/recitations/audio/'+encodeURIComponent(assetId),token,'DELETE');
 }
