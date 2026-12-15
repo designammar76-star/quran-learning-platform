@@ -5,6 +5,7 @@ const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 
 test('classroom routes require authenticated student or teacher platform roles', async () => {
   const controller = await read('../apps/api/src/modules/classrooms/classrooms.controller.ts');
+  assert.ok(controller.includes("@Get('pending')"));
   assert.match(controller, /@RequirePlatformRoles\('teacher', 'student'\)/);
   assert.match(controller, /@Post\(':classroomId\/join'\)/);
   assert.match(controller, /@Post\(':classroomId\/members\/:studentId\/approve'\)/);
@@ -16,6 +17,8 @@ test('classroom service enforces ownership, verified teachers, teaching relation
   assert.match(service, /owner_teacher_id = \$2::uuid/);
   assert.match(service, /teacher_student_relationships rel JOIN teacher_profiles tp/);
   assert.match(service, /INDIVIDUAL_CLASSROOM_FULL/);
+  assert.match(service, /async listMyPendingMembers/);
+  assert.ok(service.includes("c.owner_teacher_id = $1::uuid AND c.status = 'active'"));
   assert.match(service, /membership_status/);
   assert.match(service, /JOIN teacher_profiles owner_profile/);
   assert.match(service, /tp.verification_status = 'approved'/);
@@ -69,6 +72,7 @@ test('messaging exposes only active teaching contacts and teacher-only private c
   assert.match(service, /TEACHER_VERIFICATION_REQUIRED/);
   assert.match(mobileApi, /openPrivateConversation/);
   assert.match(mobileApi, /fetchMessagingContacts/);
+  assert.match(mobileApi, /fetchMyPendingClassroomMembers/);
 });
 
 test('teacher classroom screen supports individual rooms only for linked students', async () => {
@@ -78,4 +82,6 @@ test('teacher classroom screen supports individual rooms only for linked student
   assert.match(service, /TEACHER_STUDENT_RELATIONSHIP_REQUIRED/);
   assert.match(screen, /createIndividualClassroom/);
   assert.match(screen, /fetchMessagingContacts/);
+  assert.match(screen, /fetchMyPendingClassroomMembers/);
+  assert.doesNotMatch(screen, /fetchPendingClassroomMembers/);
 });

@@ -8,6 +8,7 @@ export type Classroom = {
 };
 export type MessagingContact = { id: string; displayName: string; role: 'student' | 'teacher' };
 export type PendingClassroomMember = { membershipId: string; studentId: string; displayName: string; status: string };
+export type TeacherPendingClassroomMember = PendingClassroomMember & { classroomId: string; classroomTitle: string };
 export type Conversation = { id: string; type: 'classroom_group' | 'teacher_student_private'; classroomId: string | null; title: string; lastMessage: string | null; lastMessageAt: string };
 export type ChatMessage = { id: string; body: string | null; createdAt: string; senderId: string; senderName: string };
 
@@ -59,6 +60,9 @@ export async function createIndividualClassroom(token: string, title: string, st
 }
 export async function requestClassroomJoin(token: string, classroomId: string): Promise<void> {
   await request('/classrooms/' + encodeURIComponent(classroomId) + '/join', token, 'POST');
+}
+export async function fetchMyPendingClassroomMembers(token: string): Promise<TeacherPendingClassroomMember[]> {
+  return (await request<{ members: TeacherPendingClassroomMember[] }>('/classrooms/pending', token)).members;
 }
 export async function fetchPendingClassroomMembers(token: string, classroomId: string): Promise<PendingClassroomMember[]> {
   return (await request<{ members: PendingClassroomMember[] }>('/classrooms/' + encodeURIComponent(classroomId) + '/pending', token)).members;

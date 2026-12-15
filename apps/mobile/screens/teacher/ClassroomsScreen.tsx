@@ -6,7 +6,7 @@ import type { TeacherTabParamList } from '../../navigation/types';
 import { AppIcon } from '../../components/app-icon';
 import { PreviewCard, PreviewEmptyState, WorkspacePage, PreviewPill, PreviewRow, PreviewSection } from '../../components/preview-ui';
 import { useAuth } from '../../src/auth/auth-provider';
-import { approveClassroomMember, createGroupClassroom, createIndividualClassroom, fetchMessagingContacts, fetchMyClassrooms, fetchPendingClassroomMembers } from '../../src/api/classrooms-messaging';
+import { approveClassroomMember, createGroupClassroom, createIndividualClassroom, fetchMessagingContacts, fetchMyClassrooms, fetchMyPendingClassroomMembers } from '../../src/api/classrooms-messaging';
 import type { Classroom, MessagingContact, PendingClassroomMember } from '../../src/api/classrooms-messaging';
 
 export default function TeacherClassroomsScreen() {
@@ -26,14 +26,13 @@ export default function TeacherClassroomsScreen() {
     if (!token) { setRooms([]); setStudents([]); setPending([]); setLoading(false); return; }
     setError(null);
     try {
-      const [list, relatedContacts] = await Promise.all([fetchMyClassrooms(token), fetchMessagingContacts(token)]);
+      const [list, relatedContacts, pendingMembers] = await Promise.all([fetchMyClassrooms(token), fetchMessagingContacts(token), fetchMyPendingClassroomMembers(token)]);
       setStudents(relatedContacts.filter(contact => contact.role === 'student'));
-      const requests = await Promise.all(list.map(async room => (await fetchPendingClassroomMembers(token, room.id)).map(member => ({ ...member, classroomId: room.id, classroomTitle: room.title }))));
-      setRooms(list); setPending(requests.flat());
+      setRooms(list); setPending(pendingMembers);
     } catch { setError('تعذر تحميل الحلقات أو طلبات الانضمام. تحقق من الاتصال والصلاحيات.'); }
     finally { setLoading(false); }
   }, [token]);
-  useEffect(() => { setRooms([]); setStudents([]); setPending([]); setLoading(true); void refresh(); }, [refresh]);
+  useEffect(() => { setRooms([]); setStudents([]); setPending([]); setTitle(''); setCreating(false); setCreatingFor(null); setBusyId(null); setError(null); setLoading(true); void refresh(); }, [refresh]);
   const create = async () => {
     const clean = title.trim();
     if (!token || !clean || creating) return;

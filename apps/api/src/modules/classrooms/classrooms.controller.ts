@@ -20,6 +20,11 @@ export class ClassroomsController {
     return this.classrooms.listAvailable(auth.subject);
   }
 
+  @Get('pending')
+  listMyPendingMembers(@CurrentAuth() auth: AuthContext) {
+    return this.classrooms.listMyPendingMembers(auth.subject);
+  }
+
   @Get(':classroomId/pending')
   listPendingMembers(@CurrentAuth() auth: AuthContext, @Param('classroomId', new ParseUUIDPipe()) classroomId: string) {
     return this.classrooms.listPendingMembers(auth.subject, classroomId);

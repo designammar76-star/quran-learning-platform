@@ -103,7 +103,10 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
     assert.equal(requested.status, 'pending');
     const pending = await classrooms.listPendingMembers(teacher.subject, group.id);
     assert.ok(pending.members.some(member => member.studentId === studentA.id));
+    const teacherQueue = await classrooms.listMyPendingMembers(teacher.subject);
+    assert.ok(teacherQueue.members.some(member => member.studentId === studentA.id && member.classroomId === group.id && member.classroomTitle === 'Integration Group Room'));
     await classrooms.approveMember(teacher.subject, group.id, studentA.id);
+    assert.ok(!(await classrooms.listMyPendingMembers(teacher.subject)).members.some(member => member.studentId === studentA.id && member.classroomId === group.id));
     assert.ok((await classrooms.listMine(studentA.subject)).classrooms.some(room => room.id === group.id));
 
     const studentAConversations = await messaging.listConversations(studentA.subject);

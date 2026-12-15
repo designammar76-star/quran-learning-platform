@@ -99,6 +99,27 @@ export class ClassroomsService {
     });
   }
 
+  async listMyPendingMembers(subject: string) {
+    return this.database.transaction(async tx => {
+      const teacher = await this.account(tx, subject, 'teacher');
+      const rows = await tx.query<MemberRow & { classroom_id: string; classroom_title: string }>([
+        'SELECT cm.id::text AS id, cm.user_id::text AS user_id, cm.status::text AS status,',
+        'u.display_name, u.role::text AS role, c.id::text AS classroom_id, c.title AS classroom_title',
+        'FROM classrooms c',
+        'JOIN classroom_memberships cm ON cm.classroom_id = c.id',
+        'JOIN users u ON u.id = cm.user_id',
+        "JOIN teacher_student_relationships rel ON rel.teacher_id = c.owner_teacher_id AND rel.student_id = cm.user_id AND rel.status = 'active'",
+        "WHERE c.owner_teacher_id = $1::uuid AND c.status = 'active' AND cm.status = 'pending'",
+        "AND u.role = 'student' AND u.status = 'active'",
+        'ORDER BY cm.created_at ASC, c.id ASC LIMIT 200',
+      ].join(' '), [teacher.id]);
+      return { members: rows.map(row => ({
+        membershipId: row.id, studentId: row.user_id, displayName: row.display_name,
+        status: row.status, classroomId: row.classroom_id, classroomTitle: row.classroom_title,
+      })) };
+    });
+  }
+
   async create(subject: string, input: { type: 'group' | 'individual'; title: string; description?: string; studentId?: string }) {
     if (input.type === 'individual' && !input.studentId) {
       throw new BadRequestException({ code: 'INDIVIDUAL_CLASSROOM_STUDENT_REQUIRED', message: 'An individual classroom must identify its student.' });
