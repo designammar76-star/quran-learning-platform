@@ -107,7 +107,7 @@ test('teacher assignment lookup locks the verified teacher before reading only t
   const teacherLockIndex = calls.findIndex(call => call.statement.includes("u.role = 'teacher'"));
   const queueIndex = calls.findIndex(call => call.statement.includes('FROM talent_review_requests tr JOIN student_profiles'));
   assert.ok(teacherLockIndex >= 0 && teacherLockIndex < queueIndex);
-  assert.match(calls[queueIndex].statement, /WHERE tr\\.assigned_teacher_id = \\$1::uuid/);
+  assert.match(calls[queueIndex].statement, /WHERE tr\.assigned_teacher_id = \$1::uuid/);
   assert.deepEqual(calls[queueIndex].values, ['teacher-a']);
 });
 
