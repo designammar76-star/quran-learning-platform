@@ -26,7 +26,6 @@ export class AudioStorageController {
   }
 
   @Delete(':assetId')
-  @RequirePlatformRoles('student')
   deleteOwn(@CurrentAuth() auth: AuthContext, @Param('assetId',new ParseUUIDPipe()) assetId: string) {
     return this.audio.deleteOwnRecording(auth.subject,assetId);
   }
