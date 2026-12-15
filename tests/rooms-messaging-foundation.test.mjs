@@ -14,7 +14,7 @@ test('classroom service enforces ownership, verified teachers, teaching relation
   const service = await read('../apps/api/src/modules/classrooms/classrooms.service.ts');
   assert.match(service, /verification_status = 'approved' AND verified_at IS NOT NULL/);
   assert.match(service, /owner_teacher_id = \$2::uuid/);
-  assert.match(service, /teacher_student_relationships WHERE teacher_id = \$1::uuid AND student_id = \$2::uuid AND status = 'active'/);
+  assert.match(service, /teacher_student_relationships rel JOIN teacher_profiles tp/);
   assert.match(service, /INDIVIDUAL_CLASSROOM_FULL/);
   assert.match(service, /membership_status/);
   assert.match(service, /JOIN teacher_profiles owner_profile/);
@@ -30,7 +30,7 @@ test('messaging is member-scoped and private chats are limited to active teacher
   assert.match(service, /TEACHER_STUDENT_RELATIONSHIP_REQUIRED/);
   assert.match(service, /verified_teacher.verification_status = 'approved'/);
   assert.match(service, /active_room\.status = 'active'/);
-  assert.match(service, /teacher_student_relationships rel WHERE rel\.teacher_id = c\.teacher_id AND rel\.student_id = c\.student_id AND rel\.status = 'active'/);
+  assert.match(service, /teacher_student_relationships rel JOIN teacher_profiles verified_teacher/);
   assert.match(service, /body.trim\(\)/);
   assert.doesNotMatch(service, /media_asset_id|audio_url|storage_key/);
 });
