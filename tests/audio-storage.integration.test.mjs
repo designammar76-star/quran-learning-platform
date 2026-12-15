@@ -1,11 +1,42 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+
+function verifyPresignedSigV4(rawUrl,method,requiredHeaders,secret) {
+  const url=new URL(rawUrl);
+  const signature=url.searchParams.get('X-Amz-Signature');
+  assert.ok(signature);
+  const query=[...url.searchParams.entries()].filter(([key])=>key!=='X-Amz-Signature')
+    .sort(([a],[b])=>a.localeCompare(b))
+    .map(([key,value])=>encodeURIComponent(key)+'='+encodeURIComponent(value).replace(/[!'()*]/g,char=>'%'+char.charCodeAt(0).toString(16).toUpperCase()))
+    .join('&');
+  const headers={host:url.host,...Object.fromEntries(Object.entries(requiredHeaders).map(([key,value])=>[key.toLowerCase(),String(value).trim().replace(/\\s+/g,' ')]))};
+  const names=Object.keys(headers).sort();
+  const signedHeaders=names.join(';');
+  assert.equal(url.searchParams.get('X-Amz-SignedHeaders'),signedHeaders);
+  const canonicalHeaders=names.map(name=>name+':'+headers[name]+'\\n').join('');
+  const canonicalRequest=[method,url.pathname,query,canonicalHeaders,signedHeaders,'UNSIGNED-PAYLOAD'].join('\\n');
+  const date=url.searchParams.get('X-Amz-Date');
+  const [accessKey,dateStamp,region,service,terminal]=url.searchParams.get('X-Amz-Credential').split('/');
+  assert.ok(accessKey);
+  assert.equal(service,'s3');
+  assert.equal(terminal,'aws4_request');
+  const scope=[dateStamp,region,service,terminal].join('/');
+  const stringToSign=['AWS4-HMAC-SHA256',date,scope,createHash('sha256').update(canonicalRequest).digest('hex')].join('\\n');
+  const sign=(key,value)=>createHmac('sha256',key).update(value).digest();
+  const kDate=sign('AWS4'+secret,dateStamp);
+  const kRegion=sign(kDate,region);
+  const kService=sign(kRegion,service);
+  const kSigning=sign(kService,terminal);
+  const expected=createHmac('sha256',kSigning).update(stringToSign).digest('hex');
+  assert.equal(signature,expected,'presigned URL must have a valid AWS SigV4 signature');
+}
+
 const enabled=process.env.RUN_AUDIO_STORAGE_INTEGRATION_TESTS==='true';
 
 test('S3-compatible private audio upload, FFprobe validation, playback and deletion work end to end', {skip:!enabled}, async()=>{
@@ -55,12 +86,14 @@ test('S3-compatible private audio upload, FFprobe validation, playback and delet
   assert.equal(intent.method,'PUT');
   assert.equal(intent.requiredHeaders['content-length'],String(wav.length));
   assert.equal(new URL(intent.uploadUrl).searchParams.get('X-Amz-Expires'),'300');
+  verifyPresignedSigV4(intent.uploadUrl,'PUT',intent.requiredHeaders,process.env.AUDIO_STORAGE_SECRET_ACCESS_KEY);
   const uploaded=await fetch(intent.uploadUrl,{method:'PUT',headers:intent.requiredHeaders,body:wav,redirect:'error'});
   assert.equal(uploaded.status,200);
   const completed=await audio.completeUpload('student-subject',intent.id);
   assert.equal(completed.status,'ready');
   const playback=await audio.createPlaybackUrl('student-subject',intent.id);
   assert.equal(playback.expiresInSeconds,60);
+  verifyPresignedSigV4(playback.playbackUrl,'GET',{},process.env.AUDIO_STORAGE_SECRET_ACCESS_KEY);
   const played=await fetch(playback.playbackUrl,{redirect:'error'});
   assert.equal(played.status,200);
   assert.equal(Buffer.from(await played.arrayBuffer()).length,wav.length);
