@@ -90,8 +90,7 @@ export class MemorizationService {
         'FROM memorization_attempts a JOIN student_journey_progress p ON p.id=a.progress_id',
         'JOIN journey_stages stage ON stage.id=p.stage_id JOIN quran_surahs surah ON surah.number=stage.surah_number',
         'JOIN student_profiles sp ON sp.user_id=a.student_id JOIN users u ON u.id=a.student_id',
-        "JOIN teacher_student_relationships rel ON rel.teacher_id=a.teacher_id AND rel.student_id=a.student_id AND rel.status='active'",
-        "WHERE a.teacher_id=$1::uuid AND a.status='submitted'",
+        "WHERE a.teacher_id=$1::uuid AND a.status='submitted' AND EXISTS (SELECT 1 FROM teacher_student_relationships rel WHERE rel.teacher_id=a.teacher_id AND rel.student_id=a.student_id AND rel.status='active')",
         'ORDER BY a.submitted_at ASC,a.id ASC LIMIT 100',
       ].join(' '), [teacher.id]);
       return { attempts: rows.map(row => ({
