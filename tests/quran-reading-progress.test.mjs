@@ -72,7 +72,7 @@ test('Quran reader hydrates saved progress before writing and exposes a continue
   assert.match(reader, /readingProgressReadyForKey !== progressStorageKey/);
   assert.match(reader, /getQuranReadingProgressStorageKey\(session\?\.user\.id\)/);
   assert.match(reader, /setReadingProgressReady\(true\)/);
-  assert.match(reader, /if \(!readingProgressReady \|\| selectedSurahNumber === null/);
+  assert.match(reader, /if \(!progressStorageKey \|\| !readingProgressReady \|\| readingProgressReadyForKey !== progressStorageKey/);
   assert.match(reader, /AsyncStorage\.setItem\(/);
   assert.match(reader, /متابعة القراءة/);
   assert.match(reader, /onPress=\{continueReading\}/);
