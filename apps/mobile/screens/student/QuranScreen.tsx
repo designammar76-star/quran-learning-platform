@@ -261,7 +261,7 @@ export default function StudentQuranScreen() {
     ? quran.ayahs[ayahIndexByKey.get(selectedBoundaryVerseKey) ?? -1] ?? null
     : null;
   const selectedBoundarySurah = selectedBoundaryAyah
-    ? surahs[Number(selectedBoundaryAyah.verse_key.split(':')[0]) - 1]
+    ? catalogSurahs[Number(selectedBoundaryAyah.verse_key.split(':')[0]) - 1]
     : null;
 
   useEffect(() => {
@@ -431,7 +431,7 @@ export default function StudentQuranScreen() {
                 const [surahPart, ayahPart] = ayah.verse_key.split(':');
                 const surahNumber = Number(surahPart);
                 const ayahNumber = Number(ayahPart);
-                const ayahSurah = surahs[surahNumber - 1];
+                const ayahSurah = catalogSurahs[surahNumber - 1];
                 const beginsSurah = ayahNumber === 1 && surahNumber !== 1;
                 return (
                   <View
