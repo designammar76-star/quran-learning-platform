@@ -6,14 +6,16 @@ import type { TeacherTabParamList } from '../../navigation/types';
 import { AppIcon } from '../../components/app-icon';
 import { PreviewCard, PreviewEmptyState, WorkspacePage, PreviewPill, PreviewRow, PreviewSection } from '../../components/preview-ui';
 import { useAuth } from '../../src/auth/auth-provider';
-import { approveClassroomMember, createGroupClassroom, fetchMyClassrooms, fetchPendingClassroomMembers } from '../../src/api/classrooms-messaging';
-import type { Classroom, PendingClassroomMember } from '../../src/api/classrooms-messaging';
+import { approveClassroomMember, createGroupClassroom, createIndividualClassroom, fetchMessagingContacts, fetchMyClassrooms, fetchPendingClassroomMembers } from '../../src/api/classrooms-messaging';
+import type { Classroom, MessagingContact, PendingClassroomMember } from '../../src/api/classrooms-messaging';
 
 export default function TeacherClassroomsScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<TeacherTabParamList>>();
   const { session } = useAuth();
   const token = session?.access_token;
   const [rooms, setRooms] = useState<Classroom[]>([]);
+  const [students, setStudents] = useState<MessagingContact[]>([]);
+  const [creatingFor, setCreatingFor] = useState<string | null>(null);
   const [pending, setPending] = useState<Array<PendingClassroomMember & { classroomId: string; classroomTitle: string }>>([]);
   const [title, setTitle] = useState('');
   const [creating, setCreating] = useState(false);
@@ -21,16 +23,17 @@ export default function TeacherClassroomsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const refresh = useCallback(async () => {
-    if (!token) { setRooms([]); setPending([]); setLoading(false); return; }
+    if (!token) { setRooms([]); setStudents([]); setPending([]); setLoading(false); return; }
     setError(null);
     try {
-      const list = await fetchMyClassrooms(token);
+      const [list, relatedContacts] = await Promise.all([fetchMyClassrooms(token), fetchMessagingContacts(token)]);
+      setStudents(relatedContacts.filter(contact => contact.role === 'student'));
       const requests = await Promise.all(list.map(async room => (await fetchPendingClassroomMembers(token, room.id)).map(member => ({ ...member, classroomId: room.id, classroomTitle: room.title }))));
       setRooms(list); setPending(requests.flat());
     } catch { setError('تعذر تحميل الحلقات أو طلبات الانضمام. تحقق من الاتصال والصلاحيات.'); }
     finally { setLoading(false); }
   }, [token]);
-  useEffect(() => { setRooms([]); setPending([]); setLoading(true); void refresh(); }, [refresh]);
+  useEffect(() => { setRooms([]); setStudents([]); setPending([]); setLoading(true); void refresh(); }, [refresh]);
   const create = async () => {
     const clean = title.trim();
     if (!token || !clean || creating) return;
@@ -38,6 +41,19 @@ export default function TeacherClassroomsScreen() {
     try { await createGroupClassroom(token, clean); setTitle(''); Alert.alert('تم إنشاء الحلقة', 'أصبحت الحلقة محفوظة في قاعدة البيانات.'); await refresh(); }
     catch { Alert.alert('تعذر إنشاء الحلقة', 'تحقق من اعتماد حساب المعلم والاتصال.'); }
     finally { setCreating(false); }
+  };
+  const createIndividual = async (student: MessagingContact) => {
+    if (!token || creatingFor) return;
+    setCreatingFor(student.id);
+    try {
+      const roomTitle = title.trim() || 'حلقة فردية · ' + student.displayName;
+      await createIndividualClassroom(token, roomTitle, student.id);
+      setTitle('');
+      Alert.alert('تم إنشاء الحلقة الفردية', 'أصبحت الحلقة مرتبطة بالطالب المحدد.');
+      await refresh();
+    } catch {
+      Alert.alert('تعذر إنشاء الحلقة الفردية', 'تحقق من العلاقة التعليمية النشطة وحالة الطالب.');
+    } finally { setCreatingFor(null); }
   };
   const approve = async (item: typeof pending[number]) => {
     if (!token || busyId) return;
@@ -52,6 +68,14 @@ export default function TeacherClassroomsScreen() {
       <TextInput value={title} onChangeText={setTitle} placeholder="اسم الحلقة" textAlign="right" maxLength={120} style={styles.input} />
       <Pressable disabled={!title.trim() || creating} onPress={() => void create()} style={[styles.create, (!title.trim() || creating) && styles.disabled]}><Text style={styles.createText}>{creating ? 'جارٍ الإنشاء...' : 'إنشاء الحلقة'}</Text></Pressable>
     </PreviewCard>
+    <PreviewSection title="حلقات فردية" subtitle="أنشئ غرفة خاصة لطالب تربطك به علاقة تعليم نشطة." trailing={String(students.length)}>
+      {!loading && !error && students.length === 0 ? <PreviewEmptyState icon="info" title="لا يوجد طلاب مرتبطون" body="ستظهر هنا حسابات الطلاب المرتبطة بك بعد اعتماد العلاقة التعليمية." /> : students.map(student => <PreviewCard key={student.id}>
+        <Text style={styles.roomTitle}>{student.displayName}</Text>
+        <Pressable disabled={creatingFor !== null} onPress={() => void createIndividual(student)} style={[styles.create, creatingFor !== null && styles.disabled]}>
+          <Text style={styles.createText}>{creatingFor === student.id ? 'جارٍ الإنشاء...' : 'إنشاء حلقة فردية'}</Text>
+        </Pressable>
+      </PreviewCard>)}
+    </PreviewSection>
     {loading ? <ActivityIndicator color="#087C68" /> : null}
     {error ? <Text style={styles.error}>{error}</Text> : null}
     <PreviewSection title="حلقاتي" subtitle="الغرف التي يملكها حساب المعلم الحالي." trailing={String(rooms.length)}>

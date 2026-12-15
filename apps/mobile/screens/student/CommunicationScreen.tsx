@@ -6,14 +6,16 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { StudentTabParamList } from '../../navigation/types';
 import { PreviewCard, PreviewEmptyState, WorkspacePage, PreviewSection } from '../../components/preview-ui';
 import { useAuth } from '../../src/auth/auth-provider';
-import { fetchChatMessages, fetchConversations, sendChatMessage } from '../../src/api/classrooms-messaging';
-import type { ChatMessage, Conversation } from '../../src/api/classrooms-messaging';
+import { fetchChatMessages, fetchConversations, fetchMessagingContacts, openPrivateConversation, sendChatMessage } from '../../src/api/classrooms-messaging';
+import type { ChatMessage, Conversation, MessagingContact } from '../../src/api/classrooms-messaging';
 
 export default function StudentCommunicationScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
   const { session } = useAuth();
   const token = session?.access_token;
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [contacts, setContacts] = useState<MessagingContact[]>([]);
+  const [openingContact, setOpeningContact] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
@@ -21,22 +23,34 @@ export default function StudentCommunicationScreen() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const refresh = useCallback(async () => {
-    if (!token) { setConversations([]); setMessages([]); setSelected(null); setLoading(false); return; }
+    if (!token) { setConversations([]); setContacts([]); setMessages([]); setSelected(null); setLoading(false); return; }
     setError(null);
     try {
-      const list = await fetchConversations(token);
+      const [list, relatedContacts] = await Promise.all([fetchConversations(token), fetchMessagingContacts(token)]);
       setConversations(list);
+      setContacts(relatedContacts);
       setSelected(current => list.some(item => item.id === current) ? current : list[0]?.id ?? null);
     } catch { setError('تعذر تحميل المحادثات.'); }
     finally { setLoading(false); }
   }, [token]);
-  useEffect(() => { setConversations([]); setMessages([]); setSelected(null); setLoading(true); void refresh(); }, [refresh]);
+  useEffect(() => { setConversations([]); setContacts([]); setMessages([]); setSelected(null); setLoading(true); void refresh(); }, [refresh]);
   useEffect(() => {
     if (!token || !selected) { setMessages([]); return; }
     let active = true;
     void fetchChatMessages(token, selected).then(rows => { if (active) setMessages(rows); }).catch(() => { if (active) setError('تعذر تحميل الرسائل أو لم تعد عضواً في هذه المحادثة.'); });
     return () => { active = false; };
   }, [token, selected]);
+  const openContact = async (contact: MessagingContact) => {
+    if (!token || openingContact) return;
+    setOpeningContact(contact.id);
+    try {
+      const conversationId = await openPrivateConversation(token, contact.id);
+      await refresh();
+      setSelected(conversationId);
+    } catch {
+      Alert.alert('تعذر فتح المحادثة', 'تأكد من استمرار العلاقة التعليمية النشطة.');
+    } finally { setOpeningContact(null); }
+  };
   const send = async () => {
     const body = draft.trim();
     if (!token || !selected || !body || sending) return;
@@ -49,6 +63,12 @@ export default function StudentCommunicationScreen() {
   return <WorkspacePage role="student" title="التواصل مع معلمك" subtitle="محادثاتك الفعلية ضمن الحلقات والعلاقة التعليمية." onBack={() => navigation.navigate('Home')}>
     {loading ? <ActivityIndicator color="#087C68" /> : null}
     {error ? <Text style={styles.error}>{error}</Text> : null}
+    <PreviewSection title="محادثات خاصة جديدة" subtitle="جهات الاتصال مقتصرة على العلاقات التعليمية النشطة." trailing={String(contacts.length)}>
+      {contacts.filter(contact => contact.role === 'teacher').map(contact => <Pressable key={contact.id} disabled={openingContact !== null} onPress={() => void openContact(contact)} style={styles.conversation}>
+        <Text style={styles.conversationTitle}>{contact.displayName}</Text>
+        <Text style={styles.preview}>{openingContact === contact.id ? 'جارٍ فتح المحادثة...' : 'فتح محادثة خاصة'}</Text>
+      </Pressable>)}
+    </PreviewSection>
     <PreviewSection title="المحادثات" subtitle="لا يمكن للطلاب مراسلة بعضهم مباشرة." trailing={String(conversations.length)}>
       {!loading && !error && conversations.length === 0 ? <PreviewEmptyState icon="info" title="لا توجد محادثات بعد" body="ستظهر محادثة الحلقة أو معلمك هنا بعد تفعيل عضويتك." /> : conversations.map(item => <Pressable key={item.id} onPress={() => setSelected(item.id)} style={[styles.conversation, selected === item.id && styles.selected]}>
         <Text style={styles.conversationTitle}>{item.title}</Text>

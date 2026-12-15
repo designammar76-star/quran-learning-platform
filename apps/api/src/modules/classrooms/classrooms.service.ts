@@ -182,7 +182,7 @@ export class ClassroomsService {
       const room = rooms[0];
       if (!room) throw new NotFoundException({ code: 'CLASSROOM_NOT_FOUND', message: 'The classroom was not found.' });
       const members = await tx.query<{ id: string }>(
-        "SELECT id::text AS id FROM classroom_memberships WHERE classroom_id = $1::uuid AND user_id = $2::uuid AND status = 'pending' FOR UPDATE",
+        "SELECT cm.id::text AS id FROM classroom_memberships cm JOIN users u ON u.id = cm.user_id WHERE cm.classroom_id = $1::uuid AND cm.user_id = $2::uuid AND cm.status = 'pending' AND u.role = 'student' AND u.status = 'active' FOR UPDATE OF cm",
         [classroomId, studentId],
       );
       if (!members[0]) throw new ConflictException({ code: 'MEMBERSHIP_NOT_PENDING', message: 'No pending membership request exists.' });

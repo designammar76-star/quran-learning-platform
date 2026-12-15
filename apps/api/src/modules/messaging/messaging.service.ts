@@ -19,7 +19,31 @@ export class MessagingService {
     if (!account || account.status !== 'active' || !['student', 'teacher'].includes(account.role)) {
       throw new ForbiddenException({ code: 'MESSAGING_ACCOUNT_NOT_ELIGIBLE', message: 'An active student or teacher account is required.' });
     }
+    if (account.role === 'teacher') {
+      const verified = await tx.query<{ ok: boolean }>(
+        "SELECT EXISTS (SELECT 1 FROM teacher_profiles WHERE user_id = $1::uuid AND verification_status = 'approved' AND verified_at IS NOT NULL) AS ok",
+        [account.id],
+      );
+      if (!verified[0]?.ok) throw new ForbiddenException({ code: 'TEACHER_VERIFICATION_REQUIRED', message: 'Teacher verification is required.' });
+    }
     return account;
+  }
+
+  async listContacts(subject: string) {
+    return this.database.transaction(async tx => {
+      const account = await this.account(tx, subject);
+      const rows = await tx.query<{ id: string; display_name: string; role: 'student' | 'teacher' }>([
+        'SELECT DISTINCT CASE WHEN rel.teacher_id = $1::uuid THEN student.id ELSE teacher.id END::text AS id,',
+        'CASE WHEN rel.teacher_id = $1::uuid THEN student.display_name ELSE teacher.display_name END AS display_name,',
+        "CASE WHEN rel.teacher_id = $1::uuid THEN 'student'::text ELSE 'teacher'::text END AS role",
+        'FROM teacher_student_relationships rel',
+        'JOIN users teacher ON teacher.id = rel.teacher_id',
+        'JOIN users student ON student.id = rel.student_id',
+        "WHERE rel.status = 'active' AND (rel.teacher_id = $1::uuid OR rel.student_id = $1::uuid)",
+        'ORDER BY display_name ASC, id ASC LIMIT 100',
+      ].join(' '), [account.id]);
+      return { contacts: rows.map(row => ({ id: row.id, displayName: row.display_name, role: row.role })) };
+    });
   }
 
   private async assertMember(tx: DatabaseTransaction, conversationId: string, userId: string) {
@@ -40,7 +64,7 @@ export class MessagingService {
         'LEFT JOIN classrooms cl ON cl.id = c.classroom_id',
         'LEFT JOIN users other_user ON other_user.id = CASE WHEN c.student_id = $1::uuid THEN c.teacher_id WHEN c.teacher_id = $1::uuid THEN c.student_id ELSE NULL END',
         'LEFT JOIN LATERAL (SELECT m.body, m.created_at FROM messages m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 1) latest ON TRUE',
-        `WHERE cm.user_id = $1::uuid AND cm.left_at IS NULL AND ((c.type = 'classroom_group' AND EXISTS (SELECT 1 FROM classrooms active_room WHERE active_room.id = c.classroom_id AND active_room.status = 'active')) OR (c.type = 'teacher_student_private' AND EXISTS (SELECT 1 FROM teacher_student_relationships rel WHERE rel.teacher_id = c.teacher_id AND rel.student_id = c.student_id AND rel.status = 'active')))`,
+        `WHERE cm.user_id = $1::uuid AND cm.left_at IS NULL AND ((c.type = 'classroom_group' AND EXISTS (SELECT 1 FROM classrooms active_room JOIN classroom_memberships active_members ON active_members.classroom_id = active_room.id WHERE active_room.id = c.classroom_id AND active_room.status = 'active' AND active_members.user_id = $1::uuid AND active_members.status = 'active')) OR (c.type = 'teacher_student_private' AND EXISTS (SELECT 1 FROM teacher_student_relationships rel WHERE rel.teacher_id = c.teacher_id AND rel.student_id = c.student_id AND rel.status = 'active')))`,
         'ORDER BY COALESCE(latest.created_at, c.created_at) DESC, c.id DESC LIMIT 100',
       ].join(' '), [account.id]);
       return { conversations: rows.map(row => ({

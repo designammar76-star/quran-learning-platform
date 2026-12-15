@@ -53,3 +53,24 @@ test('live room and communication screens bypass the design-preview gate', async
     assert.doesNotMatch(source, /PreviewPage/);
   }
 });
+
+test('messaging exposes only active teaching contacts and teacher-only private chat targets', async () => {
+  const service = await read('../apps/api/src/modules/messaging/messaging.service.ts');
+  const controller = await read('../apps/api/src/modules/messaging/messaging.controller.ts');
+  const mobileApi = await read('../apps/mobile/src/api/classrooms-messaging.ts');
+  assert.match(controller, /@Get\('contacts'\)/);
+  assert.match(service, /async listContacts/);
+  assert.match(service, /rel\.status = 'active'/);
+  assert.match(service, /TEACHER_VERIFICATION_REQUIRED/);
+  assert.match(mobileApi, /openPrivateConversation/);
+  assert.match(mobileApi, /fetchMessagingContacts/);
+});
+
+test('teacher classroom screen supports individual rooms only for linked students', async () => {
+  const service = await read('../apps/api/src/modules/classrooms/classrooms.service.ts');
+  const screen = await read('../apps/mobile/screens/teacher/ClassroomsScreen.tsx');
+  assert.match(service, /INDIVIDUAL_CLASSROOM_STUDENT_REQUIRED/);
+  assert.match(service, /TEACHER_STUDENT_RELATIONSHIP_REQUIRED/);
+  assert.match(screen, /createIndividualClassroom/);
+  assert.match(screen, /fetchMessagingContacts/);
+});

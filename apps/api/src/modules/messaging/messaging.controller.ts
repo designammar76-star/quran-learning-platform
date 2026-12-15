@@ -10,6 +10,11 @@ import { MessagingService } from './messaging.service';
 export class MessagingController {
   constructor(private readonly messaging: MessagingService) {}
 
+  @Get('contacts')
+  listContacts(@CurrentAuth() auth: AuthContext) {
+    return this.messaging.listContacts(auth.subject);
+  }
+
   @Get('conversations')
   listConversations(@CurrentAuth() auth: AuthContext) {
     return this.messaging.listConversations(auth.subject);
