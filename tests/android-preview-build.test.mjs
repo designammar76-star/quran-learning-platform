@@ -117,7 +117,7 @@ test('GitHub internal preview APK is restricted to explicitly approved branches'
   }));
   assert.equal(currentFeaturePreview.designPreviewEnabled, true);
   const workflow = read('.github/workflows/quality.yml');
-  assert.match(workflow, /refs\\/heads\\/feat\\/memorization-messaging-quran-hardening/);
+  assert.ok(workflow.includes('refs/heads/feat/memorization-messaging-quran-hardening'));
 });
 
 test('Gradle embeds Metro only for the explicit internal APK build', () => {
