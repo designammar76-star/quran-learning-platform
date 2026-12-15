@@ -178,10 +178,14 @@ export class TalentReviewsService {
       const rows = await tx.query<{ id: string; event_type: string; from_status: string | null; to_status: string; actor_name: string | null; from_teacher_name: string | null; to_teacher_name: string | null; metadata: { version?: number } | null; created_at: Date }>([
         'SELECT e.id::text AS id, e.event_type, e.from_status, e.to_status, actor.display_name AS actor_name,',
         'previous_teacher.display_name AS from_teacher_name, next_teacher.display_name AS to_teacher_name, e.metadata, e.created_at',
-        'FROM talent_review_events e LEFT JOIN users actor ON actor.id = e.actor_id',
+        'FROM (',
+        'SELECT id, event_type, from_status, to_status, actor_id, from_teacher_id, to_teacher_id, metadata, created_at',
+        'FROM talent_review_events WHERE request_id = $1::uuid',
+        'ORDER BY created_at DESC, id DESC LIMIT 100',
+        ') e LEFT JOIN users actor ON actor.id = e.actor_id',
         'LEFT JOIN users previous_teacher ON previous_teacher.id = e.from_teacher_id',
         'LEFT JOIN users next_teacher ON next_teacher.id = e.to_teacher_id',
-        'WHERE e.request_id = $1::uuid ORDER BY e.created_at ASC, e.id ASC LIMIT 100',
+        'ORDER BY e.created_at ASC, e.id ASC',
       ].join(' '), [requestId]);
       return { events: rows.map(e => ({ id: e.id, type: e.event_type, fromStatus: e.from_status, toStatus: e.to_status, actorName: e.actor_name, fromTeacherName: e.from_teacher_name, toTeacherName: e.to_teacher_name, version: typeof e.metadata?.version === 'number' ? e.metadata.version : null, createdAt: e.created_at })) };
     });
