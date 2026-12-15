@@ -148,6 +148,14 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
       error => error.getStatus() === 404 && error.getResponse().code === 'CONVERSATION_NOT_FOUND',
     );
     await assert.rejects(
+      messaging.listMessages(studentA.subject, groupConversation.id),
+      error => error.getStatus() === 404 && error.getResponse().code === 'CONVERSATION_NOT_FOUND',
+    );
+    await assert.rejects(
+      messaging.sendMessage(studentA.subject, groupConversation.id, 'رسالة بعد سحب اعتماد المعلم'),
+      error => error.getStatus() === 403 && error.getResponse().code === 'CLASSROOM_MEMBERSHIP_REQUIRED',
+    );
+    await assert.rejects(
       classrooms.requestJoin(outsider.subject, group.id),
       error => error.getStatus() === 403 && error.getResponse().code === 'TEACHER_STUDENT_RELATIONSHIP_REQUIRED',
     );

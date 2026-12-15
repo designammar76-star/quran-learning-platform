@@ -124,7 +124,7 @@ export class MessagingService {
       if (!context) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'The conversation was not found.' });
       if (context.type === 'classroom_group') {
         const access = await tx.query<{ ok: boolean }>(
-          "SELECT EXISTS (SELECT 1 FROM classroom_memberships cm JOIN classrooms c ON c.id = cm.classroom_id WHERE cm.classroom_id = $1::uuid AND cm.user_id = $2::uuid AND cm.status = 'active' AND c.status = 'active') AS ok",
+          "SELECT EXISTS (SELECT 1 FROM classroom_memberships cm JOIN classrooms c ON c.id = cm.classroom_id JOIN users room_teacher ON room_teacher.id = c.owner_teacher_id JOIN teacher_profiles verified_teacher ON verified_teacher.user_id = room_teacher.id WHERE cm.classroom_id = $1::uuid AND cm.user_id = $2::uuid AND cm.status = 'active' AND c.status = 'active' AND room_teacher.status = 'active' AND verified_teacher.verification_status = 'approved' AND verified_teacher.verified_at IS NOT NULL) AS ok",
           [context.classroom_id, account.id],
         );
         if (!access[0]?.ok) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'The conversation was not found.' });
@@ -159,7 +159,7 @@ export class MessagingService {
       if (!conversation[0]) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'The conversation was not found.' });
       if (conversation[0].type === 'classroom_group') {
         const membership = await tx.query<{ ok: boolean }>(
-          "SELECT EXISTS (SELECT 1 FROM classroom_memberships cm JOIN classrooms c ON c.id = cm.classroom_id WHERE cm.classroom_id = $1::uuid AND cm.user_id = $2::uuid AND cm.status = 'active' AND c.status = 'active') AS ok",
+          "SELECT EXISTS (SELECT 1 FROM classroom_memberships cm JOIN classrooms c ON c.id = cm.classroom_id JOIN users room_teacher ON room_teacher.id = c.owner_teacher_id JOIN teacher_profiles verified_teacher ON verified_teacher.user_id = room_teacher.id WHERE cm.classroom_id = $1::uuid AND cm.user_id = $2::uuid AND cm.status = 'active' AND c.status = 'active' AND room_teacher.status = 'active' AND verified_teacher.verification_status = 'approved' AND verified_teacher.verified_at IS NOT NULL) AS ok",
           [conversation[0].classroom_id, account.id],
         );
         if (!membership[0]?.ok) throw new ForbiddenException({ code: 'CLASSROOM_MEMBERSHIP_REQUIRED', message: 'An active classroom membership is required.' });
