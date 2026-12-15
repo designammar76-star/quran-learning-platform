@@ -16,7 +16,6 @@ export class AudioStorageController {
   }
 
   @Post(':assetId/complete')
-  @RequirePlatformRoles('student')
   complete(@CurrentAuth() auth: AuthContext, @Param('assetId',new ParseUUIDPipe()) assetId: string) {
     return this.audio.completeUpload(auth.subject,assetId);
   }
