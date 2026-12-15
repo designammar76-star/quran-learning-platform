@@ -131,6 +131,7 @@ export default function StudentQuranScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
   const { session } = useAuth();
   const progressStorageKey = getQuranReadingProgressStorageKey(session?.user.id);
+  const [catalogSurahs, setCatalogSurahs] = useState<Surah[]>(surahs);
   useEffect(() => {
     let active = true;
     setCatalogSurahs(surahs);
@@ -151,7 +152,6 @@ export default function StudentQuranScreen() {
     }).catch(() => undefined);
     return () => { active = false; };
   }, [session?.access_token]);
-  const [catalogSurahs, setCatalogSurahs] = useState<Surah[]>(surahs);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<SurahFilter>('all');
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(null);
