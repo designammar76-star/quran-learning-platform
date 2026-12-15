@@ -83,6 +83,7 @@ BEGIN
     IF NEW.approved_by_teacher_id IS NULL OR actor_value IS DISTINCT FROM NEW.approved_by_teacher_id
        OR NOT EXISTS (
          SELECT 1 FROM users t JOIN teacher_profiles tp ON tp.user_id=t.id
+         JOIN teacher_student_relationships rel ON rel.teacher_id=t.id AND rel.student_id=NEW.student_id AND rel.status='active'
          WHERE t.id=actor_value AND t.role='teacher' AND t.status='active'
            AND tp.verification_status='approved' AND tp.verified_at IS NOT NULL
        )
