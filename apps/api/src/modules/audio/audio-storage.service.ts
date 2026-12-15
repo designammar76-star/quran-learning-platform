@@ -18,7 +18,7 @@ const MIME_EXT: Record<AudioMime,string> = {
 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
-const hmac = (key: Buffer | string, value: string, encoding?: 'hex') => createHmac('sha256', key).update(value).digest(encoding);
+const hmac = (key: Buffer | string, value: string, encoding?: 'hex') => { const signer = createHmac('sha256',key).update(value); return encoding ? signer.digest(encoding) : signer.digest(); };
 const awsEncode = (value: string) => encodeURIComponent(value).replace(/[!'()*]/g, char => '%' + char.charCodeAt(0).toString(16).toUpperCase());
 const awsPath = (value: string) => value.split('/').map(awsEncode).join('/');
 
