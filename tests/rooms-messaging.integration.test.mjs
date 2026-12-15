@@ -114,6 +114,7 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
     assert.ok(groupConversation);
     const sent = await messaging.sendMessage(studentA.subject, groupConversation.id, 'رسالة اختبار من الطالب', randomUUID());
     assert.equal(sent.body, 'رسالة اختبار من الطالب');
+    assert.equal(sent.senderName, studentA.displayName, 'INSERT RETURNING must preserve the sender display name');
     const stableKey = randomUUID();
     const firstDelivery = await messaging.sendMessage(studentA.subject, groupConversation.id, 'رسالة بمفتاح ثابت', stableKey);
     const replayDelivery = await messaging.sendMessage(studentA.subject, groupConversation.id, 'رسالة بمفتاح ثابت', stableKey);
@@ -137,7 +138,7 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
     );
     assert.equal(duplicateCount.rows[0].count, 1);
     const teacherMessages = await messaging.listMessages(teacher.subject, groupConversation.id);
-    assert.equal(teacherMessages.messages.at(-1).body, 'رسالة اختبار من الطالب');
+    assert.ok(teacherMessages.messages.some(message => message.id === sent.id && message.body === 'رسالة اختبار من الطالب'));
     for (let index = 0; index < 12; index += 1) {
       await messaging.sendMessage(studentA.subject, groupConversation.id, 'صفحة تاريخ ' + index, randomUUID());
     }
