@@ -112,7 +112,7 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
     const studentAConversations = await messaging.listConversations(studentA.subject);
     const groupConversation = studentAConversations.conversations.find(item => item.classroomId === group.id);
     assert.ok(groupConversation);
-    const sent = await messaging.sendMessage(studentA.subject, groupConversation.id, 'رسالة اختبار من الطالب');
+    const sent = await messaging.sendMessage(studentA.subject, groupConversation.id, 'رسالة اختبار من الطالب', randomUUID());
     assert.equal(sent.body, 'رسالة اختبار من الطالب');
     const teacherMessages = await messaging.listMessages(teacher.subject, groupConversation.id);
     assert.equal(teacherMessages.messages.at(-1).body, 'رسالة اختبار من الطالب');
@@ -126,7 +126,7 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
     assert.ok((await messaging.listConversations(studentB.subject)).conversations.some(item => item.classroomId === group.id));
 
     const privateConversation = await messaging.openPrivate(studentA.subject, teacher.id);
-    await messaging.sendMessage(studentA.subject, privateConversation.id, 'رسالة خاصة بين الطالب ومعلمه');
+    await messaging.sendMessage(studentA.subject, privateConversation.id, 'رسالة خاصة بين الطالب ومعلمه', randomUUID());
     assert.equal((await messaging.listMessages(teacher.subject, privateConversation.id)).messages.at(-1).body, 'رسالة خاصة بين الطالب ومعلمه');
     await assert.rejects(
       messaging.listMessages(studentB.subject, privateConversation.id),
@@ -155,7 +155,7 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
       error => error.getStatus() === 404 && error.getResponse().code === 'CONVERSATION_NOT_FOUND',
     );
     await assert.rejects(
-      messaging.sendMessage(studentA.subject, groupConversation.id, 'رسالة بعد سحب اعتماد المعلم'),
+      messaging.sendMessage(studentA.subject, groupConversation.id, 'رسالة بعد سحب اعتماد المعلم', randomUUID()),
       error => error.getStatus() === 403 && error.getResponse().code === 'CLASSROOM_MEMBERSHIP_REQUIRED',
     );
     await assert.rejects(
