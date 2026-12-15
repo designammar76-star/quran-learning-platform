@@ -74,7 +74,7 @@ export async function createRecitationPlaybackUrl(token: string, assetId: string
 export type RecitationAudioPurpose = 'memorization' | 'talent_review';
 export type RecitationAudioMime = 'audio/mpeg' | 'audio/mp4' | 'audio/wav' | 'audio/webm' | 'audio/aac';
 export type RecitationAudioUploadIntent = {
-  id:string; uploadUrl:string; method:'PUT'; requiredHeaders:Record<string,string>; expiresAt:string; maxBytes:number;
+  id:string; uploadUrl:string; method:'PUT'; requiredHeaders:Record<string,string>; expiresAt:string; sizeBytes:number; maxBytes:number;
 };
 export async function createRecitationAudioUploadIntent(token:string,input:{
   purpose:RecitationAudioPurpose; mimeType:RecitationAudioMime; sizeBytes:number; stageNumber?:number; talentReviewRequestId?:string;
@@ -82,7 +82,7 @@ export async function createRecitationAudioUploadIntent(token:string,input:{
   return request<RecitationAudioUploadIntent>('/recitations/audio/upload-intents',token,'POST',input);
 }
 export async function uploadRecitationAudioBlob(intent:RecitationAudioUploadIntent,file:Blob):Promise<void> {
-  if (file.size < 1024 || file.size > intent.maxBytes) throw new PlatformApiError('INVALID_AUDIO_FILE_SIZE',0);
+  if (file.size !== intent.sizeBytes || file.size < 1024 || file.size > intent.maxBytes) throw new PlatformApiError('INVALID_AUDIO_FILE_SIZE',0);
   let url:URL;
   try { url=new URL(intent.uploadUrl); } catch { throw new PlatformApiError('AUDIO_UPLOAD_URL_INVALID',0); }
   if (url.protocol !== 'https:' && !['localhost','127.0.0.1'].includes(url.hostname)) throw new PlatformApiError('AUDIO_UPLOAD_URL_INVALID',0);
