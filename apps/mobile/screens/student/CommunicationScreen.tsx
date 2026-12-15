@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppIcon } from '../../components/app-icon';
+import { useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { StudentTabParamList } from '../../navigation/types';
 import { PreviewCard, PreviewEmptyState, PreviewPage, PreviewSection } from '../../components/preview-ui';
 import { useAuth } from '../../src/auth/auth-provider';
 import { fetchChatMessages, fetchConversations, sendChatMessage } from '../../src/api/classrooms-messaging';
 import type { ChatMessage, Conversation } from '../../src/api/classrooms-messaging';
 
 export default function StudentCommunicationScreen() {
+  const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
   const { session } = useAuth();
   const token = session?.access_token;
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -42,7 +46,7 @@ export default function StudentCommunicationScreen() {
     finally { setSending(false); }
   };
   const active = conversations.find(item => item.id === selected);
-  return <PreviewPage role="student" title="التواصل مع معلمك" subtitle="محادثاتك الفعلية ضمن الحلقات والعلاقة التعليمية.">
+  return <PreviewPage role="student" title="التواصل مع معلمك" subtitle="محادثاتك الفعلية ضمن الحلقات والعلاقة التعليمية." onBack={() => navigation.navigate('Home')}>
     {loading ? <ActivityIndicator color="#087C68" /> : null}
     {error ? <Text style={styles.error}>{error}</Text> : null}
     <PreviewSection title="المحادثات" subtitle="لا يمكن للطلاب مراسلة بعضهم مباشرة." trailing={String(conversations.length)}>
@@ -56,9 +60,9 @@ export default function StudentCommunicationScreen() {
         <Text style={styles.sender}>{message.senderName}</Text><Text style={styles.message}>{message.body}</Text>
       </PreviewCard>)}
       <TextInput value={draft} onChangeText={setDraft} placeholder="اكتب رسالتك..." textAlign="right" multiline maxLength={2000} style={styles.input} />
-      <Pressable disabled={!draft.trim() || sending} onPress={() => void send()} style={[styles.send, (!draft.trim() || sending) && styles.disabled]}><AppIcon name="send" color="#FFFFFF" size={15} /><Text style={styles.sendText}>{sending ? 'جارٍ الإرسال...' : 'إرسال الرسالة'}</Text></Pressable>
+      <Pressable disabled={!draft.trim() || sending} onPress={() => void send()} style={[styles.send, (!draft.trim() || sending) && styles.disabled]}><AppIcon name="message" color="#FFFFFF" size={15} /><Text style={styles.sendText}>{sending ? 'جارٍ الإرسال...' : 'إرسال الرسالة'}</Text></Pressable>
     </PreviewSection> : null}
-    <Pressable onPress={() => { setLoading(true); void refresh(); }} style={styles.refresh}><AppIcon name="refresh-cw" color="#087C68" size={16} /><Text style={styles.refreshText}>تحديث المحادثات</Text></Pressable>
+    <Pressable onPress={() => { setLoading(true); void refresh(); }} style={styles.refresh}><AppIcon name="clock" color="#087C68" size={16} /><Text style={styles.refreshText}>تحديث المحادثات</Text></Pressable>
   </PreviewPage>;
 }
 const styles = StyleSheet.create({

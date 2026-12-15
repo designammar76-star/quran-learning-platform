@@ -46,7 +46,7 @@ export default function TeacherClassroomsScreen() {
     catch { Alert.alert('تعذر قبول الطلب', 'ربما تغيرت العضوية أو انتهت العلاقة التعليمية.'); }
     finally { setBusyId(null); }
   };
-  return <PreviewPage role="teacher" title="إدارة الحلقات" subtitle="أنشئ غرفك التعليمية وأدر طلبات الانضمام.">
+  return <PreviewPage role="teacher" title="إدارة الحلقات" subtitle="أنشئ غرفك التعليمية وأدر طلبات الانضمام." onBack={() => navigation.navigate('Home')}>
     <PreviewCard>
       <Text style={styles.sectionTitle}>إنشاء حلقة جماعية</Text>
       <TextInput value={title} onChangeText={setTitle} placeholder="اسم الحلقة" textAlign="right" maxLength={120} style={styles.input} />
@@ -68,7 +68,7 @@ export default function TeacherClassroomsScreen() {
         <Pressable disabled={busyId === item.studentId} onPress={() => void approve(item)} style={styles.create}><Text style={styles.createText}>قبول الانضمام</Text></Pressable>
       </PreviewCard>)}
     </PreviewSection>
-    <Pressable onPress={() => { setLoading(true); void refresh(); }} style={styles.refresh}><AppIcon name="refresh-cw" color="#087C68" size={16} /><Text style={styles.refreshText}>تحديث</Text></Pressable>
+    <Pressable onPress={() => { setLoading(true); void refresh(); }} style={styles.refresh}><AppIcon name="clock" color="#087C68" size={16} /><Text style={styles.refreshText}>تحديث</Text></Pressable>
   </PreviewPage>;
 }
 const styles = StyleSheet.create({

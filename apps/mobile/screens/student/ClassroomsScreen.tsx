@@ -42,7 +42,7 @@ export default function StudentClassroomsScreen() {
     <PreviewRow label="المشاركون" value={String(room.memberCount)} icon="users" />
     {!joined ? <Pressable disabled={busyId === room.id} onPress={() => void join(room)} style={styles.join}><Text style={styles.joinText}>{busyId === room.id ? 'جارٍ الإرسال...' : 'طلب الانضمام'}</Text></Pressable> : null}
   </PreviewCard>;
-  return <PreviewPage role="student" title="حلقاتي التعليمية" subtitle="حلقاتك وطلبات الانضمام المرتبطة بمعلميك.">
+  return <PreviewPage role="student" title="حلقاتي التعليمية" subtitle="حلقاتك وطلبات الانضمام المرتبطة بمعلميك." onBack={() => navigation.navigate('Home')}>
     {loading ? <ActivityIndicator color="#087C68" /> : null}
     {error ? <Text style={styles.error}>{error}</Text> : null}
     <PreviewSection title="حلقاتي" subtitle="الغرف التي أصبحت عضواً فيها." trailing={String(mine.length)}>
@@ -51,7 +51,7 @@ export default function StudentClassroomsScreen() {
     <PreviewSection title="حلقات متاحة" subtitle="لا تظهر إلا الحلقات التي توجد لك مع مالكها علاقة تعليم نشطة." trailing={String(available.length)}>
       {!loading && !error && available.length === 0 ? <PreviewEmptyState icon="search" title="لا توجد حلقات متاحة" body="عندما يربطك معلم بحسابك ستظهر حلقاته هنا." /> : available.map(room => card(room, false))}
     </PreviewSection>
-    <Pressable onPress={() => { setLoading(true); void refresh(); }} style={styles.refresh}><AppIcon name="refresh-cw" color="#087C68" size={16} /><Text style={styles.refreshText}>تحديث الحلقات</Text></Pressable>
+    <Pressable onPress={() => { setLoading(true); void refresh(); }} style={styles.refresh}><AppIcon name="clock" color="#087C68" size={16} /><Text style={styles.refreshText}>تحديث الحلقات</Text></Pressable>
   </PreviewPage>;
 }
 const styles = StyleSheet.create({
