@@ -3,7 +3,7 @@ import { DatabaseService } from '../../database/database.service';
 import type { DatabaseTransaction } from '../../database/database.service';
 interface AccountRow { id: string; role: 'student' | 'teacher'; status: string }
 interface ConversationRow { id: string; type: string; classroom_id: string | null; student_id: string | null; teacher_id: string | null; created_at: Date }
-interface MessageRow { id: string; body: string | null; created_at: Date; sender_id: string; sender_name: string }
+interface MessageRow { id: string; body: string | null; created_at: Date | string; sender_id: string; sender_name: string }
 interface CursorValue { createdAt: string; id: string }
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function decodeCursor(value?: string): CursorValue | null {
@@ -11,12 +11,13 @@ function decodeCursor(value?: string): CursorValue | null {
   try {
     const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as Record<string, unknown>;
     if (typeof parsed.createdAt !== 'string' || !Number.isFinite(Date.parse(parsed.createdAt)) || typeof parsed.id !== 'string' || !UUID_PATTERN.test(parsed.id)) throw new Error();
-    return { createdAt: new Date(parsed.createdAt).toISOString(), id: parsed.id };
+    return { createdAt: parsed.createdAt, id: parsed.id };
   } catch { throw new BadRequestException({ code: 'INVALID_MESSAGE_CURSOR', message: 'The message cursor is invalid.' }); }
 }
-function encodeCursor(row?: { created_at: Date; id: string }): string | null {
+function encodeCursor(row?: { created_at: Date | string; id: string }): string | null {
   if (!row) return null;
-  return Buffer.from(JSON.stringify({ createdAt: new Date(row.created_at).toISOString(), id: row.id }), 'utf8').toString('base64url');
+  const createdAt = row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at;
+  return Buffer.from(JSON.stringify({ createdAt, id: row.id }), 'utf8').toString('base64url');
 }
 @Injectable()
 export class MessagingService {
@@ -117,7 +118,7 @@ export class MessagingService {
         values.push(before.createdAt,before.id);
       }
       const rows = await tx.query<MessageRow>([
-        'SELECT m.id::text AS id,m.body,m.created_at,m.sender_id::text AS sender_id,u.display_name AS sender_name',
+        'SELECT m.id::text AS id,m.body,to_char(m.created_at AT TIME ZONE $UTC$, $YYYY-MM-DD"T"HH24:MI:SS.US"Z"$) AS created_at,m.sender_id::text AS sender_id,u.display_name AS sender_name',
         'FROM messages m JOIN users u ON u.id=m.sender_id',
         'WHERE m.conversation_id=$1::uuid AND m.deleted_at IS NULL',cursorClause,
         'ORDER BY m.created_at ' + (direction==='newer'?'ASC':'DESC') + ',m.id ' + (direction==='newer'?'ASC':'DESC') + ' LIMIT $2',
