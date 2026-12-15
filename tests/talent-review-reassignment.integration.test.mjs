@@ -198,23 +198,25 @@ test('PostgreSQL talent review lifecycle serializes assignment, reassignment, re
       /Talent review assessments are append-only/,
     );
   } finally {
+    const cleanupClient = await pool.connect();
     try {
-      await pool.query('BEGIN');
-      await pool.query('ALTER TABLE talent_review_events DISABLE TRIGGER talent_review_events_immutable_trigger');
-      await pool.query('ALTER TABLE talent_review_assessments DISABLE TRIGGER talent_review_assessment_immutable_trigger');
+      await cleanupClient.query('BEGIN');
+      await cleanupClient.query('ALTER TABLE talent_review_events DISABLE TRIGGER talent_review_events_immutable_trigger');
+      await cleanupClient.query('ALTER TABLE talent_review_assessments DISABLE TRIGGER talent_review_assessment_immutable_trigger');
       if (requestIds.length > 0) {
-        await pool.query('DELETE FROM talent_review_events WHERE request_id = ANY($1::uuid[])', [requestIds]);
-        await pool.query('DELETE FROM talent_review_assessments WHERE request_id = ANY($1::uuid[])', [requestIds]);
-        await pool.query('DELETE FROM talent_review_requests WHERE id = ANY($1::uuid[])', [requestIds]);
+        await cleanupClient.query('DELETE FROM talent_review_events WHERE request_id = ANY($1::uuid[])', [requestIds]);
+        await cleanupClient.query('DELETE FROM talent_review_assessments WHERE request_id = ANY($1::uuid[])', [requestIds]);
+        await cleanupClient.query('DELETE FROM talent_review_requests WHERE id = ANY($1::uuid[])', [requestIds]);
       }
-      if (createdUserIds.length > 0) await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [createdUserIds]);
-      await pool.query('ALTER TABLE talent_review_events ENABLE TRIGGER talent_review_events_immutable_trigger');
-      await pool.query('ALTER TABLE talent_review_assessments ENABLE TRIGGER talent_review_assessment_immutable_trigger');
-      await pool.query('COMMIT');
+      if (createdUserIds.length > 0) await cleanupClient.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [createdUserIds]);
+      await cleanupClient.query('ALTER TABLE talent_review_events ENABLE TRIGGER talent_review_events_immutable_trigger');
+      await cleanupClient.query('ALTER TABLE talent_review_assessments ENABLE TRIGGER talent_review_assessment_immutable_trigger');
+      await cleanupClient.query('COMMIT');
     } catch (error) {
-      await pool.query('ROLLBACK').catch(() => undefined);
+      await cleanupClient.query('ROLLBACK').catch(() => undefined);
       throw error;
     } finally {
+      cleanupClient.release();
       await pool.end();
     }
   }
