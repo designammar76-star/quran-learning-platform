@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { DatabaseService } from '../../database/database.service';
 import type { DatabaseTransaction } from '../../database/database.service';
 
@@ -63,7 +63,10 @@ export class AudioStorageService {
   private configuration() {
     if (!this.enabled) throw new ServiceUnavailableException({ code:'AUDIO_FEATURE_DISABLED', message:'Audio submissions are not enabled yet.' });
     if (this.retentionDays < 1 || this.auditRetentionDays < 1) throw new ServiceUnavailableException({ code:'AUDIO_RETENTION_POLICY_REQUIRED', message:'Approved audio and audit retention periods are required before uploads can be enabled.' });
-    return this.storageConfiguration();
+    const endpoint = this.storageConfiguration();
+    const validator = spawnSync(process.env.AUDIO_FFPROBE_PATH?.trim() || 'ffprobe',['-version'],{timeout:2000,stdio:['ignore','ignore','ignore']});
+    if (validator.error || validator.status !== 0) throw new ServiceUnavailableException({code:'AUDIO_VALIDATOR_UNAVAILABLE',message:'The server audio validator must be installed before audio submissions can be enabled.'});
+    return endpoint;
   }
 
   private presign(method: string, objectKey: string, expires: number, headers: Record<string,string> = {}) {
