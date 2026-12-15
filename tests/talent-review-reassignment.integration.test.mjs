@@ -174,8 +174,13 @@ test('PostgreSQL talent review lifecycle serializes assignment, reassignment, re
     assert.equal(reassignment.fromTeacherName, initialTeacher.displayName);
     assert.equal(reassignment.toTeacherName, replacementTeacher.displayName);
     assert.equal(reassignment.version, 3);
-    assert.ok(timeline.events.some(event => event.type === 'status_changed' &&
-      event.toStatus === 'needs_resubmission' && event.actorName === replacementTeacher.displayName));
+    const resubmissionEvent = timeline.events.find(event => event.toStatus === 'needs_resubmission');
+    assert.ok(resubmissionEvent);
+    assert.equal(resubmissionEvent.type, 'status_changed');
+    assert.equal(resubmissionEvent.actorName, replacementTeacher.displayName);
+    assert.equal(resubmissionEvent.fromTeacherName, replacementTeacher.displayName);
+    assert.equal(resubmissionEvent.toTeacherName, null);
+    assert.ok(!timeline.events.some(event => event.type === 'reassigned' && event.toStatus === 'needs_resubmission'));
     assert.ok(timeline.events.some(event => event.type === 'submitted' && event.actorName === student.displayName));
 
     const rawEvents = await pool.query([

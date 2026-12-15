@@ -91,3 +91,19 @@ test('assessment migration enforces both approval gates and append-only records'
   assert.match(assessmentMigration, /NEW\.request_version/);
   assert.match(assessmentMigration, /tr\.assigned_teacher_id = NEW\.teacher_id/);
 });
+
+const eventClassificationMigration = await readFile(
+  new URL('../infra/database/migrations/006_talent_review_event_classification.sql', import.meta.url),
+  'utf8',
+);
+
+test('needs-resubmission event is classified as a status change, not a reviewer reassignment', () => {
+  const statusChangeIndex = eventClassificationMigration.indexOf(
+    "WHEN NEW.status = 'needs_resubmission' THEN 'status_changed'",
+  );
+  const reassignmentIndex = eventClassificationMigration.indexOf(
+    "WHEN NEW.assigned_teacher_id IS DISTINCT FROM OLD.assigned_teacher_id THEN 'reassigned'",
+  );
+  assert.ok(statusChangeIndex >= 0);
+  assert.ok(reassignmentIndex > statusChangeIndex);
+});
