@@ -37,8 +37,9 @@ export class MessagingService {
         'CASE WHEN rel.teacher_id = $1::uuid THEN student.display_name ELSE teacher.display_name END AS display_name,',
         "CASE WHEN rel.teacher_id = $1::uuid THEN 'student'::text ELSE 'teacher'::text END AS role",
         'FROM teacher_student_relationships rel',
-        'JOIN users teacher ON teacher.id = rel.teacher_id',
-        'JOIN users student ON student.id = rel.student_id',
+        'JOIN users teacher ON teacher.id = rel.teacher_id AND teacher.status = \'active\'',
+        'JOIN users student ON student.id = rel.student_id AND student.status = \'active\'',
+        "JOIN teacher_profiles verified_teacher ON verified_teacher.user_id = teacher.id AND verified_teacher.verification_status = 'approved' AND verified_teacher.verified_at IS NOT NULL",
         "WHERE rel.status = 'active' AND (rel.teacher_id = $1::uuid OR rel.student_id = $1::uuid)",
         'ORDER BY display_name ASC, id ASC LIMIT 100',
       ].join(' '), [account.id]);
@@ -64,7 +65,7 @@ export class MessagingService {
         'LEFT JOIN classrooms cl ON cl.id = c.classroom_id',
         'LEFT JOIN users other_user ON other_user.id = CASE WHEN c.student_id = $1::uuid THEN c.teacher_id WHEN c.teacher_id = $1::uuid THEN c.student_id ELSE NULL END',
         'LEFT JOIN LATERAL (SELECT m.body, m.created_at FROM messages m WHERE m.conversation_id = c.id AND m.deleted_at IS NULL ORDER BY m.created_at DESC, m.id DESC LIMIT 1) latest ON TRUE',
-        `WHERE cm.user_id = $1::uuid AND cm.left_at IS NULL AND ((c.type = 'classroom_group' AND EXISTS (SELECT 1 FROM classrooms active_room JOIN classroom_memberships active_members ON active_members.classroom_id = active_room.id WHERE active_room.id = c.classroom_id AND active_room.status = 'active' AND active_members.user_id = $1::uuid AND active_members.status = 'active')) OR (c.type = 'teacher_student_private' AND EXISTS (SELECT 1 FROM teacher_student_relationships rel WHERE rel.teacher_id = c.teacher_id AND rel.student_id = c.student_id AND rel.status = 'active')))`,
+        `WHERE cm.user_id = $1::uuid AND cm.left_at IS NULL AND ((c.type = 'classroom_group' AND EXISTS (SELECT 1 FROM classrooms active_room JOIN classroom_memberships active_members ON active_members.classroom_id = active_room.id JOIN users room_teacher ON room_teacher.id = active_room.owner_teacher_id JOIN teacher_profiles verified_teacher ON verified_teacher.user_id = room_teacher.id WHERE active_room.id = c.classroom_id AND active_room.status = 'active' AND active_members.user_id = $1::uuid AND active_members.status = 'active' AND room_teacher.status = 'active' AND verified_teacher.verification_status = 'approved' AND verified_teacher.verified_at IS NOT NULL)) OR (c.type = 'teacher_student_private' AND EXISTS (SELECT 1 FROM teacher_student_relationships rel JOIN teacher_profiles verified_teacher ON verified_teacher.user_id = rel.teacher_id JOIN users teacher ON teacher.id = rel.teacher_id JOIN users student ON student.id = rel.student_id WHERE rel.teacher_id = c.teacher_id AND rel.student_id = c.student_id AND rel.status = 'active' AND teacher.status = 'active' AND student.status = 'active' AND verified_teacher.verification_status = 'approved' AND verified_teacher.verified_at IS NOT NULL)))`,
         'ORDER BY COALESCE(latest.created_at, c.created_at) DESC, c.id DESC LIMIT 100',
       ].join(' '), [account.id]);
       return { conversations: rows.map(row => ({
@@ -88,7 +89,7 @@ export class MessagingService {
       const teacherId = account.role === 'teacher' ? account.id : other.role === 'teacher' ? other.id : null;
       if (!studentId || !teacherId) throw new ForbiddenException({ code: 'STUDENT_TEACHER_PAIR_REQUIRED', message: 'Private conversations are limited to a student and their teacher.' });
       const relation = await tx.query<{ ok: boolean }>(
-        "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships WHERE teacher_id = $1::uuid AND student_id = $2::uuid AND status = 'active') AS ok",
+        "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships rel JOIN teacher_profiles tp ON tp.user_id = rel.teacher_id AND tp.verification_status = 'approved' AND tp.verified_at IS NOT NULL JOIN users teacher ON teacher.id = rel.teacher_id AND teacher.status = 'active' JOIN users student ON student.id = rel.student_id AND student.status = 'active' WHERE rel.teacher_id = $1::uuid AND rel.student_id = $2::uuid AND rel.status = 'active') AS ok",
         [teacherId, studentId],
       );
       if (!relation[0]?.ok) throw new ForbiddenException({ code: 'TEACHER_STUDENT_RELATIONSHIP_REQUIRED', message: 'An active teaching relationship is required.' });
@@ -130,7 +131,7 @@ export class MessagingService {
       } else {
         if (account.id !== context.student_id && account.id !== context.teacher_id) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'The conversation was not found.' });
         const relation = await tx.query<{ ok: boolean }>(
-          "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships WHERE teacher_id = $1::uuid AND student_id = $2::uuid AND status = 'active') AS ok",
+          "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships rel JOIN teacher_profiles tp ON tp.user_id = rel.teacher_id AND tp.verification_status = 'approved' AND tp.verified_at IS NOT NULL JOIN users teacher ON teacher.id = rel.teacher_id AND teacher.status = 'active' JOIN users student ON student.id = rel.student_id AND student.status = 'active' WHERE rel.teacher_id = $1::uuid AND rel.student_id = $2::uuid AND rel.status = 'active') AS ok",
           [context.teacher_id, context.student_id],
         );
         if (!relation[0]?.ok) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'The conversation was not found.' });
@@ -166,7 +167,7 @@ export class MessagingService {
         const pairMember = account.id === conversation[0].student_id || account.id === conversation[0].teacher_id;
         if (!pairMember) throw new NotFoundException({ code: 'CONVERSATION_NOT_FOUND', message: 'The conversation was not found.' });
         const relation = await tx.query<{ ok: boolean }>(
-          "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships WHERE teacher_id = $1::uuid AND student_id = $2::uuid AND status = 'active') AS ok",
+          "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships rel JOIN teacher_profiles tp ON tp.user_id = rel.teacher_id AND tp.verification_status = 'approved' AND tp.verified_at IS NOT NULL JOIN users teacher ON teacher.id = rel.teacher_id AND teacher.status = 'active' JOIN users student ON student.id = rel.student_id AND student.status = 'active' WHERE rel.teacher_id = $1::uuid AND rel.student_id = $2::uuid AND rel.status = 'active') AS ok",
           [conversation[0].teacher_id, conversation[0].student_id],
         );
         if (!relation[0]?.ok) throw new ForbiddenException({ code: 'TEACHER_STUDENT_RELATIONSHIP_REQUIRED', message: 'An active teaching relationship is required.' });

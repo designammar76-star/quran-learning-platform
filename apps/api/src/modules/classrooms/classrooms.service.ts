@@ -44,6 +44,7 @@ export class ClassroomsService {
         'c.owner_teacher_id::text AS owner_teacher_id, owner.display_name AS owner_name, cm.status::text AS membership_status,',
         '(SELECT count(*)::int FROM classroom_memberships active_members WHERE active_members.classroom_id = c.id AND active_members.status = \'active\') AS member_count',
         'FROM classrooms c JOIN users owner ON owner.id = c.owner_teacher_id',
+        "JOIN teacher_profiles owner_profile ON owner_profile.user_id = owner.id AND owner_profile.verification_status = 'approved' AND owner_profile.verified_at IS NOT NULL AND owner.status = 'active'",
         'LEFT JOIN classroom_memberships cm ON cm.classroom_id = c.id AND cm.user_id = $1::uuid',
         'WHERE c.owner_teacher_id = $1::uuid OR cm.status = \'active\'',
         'ORDER BY c.updated_at DESC, c.id DESC LIMIT 100',
@@ -65,6 +66,7 @@ export class ClassroomsService {
         'c.owner_teacher_id::text AS owner_teacher_id, owner.display_name AS owner_name, cm.status::text AS membership_status,',
         '(SELECT count(*)::int FROM classroom_memberships active_members WHERE active_members.classroom_id = c.id AND active_members.status = \'active\') AS member_count',
         'FROM classrooms c JOIN users owner ON owner.id = c.owner_teacher_id',
+        "JOIN teacher_profiles owner_profile ON owner_profile.user_id = owner.id AND owner_profile.verification_status = 'approved' AND owner_profile.verified_at IS NOT NULL AND owner.status = 'active'",
         'JOIN teacher_student_relationships rel ON rel.teacher_id = c.owner_teacher_id AND rel.student_id = $1::uuid AND rel.status = \'active\'',
         'LEFT JOIN classroom_memberships cm ON cm.classroom_id = c.id AND cm.user_id = $1::uuid',
         'WHERE c.status = \'active\' AND (cm.id IS NULL OR cm.status IN (\'pending\', \'rejected\'))',
@@ -115,7 +117,7 @@ export class ClassroomsService {
         student = rows[0];
         if (!student || student.status !== 'active') throw new NotFoundException({ code: 'ACTIVE_STUDENT_NOT_FOUND', message: 'The active student account was not found.' });
         const relationship = await tx.query<{ ok: boolean }>(
-          "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships WHERE teacher_id = $1::uuid AND student_id = $2::uuid AND status = 'active') AS ok",
+          "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships rel JOIN teacher_profiles tp ON tp.user_id = rel.teacher_id AND tp.verification_status = 'approved' AND tp.verified_at IS NOT NULL JOIN users teacher ON teacher.id = rel.teacher_id AND teacher.status = 'active' JOIN users student ON student.id = rel.student_id AND student.status = 'active' WHERE rel.teacher_id = $1::uuid AND rel.student_id = $2::uuid AND rel.status = 'active') AS ok",
           [teacher.id, student.id],
         );
         if (!relationship[0]?.ok) throw new ForbiddenException({ code: 'TEACHER_STUDENT_RELATIONSHIP_REQUIRED', message: 'An active teaching relationship is required.' });
