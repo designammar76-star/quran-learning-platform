@@ -10,8 +10,11 @@ test('private audio storage fails closed and uses short-lived S3-compatible URLs
   assert.match(env,/AUDIO_UPLOADS_ENABLED=false/);
   assert.match(env,/AUDIO_UPLOAD_URL_TTL_SECONDS=300/);
   assert.match(env,/AUDIO_PLAYBACK_URL_TTL_SECONDS=60/);
+  assert.match(env,/AUDIO_AUDIT_RETENTION_DAYS=/);
   assert.match(service,/AUDIO_FEATURE_DISABLED/);
   assert.match(service,/AUDIO_STORAGE_NOT_CONFIGURED/);
+  assert.match(service,/AUDIO_VALIDATOR_UNAVAILABLE/);
+  assert.match(service,/spawnSync/);
   assert.match(service,/X-Amz-Expires/);
   assert.match(service,/AUDIO_UPLOAD_URL_TTL_SECONDS/);
   assert.match(service,/AUDIO_PLAYBACK_URL_TTL_SECONDS/);
@@ -60,4 +63,6 @@ test('retention cleanup is automatic, retryable, and serialized across API repli
   assert.match(service,/pg_try_advisory_xact_lock/);
   assert.match(service,/status='deletion_pending'/);
   assert.match(service,/retention_purge/);
+  assert.match(service,/AUDIO_AUDIT_RETENTION_DAYS/);
+  assert.match(service,/deletedAuditEvents/);
 });
