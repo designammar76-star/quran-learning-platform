@@ -17,7 +17,7 @@ This is preferable to Supabase signed-upload URLs for this child-facing use case
    - `AUDIO_STORAGE_BUCKET`
    - `AUDIO_STORAGE_ACCESS_KEY_ID`
    - `AUDIO_STORAGE_SECRET_ACCESS_KEY`
-   - `AUDIO_RETENTION_DAYS` (must be explicitly approved; no production default is assumed)
+   - `AUDIO_RETENTION_DAYS` (recording-object/metadata retention; explicitly approved)\n   - `AUDIO_AUDIT_RETENTION_DAYS` (access-audit retention; explicitly approved separately)
    - `AUDIO_UPLOADS_ENABLED=true` only after the validation and deployment checklist below is complete.
 5. Install FFmpeg/FFprobe in the API runtime and configure `AUDIO_FFPROBE_PATH` if the binary is not on PATH.
 6. Keep all secrets in the deployment secret manager. Never place storage credentials in mobile configuration, repository files, or GitHub artifacts.
