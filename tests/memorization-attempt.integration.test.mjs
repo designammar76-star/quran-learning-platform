@@ -59,6 +59,7 @@ test('live memorization attempts are idempotent and only the assigned verified t
     assert.equal(guardianConsent,0,'Live memorization requests must not require guardian approval.');
   }finally{
     if(userIds.length){
+      await pool.query('DELETE FROM student_journey_progress WHERE student_id=ANY($1::uuid[])',[userIds]);
       await pool.query('DELETE FROM memorization_attempts WHERE student_id=ANY($1::uuid[]) OR teacher_id=ANY($1::uuid[])',[userIds]);
       await pool.query('DELETE FROM users WHERE id=ANY($1::uuid[])',[userIds]);
     }
