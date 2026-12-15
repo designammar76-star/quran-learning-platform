@@ -51,7 +51,7 @@ export class AudioStorageService {
   }
 
   private storageConfiguration() {
-    if (!this.bucket || !this.endpoint || !this.accessKey || !this.secretKey) {
+    if (!this.bucket || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(this.bucket) || this.bucket.includes('..') || !this.endpoint || !this.accessKey || !this.secretKey) {
       throw new ServiceUnavailableException({ code:'AUDIO_STORAGE_NOT_CONFIGURED', message:'Private audio storage is not fully configured.' });
     }
     let endpoint: URL;
