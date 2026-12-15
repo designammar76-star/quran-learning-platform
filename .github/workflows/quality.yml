@@ -157,13 +157,14 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_REF" = "refs/heads/integration/native-app-account-flow" || \
-            test "$GITHUB_REF" = "refs/heads/fix/stability-runtime-icons-release" || {
+            test "$GITHUB_REF" = "refs/heads/fix/stability-runtime-icons-release" || \
+            test "$GITHUB_REF" = "refs/heads/feat/memorization-messaging-quran-hardening" || {
             echo "Internal preview APKs may only be built from integration/native-app-account-flow or fix/stability-runtime-icons-release." >&2
             exit 1
           }
 
       - name: Set up Java for Android Gradle
-        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release') }}
+        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release' || github.ref == 'refs/heads/feat/memorization-messaging-quran-hardening') }}
         uses: actions/setup-java@60d2c8e17ef7d5b15559388ab6e3266c0092e942
         with:
           distribution: temurin
@@ -172,7 +173,7 @@ jobs:
           cache-dependency-path: apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
 
       - name: Install required Android SDK packages
-        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release') }}
+        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release' || github.ref == 'refs/heads/feat/memorization-messaging-quran-hardening') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -220,14 +221,14 @@ jobs:
           test -d "$SDK_ROOT/ndk/28.2.13676358"
 
       - name: Install launcher image tooling
-        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release') }}
+        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release' || github.ref == 'refs/heads/feat/memorization-messaging-quran-hardening') }}
         run: |
           sudo apt-get update
           sudo apt-get install --yes python3-pil
           python3 -c "from PIL import Image; print('Pillow', Image.__version__ if hasattr(Image, '__version__') else 'available')"
 
       - name: Prepare Android project and preflight toolchain
-        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release') }}
+        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release' || github.ref == 'refs/heads/feat/memorization-messaging-quran-hardening') }}
         shell: bash
         run: |
           set -euo pipefail
@@ -255,7 +256,7 @@ jobs:
           (cd apps/mobile/android && ./gradlew --no-daemon help)
 
       - name: Build and verify internal preview APK
-        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release') }}
+        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release' || github.ref == 'refs/heads/feat/memorization-messaging-quran-hardening') }}
         env:
           NODE_ENV: test
           HIFZROOM_DESIGN_PREVIEW: 'true'
@@ -266,7 +267,7 @@ jobs:
           npm run build:mobile:apk
 
       - name: Upload internal preview APK and provenance
-        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release') }}
+        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release' || github.ref == 'refs/heads/feat/memorization-messaging-quran-hardening') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: Hifzroom-internal-preview-arm64-${{ github.sha }}
@@ -279,7 +280,7 @@ jobs:
           compression-level: 0
 
       - name: Publish preview APK build summary
-        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release') }}
+        if: ${{ steps.preview_request.outputs.requested == 'true' && (github.ref == 'refs/heads/integration/native-app-account-flow' || github.ref == 'refs/heads/fix/stability-runtime-icons-release' || github.ref == 'refs/heads/feat/memorization-messaging-quran-hardening') }}
         shell: bash
         run: |
           {

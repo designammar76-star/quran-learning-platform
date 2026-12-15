@@ -153,7 +153,7 @@ export class MessagingService {
         const relation=await tx.query<{ok:boolean}>("SELECT EXISTS (SELECT 1 FROM teacher_student_relationships rel JOIN teacher_profiles tp ON tp.user_id=rel.teacher_id AND tp.verification_status='approved' AND tp.verified_at IS NOT NULL JOIN users t ON t.id=rel.teacher_id AND t.status='active' JOIN users s ON s.id=rel.student_id AND s.status='active' WHERE rel.teacher_id=$1::uuid AND rel.student_id=$2::uuid AND rel.status='active') AS ok",[conversation.teacher_id,conversation.student_id]);
         if (!relation[0]?.ok) throw new ForbiddenException({code:'TEACHER_STUDENT_RELATIONSHIP_REQUIRED',message:'An active teaching relationship is required.'});
       }
-      const inserted=await tx.query<MessageRow>("INSERT INTO messages (conversation_id,sender_id,body,idempotency_key) VALUES ($1::uuid,$2::uuid,$3,$4::uuid) ON CONFLICT (conversation_id,sender_id,idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id::text AS id,body,created_at,sender_id::text AS sender_id,$5::text AS sender_name",[conversationId,account.id,normalized,idempotencyKey,'']);
+      const inserted=await tx.query<MessageRow>("INSERT INTO messages (conversation_id,sender_id,body,idempotency_key) VALUES ($1::uuid,$2::uuid,$3,$4::uuid) ON CONFLICT (conversation_id,sender_id,idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id::text AS id,body,created_at,sender_id::text AS sender_id,(SELECT display_name FROM users WHERE id=$2::uuid) AS sender_name",[conversationId,account.id,normalized,idempotencyKey]);
       let row=inserted[0];
       if (!row) {
         row=(await tx.query<MessageRow>('SELECT m.id::text AS id,m.body,m.created_at,m.sender_id::text AS sender_id,u.display_name AS sender_name FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=$1::uuid AND m.sender_id=$2::uuid AND m.idempotency_key=$3::uuid',[conversationId,account.id,idempotencyKey]))[0];
@@ -161,8 +161,7 @@ export class MessagingService {
         if (row.body!==normalized) throw new BadRequestException({code:'MESSAGE_IDEMPOTENCY_KEY_REUSED',message:'This idempotency key belongs to a different message.'});
         return {id:row.id,body:row.body,createdAt:row.created_at,senderId:row.sender_id,senderName:row.sender_name,replayed:true};
       }
-      const names=await tx.query<{display_name:string}>('SELECT display_name FROM users WHERE id=$1::uuid',[account.id]);
-      return {id:row.id,body:row.body,createdAt:row.created_at,senderId:row.sender_id,senderName:names[0]?.display_name??'',replayed:false};
+      return {id:row.id,body:row.body,createdAt:row.created_at,senderId:row.sender_id,senderName:row.sender_name??'',replayed:false};
     });
   }
 }
