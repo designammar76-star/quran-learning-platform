@@ -75,7 +75,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Verify native runtime singleton resolution
+      - name: Install audio validation tooling\n        run: |\n          sudo apt-get update\n          sudo apt-get install --yes ffmpeg\n          ffprobe -version\n\n      - name: Verify native runtime singleton resolution
         run: node scripts/mobile/verify-native-runtime.mjs
 
       - name: Apply PostgreSQL migrations
