@@ -56,7 +56,7 @@ export async function submitMemorizationAttempt(token: string, stageNumber: numb
   );
 }
 
-export type TeacherMemorizationAttempt = { id: string; stageNumber: number; surahName: string; studentName: string; ageBand: string | null; status: 'submitted'; version: number; submittedAt: string; reviewMode: 'live' };
+export type TeacherMemorizationAttempt = { id: string; stageNumber: number; surahName: string; studentName: string; ageBand: string | null; status: 'submitted'; version: number; submittedAt: string; reviewMode: 'live'; audioAssetId: string | null };
 export async function fetchTeacherMemorizationAttempts(token: string): Promise<TeacherMemorizationAttempt[]> {
   return (await request<{ attempts: TeacherMemorizationAttempt[] }>('/teacher/memorization-attempts', token)).attempts;
 }
@@ -65,4 +65,8 @@ export async function reviewTeacherMemorizationAttempt(token: string, attemptId:
     '/teacher/memorization-attempts/' + encodeURIComponent(attemptId) + '/review', token, 'POST',
     { expectedVersion, decision, feedback },
   );
+}
+
+export async function createRecitationPlaybackUrl(token: string, assetId: string): Promise<{playbackUrl:string;expiresInSeconds:number}> {
+  return request<{playbackUrl:string;expiresInSeconds:number}>('/recitations/audio/' + encodeURIComponent(assetId) + '/playback',token);
 }
