@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { DatabaseService } from '../../database/database.service';
 import type { DatabaseTransaction } from '../../database/database.service';
 
@@ -10,7 +11,7 @@ interface AudioAsset {
   id: string; student_id: string; assigned_teacher_id: string | null; purpose: AudioPurpose;
   object_key: string; mime_type: AudioMime; size_bytes: number; status: string;
   progress_id: string | null; memorization_attempt_id: string | null; talent_review_request_id: string | null;
-  upload_expires_at: Date; retention_expires_at: Date;
+  upload_expires_at: Date; retention_expires_at: Date; duration_seconds?: number | null;
 }
 const MIME_EXT: Record<AudioMime,string> = {
   'audio/mpeg':'mp3','audio/mp4':'m4a','audio/wav':'wav','audio/webm':'webm','audio/aac':'aac',
@@ -33,6 +34,7 @@ export class AudioStorageService {
   private readonly uploadTtl = this.readInteger('AUDIO_UPLOAD_URL_TTL_SECONDS', 300, 60, 600);
   private readonly playbackTtl = this.readInteger('AUDIO_PLAYBACK_URL_TTL_SECONDS', 60, 30, 300);
   private readonly retentionDays = this.readInteger('AUDIO_RETENTION_DAYS', 0, 0, 3650);
+  private readonly maxDurationSeconds = this.readInteger('AUDIO_MAX_DURATION_SECONDS', 600, 1, 1800);
 
   constructor(private readonly database: DatabaseService) {}
 
@@ -192,7 +194,12 @@ export class AudioStorageService {
         await this.audit(tx,asset.id,student.id,'upload_rejected',{reason:'invalid_file_signature'});
         return { rejected:true as const, objectKey:asset.object_key, code:'AUDIO_SIGNATURE_INVALID' as const };
       }
-      await tx.query("UPDATE recitation_audio_assets SET status='ready',uploaded_at=now(),verified_at=now(),updated_at=now() WHERE id=$1::uuid AND status='upload_pending'",[asset.id]);
+      const duration = await this.probeAudio(asset.object_key,asset.mime_type);
+      if (duration === null) {
+        await this.audit(tx,asset.id,student.id,'upload_rejected',{reason:'media_validation_failed'});
+        return { rejected:true as const, objectKey:asset.object_key, code:'AUDIO_MEDIA_VALIDATION_FAILED' as const };
+      }
+      await tx.query("UPDATE recitation_audio_assets SET status='ready',uploaded_at=now(),verified_at=now(),duration_seconds=$2,updated_at=now() WHERE id=$1::uuid AND status='upload_pending'",[asset.id,duration]);
       await this.audit(tx,asset.id,student.id,'upload_verified',{bytes:length});
       return { rejected:false as const, id:asset.id, status:'ready' as const, verifiedAt:new Date().toISOString() };
     });
@@ -202,6 +209,43 @@ export class AudioStorageService {
       throw new BadRequestException({ code:result.code, message:'The uploaded audio did not pass server validation.' });
     }
     return result;
+  }
+
+  private async probeAudio(objectKey: string, mime: AudioMime): Promise<number | null> {
+    const signed = this.presign('GET',objectKey,60);
+    const response = await fetch(signed.url,{signal:AbortSignal.timeout(15000),redirect:'error'});
+    if (!response.ok) throw new ServiceUnavailableException({code:'AUDIO_STORAGE_READ_FAILED',message:'The uploaded recording could not be read for validation.'});
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.byteLength > this.maxBytes) return null;
+    const args = ['-v','error','-show_entries','format=duration:stream=codec_type,codec_name','-of','json','pipe:0'];
+    const result = await new Promise<{code:number|null;stdout:string}>((resolve,reject)=>{
+      const child = spawn(process.env.AUDIO_FFPROBE_PATH?.trim() || 'ffprobe',args,{stdio:['pipe','pipe','pipe']});
+      const stdout: Buffer[] = [];
+      let stderr = '';
+      const timer = setTimeout(()=>child.kill('SIGKILL'),10000);
+      child.stdout.on('data',(chunk:Buffer)=>stdout.push(chunk));
+      child.stderr.on('data',(chunk:Buffer)=>{stderr=(stderr+chunk.toString()).slice(-2000);});
+      child.stdin.on('error',()=>undefined);
+      child.on('error',(error)=>{clearTimeout(timer);reject(error);});
+      child.on('close',(code)=>{clearTimeout(timer);resolve({code,stdout:Buffer.concat(stdout).toString('utf8')});});
+      child.stdin.end(bytes);
+    }).catch(()=>{
+      throw new ServiceUnavailableException({code:'AUDIO_VALIDATOR_UNAVAILABLE',message:'The server audio validator is not installed or available.'});
+    });
+    if (result.code !== 0) return null;
+    let parsed: {format?:{duration?:string};streams?:{codec_type?:string;codec_name?:string}[]};
+    try { parsed=JSON.parse(result.stdout) as typeof parsed; } catch { return null; }
+    const streams = parsed.streams ?? [];
+    const audio = streams.filter(stream=>stream.codec_type==='audio');
+    if (audio.length !== 1 || streams.some(stream=>stream.codec_type!=='audio')) return null;
+    const allowedCodecs: Record<AudioMime,string[]> = {
+      'audio/mpeg':['mp3'],'audio/mp4':['aac','alac'],'audio/wav':['pcm_s16le','pcm_s24le','pcm_s32le','pcm_f32le','pcm_f64le'],
+      'audio/webm':['opus','vorbis'],'audio/aac':['aac'],
+    };
+    if (!allowedCodecs[mime].includes(audio[0].codec_name ?? '')) return null;
+    const duration = Number(parsed.format?.duration);
+    if (!Number.isFinite(duration) || duration < 0.5 || duration > this.maxDurationSeconds) return null;
+    return Math.round(duration*100)/100;
   }
 
   private validAudioSignature(mime: string, b: Uint8Array) {
