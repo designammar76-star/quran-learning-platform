@@ -66,3 +66,28 @@ test('request events are append-only and actor attribution is transaction-scoped
   assert.match(migration, /BEFORE UPDATE OR DELETE ON talent_review_events/);
   assert.match(migration, /Talent review events are append-only/);
 });
+
+
+const resubmissionMigration = await readFile(
+  new URL('../infra/database/migrations/004_talent_review_resubmission_assignment.sql', import.meta.url),
+  'utf8',
+);
+const assessmentMigration = await readFile(
+  new URL('../infra/database/migrations/005_talent_review_assessments.sql', import.meta.url),
+  'utf8',
+);
+
+test('resubmission migration clears the previous reviewer assignment', () => {
+  assert.match(resubmissionMigration, /NEW\.status='needs_resubmission' AND OLD\.status='assigned'/);
+  assert.match(resubmissionMigration, /NEW\.assigned_teacher_id:=NULL/);
+  assert.match(resubmissionMigration, /NEW\.assigned_at:=NULL/);
+});
+
+test('assessment migration enforces both approval gates and append-only records', () => {
+  assert.match(assessmentMigration, /talent_review_approval_requires_gates/);
+  assert.match(assessmentMigration, /makharij_gate = 'pass' AND tajweed_gate = 'pass'/);
+  assert.match(assessmentMigration, /BEFORE UPDATE OR DELETE ON talent_review_assessments/);
+  assert.match(assessmentMigration, /Talent review assessments are append-only/);
+  assert.match(assessmentMigration, /NEW\.request_version/);
+  assert.match(assessmentMigration, /tr\.assigned_teacher_id = NEW\.teacher_id/);
+});

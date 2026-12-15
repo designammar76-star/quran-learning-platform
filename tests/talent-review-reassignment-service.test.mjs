@@ -21,7 +21,7 @@ apiRequire.extensions['.ts'] = (module, filename) => {
   module._compile(compiled.outputText, filename);
 };
 
-const { ConflictException, ForbiddenException } = apiRequire('@nestjs/common');
+const { BadRequestException, ConflictException, ForbiddenException } = apiRequire('@nestjs/common');
 const { TalentReviewsService } = apiRequire(
   path.join(root, 'apps/api/src/modules/talent-reviews/talent-reviews.service.ts'),
 );
@@ -93,7 +93,7 @@ test('stale reassignment is rejected before changing assignment or actor audit c
   assert.equal(calls.some(call => call.statement.includes("set_config('app.actor_id'")), false);
 });
 
-test('teacher assignment lookup is scoped to the authenticated teacher after reassignment', async () => {
+test('teacher assignment lookup locks the verified teacher before reading only their assigned requests', async () => {
   const { service, calls } = createHarness(sql => {
     if (sql.includes("u.role = 'teacher'")) {
       assert.match(sql, /FOR UPDATE OF u, tp/);
@@ -102,28 +102,23 @@ test('teacher assignment lookup is scoped to the authenticated teacher after rea
     if (sql.includes('FROM talent_review_requests tr JOIN student_profiles')) return [];
     throw new Error(`Unexpected SQL in teacher queue test: ${sql}`);
   });
-
   const result = await service.listAssignedToTeacher('teacher-a-subject');
   assert.deepEqual(result, { requests: [] });
-  const queueCall = calls.find(call => call.statement.includes('FROM talent_review_requests tr JOIN student_profiles'));
-  assert.match(queueCall.statement, /WHERE tr\.assigned_teacher_id = \$1::uuid/);
-  assert.deepEqual(queueCall.values, ['teacher-a']);
+  const teacherLockIndex = calls.findIndex(call => call.statement.includes("u.role = 'teacher'"));
+  const queueIndex = calls.findIndex(call => call.statement.includes('FROM talent_review_requests tr JOIN student_profiles'));
+  assert.ok(teacherLockIndex >= 0 && teacherLockIndex < queueIndex);
+  assert.match(calls[queueIndex].statement, /WHERE tr\\.assigned_teacher_id = \\$1::uuid/);
+  assert.deepEqual(calls[queueIndex].values, ['teacher-a']);
 });
 
 test('a previously assigned teacher cannot submit an assessment after reassignment', async () => {
   const { service, calls } = createHarness(sql => {
-    if (sql.includes("u.role = 'teacher'")) return [{ id: 'teacher-a' }];
     if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE')) {
-      return [{
-        id: 'request-1',
-        status: 'assigned',
-        assigned_teacher_id: 'teacher-b',
-        version: 8,
-      }];
+      return [{ id: 'request-1', status: 'assigned', assigned_teacher_id: 'teacher-b', version: 8 }];
     }
+    if (sql.includes("u.role = 'teacher'")) return [{ id: 'teacher-a' }];
     throw new Error(`Unexpected SQL after reassignment ownership check: ${sql}`);
   });
-
   await assert.rejects(
     service.submitTeacherAssessment('teacher-a-subject', 'request-1', 8, {
       scores: { accuracy: 90, clarity: 90, performance: 90, etiquette: 90 },
@@ -133,5 +128,55 @@ test('a previously assigned teacher cannot submit an assessment after reassignme
     }),
     ForbiddenException,
   );
+  const requestLock = calls.findIndex(call => call.statement.includes('FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE'));
+  const teacherLock = calls.findIndex(call => call.statement.includes("u.role = 'teacher'"));
+  assert.ok(requestLock >= 0 && requestLock < teacherLock, 'Assessment must lock request before teacher profile.');
   assert.equal(calls.some(call => call.statement.startsWith('INSERT INTO talent_review_assessments')), false);
+});
+
+test('assignment rejects an inactive or unverified teacher before setting the audit actor', async () => {
+  const { service, calls } = createHarness(sql => {
+    if (sql.includes("role = 'admin'")) return [{ id: 'admin-1' }];
+    if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE')) {
+      return [{ id: 'request-1', status: 'submitted', version: 2 }];
+    }
+    if (sql.includes('FROM users u JOIN teacher_profiles tp')) {
+      return [{ id: 'teacher-b', account_status: 'active', verification_status: 'under_review', verified_at: null }];
+    }
+    throw new Error(`Unexpected SQL in unverified teacher test: ${sql}`);
+  });
+  await assert.rejects(service.assignRequest('admin-subject', 'request-1', 'teacher-b', 2), ForbiddenException);
+  assert.equal(calls.some(call => call.statement.startsWith('UPDATE talent_review_requests')), false);
+  assert.equal(calls.some(call => call.statement.includes("set_config('app.actor_id'")), false);
+});
+
+test('reassignment rejects the already assigned teacher without changing request state', async () => {
+  const { service, calls } = createHarness(sql => {
+    if (sql.includes("role = 'admin'")) return [{ id: 'admin-1' }];
+    if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE')) {
+      return [{ id: 'request-1', status: 'assigned', version: 4 }];
+    }
+    if (sql.includes('SELECT assigned_teacher_id::text AS id')) return [{ id: 'teacher-a' }];
+    throw new Error(`Unexpected SQL in same-teacher reassignment test: ${sql}`);
+  });
+  await assert.rejects(service.reassignRequest('admin-subject', 'request-1', 'teacher-a', 4), BadRequestException);
+  assert.equal(calls.some(call => call.statement.includes('FROM users u JOIN teacher_profiles tp')), false);
+  assert.equal(calls.some(call => call.statement.startsWith('UPDATE talent_review_requests')), false);
+  assert.equal(calls.some(call => call.statement.includes("set_config('app.actor_id'")), false);
+});
+
+test('technical approval is rejected before database access when either mandatory gate fails', async () => {
+  const { service, calls } = createHarness(() => {
+    throw new Error('Database must not be touched for an invalid technical approval.');
+  });
+  await assert.rejects(
+    service.submitTeacherAssessment('teacher-subject', 'request-1', 1, {
+      scores: { accuracy: 100, clarity: 100, performance: 100, etiquette: 100 },
+      gates: { makharij: 'pass', tajweed: 'fail' },
+      feedback: 'Tajweed gate did not pass.',
+      decision: 'technically_approved',
+    }),
+    BadRequestException,
+  );
+  assert.equal(calls.length, 0);
 });
