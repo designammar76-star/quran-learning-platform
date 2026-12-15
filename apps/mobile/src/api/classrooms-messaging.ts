@@ -80,9 +80,74 @@ export async function openPrivateConversation(token: string, otherUserId: string
 export async function fetchConversations(token: string): Promise<Conversation[]> {
   return (await request<{ conversations: Conversation[] }>('/messaging/conversations', token)).conversations;
 }
+
+type ChatMessagePage = { messages: ChatMessage[]; nextCursor: string | null; previousCursor: string | null; hasMore: boolean; hasOlder: boolean };
+let activeMessagingToken: string | null = null;
+const messagePages = new Map<string, { cursor: string | null; olderCursor: string | null; hasOlder: boolean; messages: ChatMessage[] }>();
+const pendingMessageKeys = new Map<string, string>();
+function prepareMessagingSession(token: string) {
+  if (activeMessagingToken !== token) {
+    activeMessagingToken = token;
+    messagePages.clear();
+    pendingMessageKeys.clear();
+  }
+}
+function createIdempotencyKey(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+    const random = Math.floor(Math.random() * 16);
+    return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
+}
+async function fetchChatMessagePage(token: string, conversationId: string, direction?: { after?: string; before?: string }): Promise<ChatMessagePage> {
+  const params = new URLSearchParams({limit:'50'});
+  if (direction?.after) params.set('after',direction.after);
+  if (direction?.before) params.set('before',direction.before);
+  return request<ChatMessagePage>('/messaging/conversations/' + encodeURIComponent(conversationId) + '/messages?' + params.toString(), token);
+}
+function mergeMessages(...groups: ChatMessage[][]): ChatMessage[] {
+  const merged = new Map<string,ChatMessage>();
+  for (const group of groups) for (const item of group) merged.set(item.id,item);
+  return Array.from(merged.values()).sort((a,b)=>{
+    const dateOrder=Date.parse(a.createdAt)-Date.parse(b.createdAt);
+    return dateOrder || a.id.localeCompare(b.id);
+  }).slice(-500);
+}
+export function hasOlderChatMessages(conversationId: string): boolean {
+  return messagePages.get(conversationId)?.hasOlder ?? false;
+}
 export async function fetchChatMessages(token: string, conversationId: string): Promise<ChatMessage[]> {
-  return (await request<{ messages: ChatMessage[] }>('/messaging/conversations/' + encodeURIComponent(conversationId) + '/messages', token)).messages;
+  prepareMessagingSession(token);
+  const cached = messagePages.get(conversationId);
+  const page = await fetchChatMessagePage(token,conversationId,cached?.cursor ? {after:cached.cursor} : undefined);
+  const messages = mergeMessages(cached?.messages ?? [],page.messages);
+  messagePages.set(conversationId,{
+    cursor:page.nextCursor ?? cached?.cursor ?? null,
+    olderCursor:page.previousCursor ?? cached?.olderCursor ?? null,
+    hasOlder:page.hasOlder || cached?.hasOlder || false,
+    messages,
+  });
+  return messages;
+}
+export async function fetchOlderChatMessages(token: string, conversationId: string): Promise<{messages:ChatMessage[];hasMore:boolean}> {
+  prepareMessagingSession(token);
+  const cached=messagePages.get(conversationId);
+  if (!cached) return {messages:await fetchChatMessages(token,conversationId),hasMore:hasOlderChatMessages(conversationId)};
+  if (!cached.hasOlder || !cached.olderCursor) return {messages:cached.messages,hasMore:false};
+  const page=await fetchChatMessagePage(token,conversationId,{before:cached.olderCursor});
+  const messages=mergeMessages(page.messages,cached.messages);
+  messagePages.set(conversationId,{
+    cursor:cached.cursor,
+    olderCursor:page.previousCursor,
+    hasOlder:page.hasOlder,
+    messages,
+  });
+  return {messages,hasMore:page.hasOlder};
 }
 export async function sendChatMessage(token: string, conversationId: string, body: string): Promise<void> {
-  await request('/messaging/conversations/' + encodeURIComponent(conversationId) + '/messages', token, 'POST', { body });
+  prepareMessagingSession(token);
+  const key = conversationId + '\\u0000' + body;
+  const idempotencyKey = pendingMessageKeys.get(key) ?? createIdempotencyKey();
+  pendingMessageKeys.set(key, idempotencyKey);
+  await request('/messaging/conversations/' + encodeURIComponent(conversationId) + '/messages', token, 'POST', { body, idempotencyKey });
+  pendingMessageKeys.delete(key);
 }

@@ -12,5 +12,6 @@ import { AssessmentsModule } from './modules/assessments/assessments.module';
 import { SafetyModule } from './modules/safety/safety.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { TalentReviewsModule } from './modules/talent-reviews/talent-reviews.module';
-@Module({ imports: [HealthModule, AuthModule, UsersModule, OnboardingModule, ClassroomsModule, QuranModule, JourneyModule, MessagingModule, TasksModule, AssessmentsModule, SafetyModule, AdminModule, TalentReviewsModule] })
+import { AudioStorageModule } from './modules/audio/audio-storage.module';
+@Module({ imports: [HealthModule, AuthModule, UsersModule, OnboardingModule, ClassroomsModule, QuranModule, JourneyModule, MessagingModule, TasksModule, AssessmentsModule, SafetyModule, AdminModule, TalentReviewsModule, AudioStorageModule] })
 export class AppModule {}

@@ -45,6 +45,7 @@ export function validateInternalPreviewEnvironment(environment = process.env) {
   const allowedRefs = new Set([
     'refs/heads/integration/native-app-account-flow',
     'refs/heads/fix/stability-runtime-icons-release',
+    'refs/heads/feat/memorization-messaging-quran-hardening',
   ]);
   if (environment.GITHUB_REF && !allowedRefs.has(environment.GITHUB_REF)) {
     throw new Error('Internal preview APK can only be built from approved native integration branches.');

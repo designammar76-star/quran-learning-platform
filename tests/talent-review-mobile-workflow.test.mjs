@@ -44,7 +44,7 @@ test('student and teacher worklists clear stale child records on session changes
   const student = await read('../apps/mobile/screens/student/TalentDiscoveryScreen.tsx');
   const teacher = await read('../apps/mobile/screens/teacher/RecitationsScreen.tsx');
   assert.match(student, /useEffect\(\(\) => \{ setRequests\(\[\]\); setLoading\(true\); void refresh\(\); \}, \[refresh\]\)/);
-  assert.match(teacher, /useEffect\(\(\) => \{ setRequests\(\[\]\); setSelectedId\(null\); setLoading\(true\); void refresh\(\); \}, \[refresh\]\)/);
+  assert.ok(teacher.includes("useEffect(() => { setRequests([]); setSelectedId(null); setMemorizationAttempts([]); setSelectedAttemptId(null); setMemorizationFeedback(''); setLoading(true); void refresh(); }, [refresh]);"));
   assert.match(student, /requests\.length === 0 && !loading && !error/);
   assert.match(teacher, /!loading && requests\.length === 0 && !error/);
 });

@@ -12,7 +12,7 @@ interface RequestRow {
 }
 interface QueueRow {
   id: string; status: string; submitted_at: Date | null; version: number;
-  age_band: string | null; created_at: Date; assigned_teacher_id?: string;
+  age_band: string | null; created_at: Date; assigned_teacher_id?: string; audio_asset_id?: string | null;
 }
 interface TeacherRow { id: string; verification_status: string; verified_at: Date | null; account_status: string }
 
@@ -227,14 +227,15 @@ export class TalentReviewsService {
     return this.database.transaction(async tx => {
       const teacher = await this.resolveVerifiedTeacher(tx, subject);
       const rows = await tx.query<QueueRow>([
-        'SELECT tr.id::text AS id, tr.status, tr.submitted_at, tr.version, tr.created_at, sp.age_band',
+        'SELECT tr.id::text AS id, tr.status, tr.submitted_at, tr.version, tr.created_at, sp.age_band,',
+        "(SELECT audio.id::text FROM recitation_audio_assets audio WHERE audio.talent_review_request_id=tr.id AND audio.status='ready' ORDER BY audio.created_at DESC LIMIT 1) AS audio_asset_id",
         'FROM talent_review_requests tr JOIN student_profiles sp ON sp.user_id = tr.student_id',
         'WHERE tr.assigned_teacher_id = $1::uuid AND tr.status = \'assigned\'',
         'ORDER BY tr.assigned_at ASC NULLS LAST, tr.created_at ASC LIMIT 100',
       ].join(' '), [teacher.id]);
       return { requests: rows.map(r => ({
         id: r.id, status: r.status, submittedAt: r.submitted_at,
-        version: r.version, ageBand: r.age_band, createdAt: r.created_at,
+        version: r.version, ageBand: r.age_band, createdAt: r.created_at, audioAssetId: r.audio_asset_id ?? null,
       })) };
     });
   }

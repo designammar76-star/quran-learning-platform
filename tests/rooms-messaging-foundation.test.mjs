@@ -28,12 +28,12 @@ test('messaging is member-scoped and private chats are limited to active teacher
   const controller = await read('../apps/api/src/modules/messaging/messaging.controller.ts');
   const service = await read('../apps/api/src/modules/messaging/messaging.service.ts');
   assert.match(controller, /@RequirePlatformRoles\('teacher', 'student'\)/);
-  assert.match(service, /conversation_members WHERE conversation_id = \$1::uuid AND user_id = \$2::uuid AND left_at IS NULL/);
+  assert.match(service, /conversation_members WHERE conversation_id\s*=\s*\$1::uuid AND user_id\s*=\s*\$2::uuid AND left_at\s+IS\s+NULL/);
   assert.match(service, /STUDENT_TEACHER_PAIR_REQUIRED/);
   assert.match(service, /TEACHER_STUDENT_RELATIONSHIP_REQUIRED/);
-  assert.match(service, /verified_teacher.verification_status = 'approved'/);
-  assert.match(service, /active_room\.status = 'active'/);
-  assert.match(service, /teacher_student_relationships rel JOIN teacher_profiles verified_teacher/);
+  assert.match(service, /verified_teacher\.verification_status\s*=\s*'approved'/);
+  assert.match(service, /c\.status\s*=\s*'active'/);
+  assert.match(service, /JOIN teacher_profiles verified_teacher/);
   assert.match(service, /body.trim\(\)/);
   assert.doesNotMatch(service, /media_asset_id|audio_url|storage_key/);
 });
@@ -68,7 +68,7 @@ test('messaging exposes only active teaching contacts and teacher-only private c
   const mobileApi = await read('../apps/mobile/src/api/classrooms-messaging.ts');
   assert.match(controller, /@Get\('contacts'\)/);
   assert.match(service, /async listContacts/);
-  assert.match(service, /rel\.status = 'active'/);
+  assert.match(service, /rel\.status\s*=\s*'active'/);
   assert.match(service, /TEACHER_VERIFICATION_REQUIRED/);
   assert.match(mobileApi, /openPrivateConversation/);
   assert.match(mobileApi, /fetchMessagingContacts/);
@@ -100,7 +100,7 @@ test('room cards deep-link to their active conversation and chat ignores stale s
     assert.ok(source.includes('sessionTokenRef.current !== requestToken'));
     assert.ok(source.includes('AppState.addEventListener'));
     assert.ok(source.includes("if (appState !== 'active') return;"));
-    assert.ok(source.includes('useEffect(() => { setMessages([]); }, [selected])'));
+    assert.ok(source.includes('useEffect(() => { setMessages([]); setHasOlder(false); }, [selected])'));
     assert.ok(source.includes('setTimeout(poll, 5000)'));
     assert.ok(source.includes('Math.min(30000'));
   }

@@ -107,11 +107,17 @@ test('internal preview APK cannot be built as a production bundle', () => {
   );
 });
 
-test('GitHub internal preview APK is restricted to the native integration branch', () => {
+test('GitHub internal preview APK is restricted to explicitly approved branches', () => {
   assert.throws(
     () => validateInternalPreviewEnvironment(previewEnvironment({ GITHUB_REF: 'refs/heads/main' })),
     /only be built from approved native integration branches/,
   );
+  const currentFeaturePreview = validateInternalPreviewEnvironment(previewEnvironment({
+    GITHUB_REF: 'refs/heads/feat/memorization-messaging-quran-hardening',
+  }));
+  assert.equal(currentFeaturePreview.designPreviewEnabled, true);
+  const workflow = read('.github/workflows/quality.yml');
+  assert.ok(workflow.includes('refs/heads/feat/memorization-messaging-quran-hardening'));
 });
 
 test('Gradle embeds Metro only for the explicit internal APK build', () => {

@@ -2,7 +2,7 @@ import { PlatformApiError } from './platform-account';
 import { MOBILE_RUNTIME_CONFIG } from '../config/runtime-config';
 
 export type TalentReviewStatus = 'draft' | 'submitted' | 'assigned' | 'needs_resubmission' | 'technically_approved' | 'technically_rejected' | 'publication_pending' | 'published' | 'withdrawn';
-export type TalentReviewRequest = { id: string; status: TalentReviewStatus; submittedAt: string | null; assignedAt?: string | null; version: number; ageBand?: string | null; createdAt: string; updatedAt?: string; assignedTeacherName?: string | null; assignedTeacherId?: string | null; assessment?: { scores: { accuracy: number; clarity: number; performance: number; etiquette: number }; gates: { makharij: 'pass' | 'fail'; tajweed: 'pass' | 'fail' }; feedback: string; decision: 'technically_approved' | 'needs_resubmission' | 'technically_rejected'; createdAt: string } | null };
+export type TalentReviewRequest = { id: string; status: TalentReviewStatus; submittedAt: string | null; assignedAt?: string | null; version: number; ageBand?: string | null; createdAt: string; updatedAt?: string; assignedTeacherName?: string | null; assignedTeacherId?: string | null; audioAssetId?: string | null; assessment?: { scores: { accuracy: number; clarity: number; performance: number; etiquette: number }; gates: { makharij: 'pass' | 'fail'; tajweed: 'pass' | 'fail' }; feedback: string; decision: 'technically_approved' | 'needs_resubmission' | 'technically_rejected'; createdAt: string } | null };
 export type TalentReviewAssessmentInput = {
   scores: { accuracy: number; clarity: number; performance: number; etiquette: number };
   gates: { makharij: 'pass' | 'fail'; tajweed: 'pass' | 'fail' };
@@ -75,7 +75,7 @@ function parseRequest(value: unknown): TalentReviewRequest {
       createdAt: typeof value.createdAt === 'string' ? value.createdAt : '',
     };
   } else assessment = null;
-  return { id: item.id, status: item.status as TalentReviewStatus, submittedAt: typeof item.submittedAt === 'string' ? item.submittedAt : null, assignedAt: typeof item.assignedAt === 'string' ? item.assignedAt : null, version: item.version, ageBand: typeof item.ageBand === 'string' ? item.ageBand : null, createdAt: item.createdAt, updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : undefined, assignedTeacherName: typeof item.assignedTeacherName === 'string' ? item.assignedTeacherName : null, assignedTeacherId: typeof item.assignedTeacherId === 'string' ? item.assignedTeacherId : null, assessment };
+  return { id: item.id, status: item.status as TalentReviewStatus, submittedAt: typeof item.submittedAt === 'string' ? item.submittedAt : null, assignedAt: typeof item.assignedAt === 'string' ? item.assignedAt : null, version: item.version, ageBand: typeof item.ageBand === 'string' ? item.ageBand : null, createdAt: item.createdAt, updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : undefined, assignedTeacherName: typeof item.assignedTeacherName === 'string' ? item.assignedTeacherName : null, assignedTeacherId: typeof item.assignedTeacherId === 'string' ? item.assignedTeacherId : null, audioAssetId: typeof item.audioAssetId === 'string' ? item.audioAssetId : null, assessment };
 }
 export async function fetchMyTalentReviews(token: string): Promise<TalentReviewRequest[]> {
   const data = await request<{ requests: unknown[] }>('/talent-reviews/me', token);
