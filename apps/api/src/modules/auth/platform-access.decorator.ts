@@ -6,7 +6,8 @@ export const PLATFORM_ACCESS_KEY = 'platformAccessPolicy';
 export type PlatformAccessPolicy =
   | { mode: 'identity' }
   | { mode: 'roles'; roles: readonly PlatformRole[] }
-  | { mode: 'student_talent_review_request' };
+  | { mode: 'student_talent_review_request' }
+  | { mode: 'recitation_audio_access' };
 
 /**
  * Allows a verified Supabase identity to reach account setup/readiness routes.
@@ -46,3 +47,12 @@ export const AllowStudentTalentReviewRequest = () =>
     PLATFORM_ACCESS_KEY,
     { mode: 'student_talent_review_request' } satisfies PlatformAccessPolicy,
   );
+
+/**
+ * Grants active students access to their own private recitation media without
+ * making guardian approval a prerequisite for audio submission. Teachers must
+ * still be active and verified; object-level ownership/assignment is enforced
+ * by the audio service on every operation.
+ */
+export const AllowRecitationAudioAccess = () =>
+  SetMetadata(PLATFORM_ACCESS_KEY, { mode: 'recitation_audio_access' } satisfies PlatformAccessPolicy);
