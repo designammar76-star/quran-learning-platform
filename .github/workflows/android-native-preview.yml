@@ -1,0 +1,92 @@
+name: Hifzroom source quality gates
+
+on:
+  push:
+    branches:
+      - architecture/no-expo-react-native-cli
+      - integration/native-app-account-flow
+      - fix/stability-runtime-icons-release
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "infra/**"
+      - "scripts/**"
+      - "tests/**"
+      - "docs/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".nvmrc"
+      - ".github/workflows/android-native-preview.yml"
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hifzroom-source-quality-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  source-quality:
+    name: Source, security, type, and regression gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: quran_test
+          POSTGRES_USER: quran
+          POSTGRES_PASSWORD: quran_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U quran -d quran_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://quran:quran_test_password@127.0.0.1:5432/quran_test
+      ACCOUNT_ONBOARDING_ENABLED: "true"
+      RUN_DATABASE_INTEGRATION_TESTS: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+          package-manager-cache: false
+      - name: Synchronize npm lockfile for workspace changes
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore(deps): synchronize npm lockfile"
+            git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          fi
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Apply PostgreSQL migrations
+        run: npm run db:migrate
+      - name: Run source, security, type, and regression checks
+        run: |
+          npm run check
+          npm test
+          npm run build
+      - name: Verify native Metro JavaScript bundle
+        run: npm run build:mobile:bundle
+      - name: Record source gate summary
+        if: always()
+        run: |
+          {
+            echo "## Hifzroom source quality gates"
+            echo "APK build is deliberately excluded from this workflow."
+            echo "Android packaging will be enabled only after auth, API, database, and UI integration gates are green."
+          } >> "$GITHUB_STEP_SUMMARY"

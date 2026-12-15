@@ -1,0 +1,23 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+apps/api/.env
+*.log
+.DS_Store
+artifacts/
+*.tsbuildinfo
+npm-debug.log*
+
+# Native Android build outputs; keep the Android project itself under source control.
+apps/mobile/android/.gradle/
+apps/mobile/android/.idea/
+apps/mobile/android/local.properties
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/mobile/android/.cxx/
+apps/mobile/android/app/.cxx/
+apps/mobile/android/app/debug.keystore

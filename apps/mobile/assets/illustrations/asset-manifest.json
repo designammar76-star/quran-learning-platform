@@ -1,0 +1,18 @@
+{
+  "name": "Hifzroom student home illustrations",
+  "version": "1.0.0",
+  "assets": [
+    {
+      "file": "student/home/student-journey-landscape.jpg",
+      "source": "source-originals/student-journey-landscape.png",
+      "format": "JPEG",
+      "dimensions_px": [
+        1440,
+        810
+      ],
+      "bytes": 399888,
+      "sha256": "4d9acbf0e26ff5373468ea1c4a21a14e128e1fa7c98600d1d1ae520f31289a74",
+      "usage": "Full-bleed background illustration for the student memorization journey card. Overlay interactive journey markers and text in React Native; do not bake UI text into the artwork."
+    }
+  ]
+}
