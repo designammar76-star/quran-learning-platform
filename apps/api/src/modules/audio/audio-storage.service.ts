@@ -1,6 +1,9 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseService } from '../../database/database.service';
 import type { DatabaseTransaction } from '../../database/database.service';
 
@@ -239,33 +242,38 @@ export class AudioStorageService {
     if (!response.ok) throw new ServiceUnavailableException({code:'AUDIO_STORAGE_READ_FAILED',message:'The uploaded recording could not be read for validation.'});
     const bytes = Buffer.from(await response.arrayBuffer());
     if (bytes.byteLength > this.maxBytes) return null;
-    const args = ['-v','error','-show_entries','format=duration:stream=codec_type,codec_name','-of','json','pipe:0'];
-    const result = await new Promise<{code:number|null;stdout:string}>((resolve,reject)=>{
-      const child = spawn(process.env.AUDIO_FFPROBE_PATH?.trim() || 'ffprobe',args,{stdio:['pipe','pipe','pipe']});
-      const stdout: Buffer[] = [];
-      const timer = setTimeout(()=>child.kill('SIGKILL'),10000);
-      child.stdout.on('data',(chunk:Buffer)=>stdout.push(chunk));
-      child.stdin.on('error',()=>undefined);
-      child.on('error',(error)=>{clearTimeout(timer);reject(error);});
-      child.on('close',(code)=>{clearTimeout(timer);resolve({code,stdout:Buffer.concat(stdout).toString('utf8')});});
-      child.stdin.end(bytes);
-    }).catch(()=>{
-      throw new ServiceUnavailableException({code:'AUDIO_VALIDATOR_UNAVAILABLE',message:'The server audio validator is not installed or available.'});
-    });
-    if (result.code !== 0) return null;
-    let parsed: {format?:{duration?:string};streams?:{codec_type?:string;codec_name?:string}[]};
-    try { parsed=JSON.parse(result.stdout) as typeof parsed; } catch { return null; }
-    const streams = parsed.streams ?? [];
-    const audio = streams.filter(stream=>stream.codec_type==='audio');
-    if (audio.length !== 1 || streams.some(stream=>stream.codec_type!=='audio')) return null;
-    const allowedCodecs: Record<AudioMime,string[]> = {
-      'audio/mpeg':['mp3'],'audio/mp4':['aac','alac'],'audio/wav':['pcm_s16le','pcm_s24le','pcm_s32le','pcm_f32le','pcm_f64le'],
-      'audio/webm':['opus','vorbis'],'audio/aac':['aac'],
-    };
-    if (!allowedCodecs[mime].includes(audio[0].codec_name ?? '')) return null;
-    const duration = Number(parsed.format?.duration);
-    if (!Number.isFinite(duration) || duration < 0.5 || duration > this.maxDurationSeconds) return null;
-    return Math.round(duration*100)/100;
+    const directory = await mkdtemp(join(tmpdir(),'hifzroom-audio-'));
+    const inputPath = join(directory,randomUUID()+'.'+MIME_EXT[mime]);
+    try {
+      await writeFile(inputPath,bytes,{mode:0o600});
+      const args = ['-v','error','-show_entries','format=duration:stream=codec_type,codec_name','-of','json',inputPath];
+      const result = await new Promise<{code:number|null;stdout:string}>((resolve,reject)=>{
+        const child = spawn(process.env.AUDIO_FFPROBE_PATH?.trim() || 'ffprobe',args,{stdio:['ignore','pipe','pipe']});
+        const stdout: Buffer[] = [];
+        const timer = setTimeout(()=>child.kill('SIGKILL'),10000);
+        child.stdout.on('data',(chunk:Buffer)=>stdout.push(chunk));
+        child.on('error',(error)=>{clearTimeout(timer);reject(error);});
+        child.on('close',(code)=>{clearTimeout(timer);resolve({code,stdout:Buffer.concat(stdout).toString('utf8')});});
+      }).catch(()=>{
+        throw new ServiceUnavailableException({code:'AUDIO_VALIDATOR_UNAVAILABLE',message:'The server audio validator is not installed or available.'});
+      });
+      if (result.code !== 0) return null;
+      let parsed: {format?:{duration?:string};streams?:{codec_type?:string;codec_name?:string}[]};
+      try { parsed=JSON.parse(result.stdout) as typeof parsed; } catch { return null; }
+      const streams = parsed.streams ?? [];
+      const audio = streams.filter(stream=>stream.codec_type==='audio');
+      if (audio.length !== 1 || streams.some(stream=>stream.codec_type!=='audio')) return null;
+      const allowedCodecs: Record<AudioMime,string[]> = {
+        'audio/mpeg':['mp3'],'audio/mp4':['aac','alac'],'audio/wav':['pcm_s16le','pcm_s24le','pcm_s32le','pcm_f32le','pcm_f64le'],
+        'audio/webm':['opus','vorbis'],'audio/aac':['aac'],
+      };
+      if (!allowedCodecs[mime].includes(audio[0].codec_name ?? '')) return null;
+      const duration = Number(parsed.format?.duration);
+      if (!Number.isFinite(duration) || duration < 0.5 || duration > this.maxDurationSeconds) return null;
+      return Math.round(duration*100)/100;
+    } finally {
+      await rm(directory,{recursive:true,force:true}).catch(()=>undefined);
+    }
   }
 
   private validAudioSignature(mime: string, b: Uint8Array) {
