@@ -5,6 +5,7 @@ export type JourneyStage = {
   stageNumber: number; surahNumber: number; surahName: string; verseCount: number;
   status: 'locked' | 'available' | 'in_progress' | 'submitted' | 'needs_revision' | 'passed_pending_approval' | 'completed';
   updatedAt: string | null;
+  latestAttempt?: { status: 'submitted' | 'passed' | 'needs_revision' | 'rejected'; submittedAt: string; feedback: string | null } | null;
 };
 export type StudentJourney = { stages: JourneyStage[]; completedCount: number; activeStageNumber: number | null };
 function apiUrl(path: string): string {
@@ -40,4 +41,17 @@ export async function fetchStudentJourney(token: string): Promise<StudentJourney
 }
 export async function startJourneyStage(token: string, stageNumber: number): Promise<JourneyStage> {
   return request<JourneyStage>('/journey/stages/' + stageNumber + '/start', token, 'POST');
+}
+
+function createIdempotencyKey(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+    const random = Math.floor(Math.random() * 16);
+    return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
+}
+export async function submitMemorizationAttempt(token: string, stageNumber: number, idempotencyKey?: string) {
+  const key = idempotencyKey ?? createIdempotencyKey();
+  return request<{ id: string; status: 'submitted'; version: number; submittedAt: string; reviewMode: 'live' }>(
+    '/journey/stages/' + stageNumber + '/attempts', token, 'POST', { idempotencyKey: key },
+  );
 }
