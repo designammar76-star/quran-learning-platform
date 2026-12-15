@@ -53,12 +53,11 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       minio:
-        image: quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
+        image: adobe/s3mock:5.1.0
         env:
-          MINIO_ROOT_USER: minioadmin
-          MINIO_ROOT_PASSWORD: minioadmin
+          COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: hifzroom-audio-test
         ports:
-          - 9000:9000
+          - 9090:9090
 
     env:
       NODE_ENV: test
@@ -67,7 +66,7 @@ jobs:
       RUN_DATABASE_INTEGRATION_TESTS: "true"
       RUN_AUDIO_STORAGE_INTEGRATION_TESTS: "true"
       AUDIO_UPLOADS_ENABLED: "true"
-      AUDIO_STORAGE_ENDPOINT: http://127.0.0.1:9000
+      AUDIO_STORAGE_ENDPOINT: http://127.0.0.1:9090
       AUDIO_STORAGE_REGION: us-east-1
       AUDIO_STORAGE_BUCKET: hifzroom-audio-test
       AUDIO_STORAGE_ACCESS_KEY_ID: minioadmin
@@ -102,20 +101,17 @@ jobs:
       - name: Install audio validation tooling
         run: |
           sudo apt-get update
-          sudo apt-get install --yes ffmpeg awscli
+          sudo apt-get install --yes ffmpeg
           ffprobe -version
-          aws --version
 
-      - name: Wait for MinIO and create private test bucket
+      - name: Wait for S3Mock private test bucket
         run: |
           set -euo pipefail
           for attempt in $(seq 1 30); do
-            if curl --fail --silent "$AUDIO_STORAGE_ENDPOINT/minio/health/live" >/dev/null; then break; fi
+            if curl --fail --silent "$AUDIO_STORAGE_ENDPOINT/favicon.ico" >/dev/null; then break; fi
             sleep 2
           done
-          curl --fail --silent "$AUDIO_STORAGE_ENDPOINT/minio/health/live" >/dev/null
-          aws --endpoint-url "$AUDIO_STORAGE_ENDPOINT" s3api create-bucket --bucket "$AUDIO_STORAGE_BUCKET"
-
+          curl --fail --silent "$AUDIO_STORAGE_ENDPOINT/favicon.ico" >/dev/null
       - name: Verify native runtime singleton resolution
         run: node scripts/mobile/verify-native-runtime.mjs
 
