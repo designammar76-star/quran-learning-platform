@@ -80,9 +80,47 @@ export async function openPrivateConversation(token: string, otherUserId: string
 export async function fetchConversations(token: string): Promise<Conversation[]> {
   return (await request<{ conversations: Conversation[] }>('/messaging/conversations', token)).conversations;
 }
+
+type ChatMessagePage = { messages: ChatMessage[]; nextCursor: string | null; hasMore: boolean };
+let activeMessagingToken: string | null = null;
+const messagePages = new Map<string, { cursor: string | null; messages: ChatMessage[] }>();
+const pendingMessageKeys = new Map<string, string>();
+function prepareMessagingSession(token: string) {
+  if (activeMessagingToken !== token) {
+    activeMessagingToken = token;
+    messagePages.clear();
+    pendingMessageKeys.clear();
+  }
+}
+function createIdempotencyKey(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, char => {
+    const random = Math.floor(Math.random() * 16);
+    return (char === 'x' ? random : (random & 0x3) | 0x8).toString(16);
+  });
+}
+async function fetchChatMessagePage(token: string, conversationId: string, after?: string): Promise<ChatMessagePage> {
+  const query = after ? '?limit=50&after=' + encodeURIComponent(after) : '?limit=50';
+  return request<ChatMessagePage>('/messaging/conversations/' + encodeURIComponent(conversationId) + '/messages' + query, token);
+}
 export async function fetchChatMessages(token: string, conversationId: string): Promise<ChatMessage[]> {
-  return (await request<{ messages: ChatMessage[] }>('/messaging/conversations/' + encodeURIComponent(conversationId) + '/messages', token)).messages;
+  prepareMessagingSession(token);
+  const cached = messagePages.get(conversationId);
+  const page = await fetchChatMessagePage(token, conversationId, cached?.cursor ?? undefined);
+  const merged = new Map<string, ChatMessage>();
+  for (const item of cached?.messages ?? []) merged.set(item.id, item);
+  for (const item of page.messages) merged.set(item.id, item);
+  const messages = Array.from(merged.values()).sort((a,b) => {
+    const dateOrder = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+    return dateOrder || a.id.localeCompare(b.id);
+  }).slice(-200);
+  messagePages.set(conversationId, { cursor: page.nextCursor ?? cached?.cursor ?? null, messages });
+  return messages;
 }
 export async function sendChatMessage(token: string, conversationId: string, body: string): Promise<void> {
-  await request('/messaging/conversations/' + encodeURIComponent(conversationId) + '/messages', token, 'POST', { body });
+  prepareMessagingSession(token);
+  const key = conversationId + '\\u0000' + body;
+  const idempotencyKey = pendingMessageKeys.get(key) ?? createIdempotencyKey();
+  pendingMessageKeys.set(key, idempotencyKey);
+  await request('/messaging/conversations/' + encodeURIComponent(conversationId) + '/messages', token, 'POST', { body, idempotencyKey });
+  pendingMessageKeys.delete(key);
 }
