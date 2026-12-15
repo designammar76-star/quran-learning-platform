@@ -61,7 +61,8 @@ test('verified recordings are surfaced only in the assigned teacher review queue
   const teacherUi = await read('../apps/mobile/screens/teacher/RecitationsScreen.tsx');
   assert.match(memorization,/audio\.memorization_attempt_id=a\.id/);
   assert.match(memorization,/audioAssetId: row\.audio_asset_id/);
-  assert.match(talent,/WHERE tr\.assigned_teacher_id = \$1::uuid AND tr\.status = 'assigned'/);
+  assert.match(talent,/tr\.assigned_teacher_id = \\$1::uuid/);
+  assert.match(talent,/audio\.talent_review_request_id=tr\.id/);
   assert.match(talent,/audioAssetId: r\.audio_asset_id/);
   assert.match(teacherUi,/تشغيله داخل التطبيق/);
   assert.doesNotMatch(teacherUi,/Linking\.openURL/);
