@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { TeacherTabParamList } from '../../navigation/types';
@@ -8,7 +8,7 @@ import { PreviewCard, PreviewEmptyState, WorkspacePage, PreviewPill, PreviewSect
 import { useAuth } from '../../src/auth/auth-provider';
 import { fetchAssignedTalentReviews, submitTalentReviewAssessment } from '../../src/api/talent-reviews';
 import type { TalentReviewRequest } from '../../src/api/talent-reviews';
-import { createRecitationPlaybackUrl, fetchTeacherMemorizationAttempts, reviewTeacherMemorizationAttempt } from '../../src/api/quran-journey';
+import { fetchTeacherMemorizationAttempts, reviewTeacherMemorizationAttempt } from '../../src/api/quran-journey';
 import type { TeacherMemorizationAttempt } from '../../src/api/quran-journey';
 
 type Criterion = 'accuracy' | 'clarity' | 'performance' | 'etiquette';
@@ -41,7 +41,6 @@ export default function TeacherRecitationsScreen() {
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(null);
   const [memorizationFeedback, setMemorizationFeedback] = useState('');
   const [memorizationSaving, setMemorizationSaving] = useState(false);
-  const [openingAudio, setOpeningAudio] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!token) { setRequests([]); setMemorizationAttempts([]); setSelectedAttemptId(null); setLoading(false); return; }
@@ -93,20 +92,6 @@ export default function TeacherRecitationsScreen() {
   };
 
   const selectedAttempt = memorizationAttempts.find(item => item.id === selectedAttemptId) ?? null;
-  const playAudioAsset = async (assetId: string) => {
-    if (!token || !assetId || openingAudio) return;
-    setOpeningAudio(true);
-    try {
-      const result = await createRecitationPlaybackUrl(token,assetId);
-      await Linking.openURL(result.playbackUrl);
-    } catch {
-      Alert.alert('تعذر تشغيل التسجيل','قد يكون التسجيل محذوفًا أو انتهت صلاحيته أو لم يعد مسندًا إلى حسابك.');
-    } finally { setOpeningAudio(false); }
-  };
-  const playAttemptAudio = async () => {
-    if (selectedAttempt?.audioAssetId) await playAudioAsset(selectedAttempt.audioAssetId);
-  };
-
   const saveMemorizationDecision = async (decision: 'passed' | 'needs_revision' | 'rejected') => {
     if (!token || !selectedAttempt || memorizationSaving) return;
     if (!memorizationFeedback.trim()) { Alert.alert('ملاحظات المعلم مطلوبة', 'اكتب ملاحظات واضحة قبل حفظ القرار.'); return; }
