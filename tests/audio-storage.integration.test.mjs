@@ -15,19 +15,19 @@ function verifyPresignedSigV4(rawUrl,method,requiredHeaders,secret) {
     .sort(([a],[b])=>a.localeCompare(b))
     .map(([key,value])=>encodeURIComponent(key)+'='+encodeURIComponent(value).replace(/[!'()*]/g,char=>'%'+char.charCodeAt(0).toString(16).toUpperCase()))
     .join('&');
-  const headers={host:url.host,...Object.fromEntries(Object.entries(requiredHeaders).map(([key,value])=>[key.toLowerCase(),String(value).trim().replace(/\\s+/g,' ')]))};
+  const headers={host:url.host,...Object.fromEntries(Object.entries(requiredHeaders).map(([key,value])=>[key.toLowerCase(),String(value).trim().replace(/\s+/g,' ')]))};
   const names=Object.keys(headers).sort();
   const signedHeaders=names.join(';');
   assert.equal(url.searchParams.get('X-Amz-SignedHeaders'),signedHeaders);
-  const canonicalHeaders=names.map(name=>name+':'+headers[name]+'\\n').join('');
-  const canonicalRequest=[method,url.pathname,query,canonicalHeaders,signedHeaders,'UNSIGNED-PAYLOAD'].join('\\n');
+  const canonicalHeaders=names.map(name=>name+':'+headers[name]+'\n').join('');
+  const canonicalRequest=[method,url.pathname,query,canonicalHeaders,signedHeaders,'UNSIGNED-PAYLOAD'].join('\n');
   const date=url.searchParams.get('X-Amz-Date');
   const [accessKey,dateStamp,region,service,terminal]=url.searchParams.get('X-Amz-Credential').split('/');
   assert.ok(accessKey);
   assert.equal(service,'s3');
   assert.equal(terminal,'aws4_request');
   const scope=[dateStamp,region,service,terminal].join('/');
-  const stringToSign=['AWS4-HMAC-SHA256',date,scope,createHash('sha256').update(canonicalRequest).digest('hex')].join('\\n');
+  const stringToSign=['AWS4-HMAC-SHA256',date,scope,createHash('sha256').update(canonicalRequest).digest('hex')].join('\n');
   const sign=(key,value)=>createHmac('sha256',key).update(value).digest();
   const kDate=sign('AWS4'+secret,dateStamp);
   const kRegion=sign(kDate,region);
