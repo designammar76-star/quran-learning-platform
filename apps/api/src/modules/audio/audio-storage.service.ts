@@ -227,10 +227,8 @@ export class AudioStorageService {
     const result = await new Promise<{code:number|null;stdout:string}>((resolve,reject)=>{
       const child = spawn(process.env.AUDIO_FFPROBE_PATH?.trim() || 'ffprobe',args,{stdio:['pipe','pipe','pipe']});
       const stdout: Buffer[] = [];
-      let stderr = '';
       const timer = setTimeout(()=>child.kill('SIGKILL'),10000);
       child.stdout.on('data',(chunk:Buffer)=>stdout.push(chunk));
-      child.stderr.on('data',(chunk:Buffer)=>{stderr=(stderr+chunk.toString()).slice(-2000);});
       child.stdin.on('error',()=>undefined);
       child.on('error',(error)=>{clearTimeout(timer);reject(error);});
       child.on('close',(code)=>{clearTimeout(timer);resolve({code,stdout:Buffer.concat(stdout).toString('utf8')});});
