@@ -9,7 +9,7 @@ type AudioMime = 'audio/mpeg' | 'audio/mp4' | 'audio/wav' | 'audio/webm' | 'audi
 interface Actor { id: string; role: 'student' | 'teacher'; status: string }
 interface AudioAsset {
   id: string; student_id: string; assigned_teacher_id: string | null; purpose: AudioPurpose;
-  object_key: string; mime_type: AudioMime; size_bytes: number; status: string;
+  object_key: string; mime_type: AudioMime; size_bytes: number | string; status: string;
   progress_id: string | null; memorization_attempt_id: string | null; talent_review_request_id: string | null;
   upload_expires_at: Date; retention_expires_at: Date; duration_seconds?: number | null;
 }
@@ -125,6 +125,11 @@ export class AudioStorageService {
     }
     return this.database.transaction(async tx => {
       const student = await this.actor(tx,subject,'student');
+      const pendingUploads = await tx.query<{count:string}>(
+        "SELECT COUNT(*)::text AS count FROM recitation_audio_assets WHERE student_id=$1::uuid AND status='upload_pending' AND upload_expires_at>now()",
+        [student.id],
+      );
+      if (Number(pendingUploads[0]?.count ?? 0) >= 3) throw new ConflictException({code:'AUDIO_UPLOAD_LIMIT_REACHED',message:'Finish or wait for an existing upload before requesting another.'});
       let progressId: string | null = null;
       let teacherId: string | null = null;
       let talentRequestId: string | null = null;
@@ -165,7 +170,7 @@ export class AudioStorageService {
         'content-type':input.mimeType,
         'x-amz-meta-recording-id':id,
       });
-      return { id, uploadUrl:signed.url, method:'PUT' as const, requiredHeaders:signed.headers, expiresAt, maxBytes:this.maxBytes };
+      return { id, uploadUrl:signed.url, method:'PUT' as const, requiredHeaders:signed.headers, expiresAt, sizeBytes:input.sizeBytes, maxBytes:this.maxBytes };
     });
   }
 
@@ -189,7 +194,7 @@ export class AudioStorageService {
       const length = Number(response.headers.get('content-length'));
       const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
       const recordingId = response.headers.get('x-amz-meta-recording-id');
-      if (!response.ok || length !== asset.size_bytes || contentType !== asset.mime_type || recordingId !== asset.id || length > this.maxBytes) {
+      if (!response.ok || length !== Number(asset.size_bytes) || contentType !== asset.mime_type || recordingId !== asset.id || length > this.maxBytes) {
         await this.audit(tx,asset.id,student.id,'upload_rejected',{reason:'metadata_mismatch'});
         return { rejected:true as const, objectKey:asset.object_key, code:'AUDIO_UPLOAD_VALIDATION_FAILED' as const };
       }
@@ -325,7 +330,7 @@ export class AudioStorageService {
       const lock = await tx.query<{ acquired:boolean }>("SELECT pg_try_advisory_xact_lock(hashtext('hifzroom:recitation-audio-retention')) AS acquired");
       if (!lock[0]?.acquired) return { deleted:0, skipped:true as const };
       const expired = await tx.query<AudioAsset>(
-        "SELECT * FROM recitation_audio_assets WHERE status='deletion_pending' OR (status IN ('ready','rejected','upload_pending') AND retention_expires_at<=now()) ORDER BY retention_expires_at ASC LIMIT $1",
+        "SELECT * FROM recitation_audio_assets WHERE status='deletion_pending' OR (status='upload_pending' AND (upload_expires_at<=now() OR retention_expires_at<=now())) OR (status IN ('ready','rejected') AND retention_expires_at<=now()) ORDER BY retention_expires_at ASC LIMIT $1",
         [limit],
       );
       let deleted = 0;
