@@ -139,7 +139,7 @@ export class AudioStorageService {
           "SELECT id::text AS id,assigned_teacher_id::text AS assigned_teacher_id FROM talent_review_requests WHERE id=$1::uuid AND student_id=$2::uuid AND status IN ('draft','needs_resubmission','assigned') FOR UPDATE",
           [input.talentReviewRequestId,student.id],
         );
-        if (!request[0]) throw NotFoundException({ code:'TALENT_REVIEW_REQUEST_NOT_FOUND', message:'The talent review request is not available.' });
+        if (!request[0]) throw new NotFoundException({ code:'TALENT_REVIEW_REQUEST_NOT_FOUND', message:'The talent review request is not available.' });
         talentRequestId = request[0].id;
         teacherId = request[0].assigned_teacher_id;
       }
@@ -170,7 +170,7 @@ export class AudioStorageService {
   }
 
   async completeUpload(subject: string, assetId: string) {
-    return this.database.transaction(async tx => {
+    const result = await this.database.transaction(async tx => {
       const student = await this.actor(tx,subject,'student');
       const rows = await tx.query<AudioAsset>('SELECT * FROM recitation_audio_assets WHERE id=$1::uuid AND student_id=$2::uuid FOR UPDATE',[assetId,student.id]);
       const asset = rows[0];
@@ -182,24 +182,26 @@ export class AudioStorageService {
       const contentType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
       const recordingId = response.headers.get('x-amz-meta-recording-id');
       if (!response.ok || length !== asset.size_bytes || contentType !== asset.mime_type || recordingId !== asset.id || length > this.maxBytes) {
-        await this.deleteObject(asset.object_key);
-        await tx.query("UPDATE recitation_audio_assets SET status='rejected',updated_at=now() WHERE id=$1::uuid",[asset.id]);
         await this.audit(tx,asset.id,student.id,'upload_rejected',{reason:'metadata_mismatch'});
-        throw new BadRequestException({ code:'AUDIO_UPLOAD_VALIDATION_FAILED', message:'The uploaded audio did not pass server validation.' });
+        return { rejected:true as const, objectKey:asset.object_key, code:'AUDIO_UPLOAD_VALIDATION_FAILED' as const };
       }
       const range = this.presign('GET',asset.object_key,60);
       const sample = await fetch(range.url,{headers:{Range:'bytes=0-31'},signal:AbortSignal.timeout(8000),redirect:'error'});
       const bytes = new Uint8Array(await sample.arrayBuffer());
       if (!sample.ok || !this.validAudioSignature(asset.mime_type,bytes)) {
-        await this.deleteObject(asset.object_key);
-        await tx.query("UPDATE recitation_audio_assets SET status='rejected',updated_at=now() WHERE id=$1::uuid",[asset.id]);
         await this.audit(tx,asset.id,student.id,'upload_rejected',{reason:'invalid_file_signature'});
-        throw new BadRequestException({ code:'AUDIO_SIGNATURE_INVALID', message:'The uploaded file is not a supported audio format.' });
+        return { rejected:true as const, objectKey:asset.object_key, code:'AUDIO_SIGNATURE_INVALID' as const };
       }
       await tx.query("UPDATE recitation_audio_assets SET status='ready',uploaded_at=now(),verified_at=now(),updated_at=now() WHERE id=$1::uuid AND status='upload_pending'",[asset.id]);
       await this.audit(tx,asset.id,student.id,'upload_verified',{bytes:length});
-      return { id:asset.id,status:'ready' as const,verifiedAt:new Date().toISOString() };
+      return { rejected:false as const, id:asset.id, status:'ready' as const, verifiedAt:new Date().toISOString() };
     });
+    if (result.rejected) {
+      await this.deleteObject(result.objectKey);
+      await this.database.query("UPDATE recitation_audio_assets SET status='rejected',updated_at=now() WHERE id=$1::uuid AND status='upload_pending'",[assetId]);
+      throw new BadRequestException({ code:result.code, message:'The uploaded audio did not pass server validation.' });
+    }
+    return result;
   }
 
   private validAudioSignature(mime: string, b: Uint8Array) {
@@ -247,28 +249,34 @@ export class AudioStorageService {
   }
 
   async deleteOwnRecording(subject: string, assetId: string) {
-    return this.database.transaction(async tx => {
+    const asset = await this.database.transaction(async tx => {
       const student = await this.actor(tx,subject,'student');
       const rows = await tx.query<AudioAsset>('SELECT * FROM recitation_audio_assets WHERE id=$1::uuid AND student_id=$2::uuid FOR UPDATE',[assetId,student.id]);
-      const asset = rows[0];
-      if (!asset) throw new NotFoundException({code:'AUDIO_ASSET_NOT_FOUND',message:'The audio recording was not found.'});
-      if (asset.status === 'deleted') return {id:asset.id,status:'deleted' as const};
-      await this.deleteObject(asset.object_key);
-      await tx.query("UPDATE recitation_audio_assets SET status='deleted',deleted_at=now(),updated_at=now() WHERE id=$1::uuid",[asset.id]);
-      await this.audit(tx,asset.id,student.id,'deleted_by_owner');
-      return {id:asset.id,status:'deleted' as const};
+      const current = rows[0];
+      if (!current) throw new NotFoundException({code:'AUDIO_ASSET_NOT_FOUND',message:'The audio recording was not found.'});
+      if (current.status === 'deleted') return null;
+      await tx.query("UPDATE recitation_audio_assets SET status='deletion_pending',updated_at=now() WHERE id=$1::uuid",[current.id]);
+      await this.audit(tx,current.id,student.id,'deletion_requested');
+      return current;
     });
+    if (!asset) return {id:assetId,status:'deleted' as const};
+    await this.deleteObject(asset.object_key);
+    await this.database.transaction(async tx => {
+      await tx.query("UPDATE recitation_audio_assets SET status='deleted',deleted_at=now(),updated_at=now() WHERE id=$1::uuid AND status='deletion_pending'",[asset.id]);
+      await this.audit(tx,asset.id,asset.student_id,'deleted_by_owner');
+    });
+    return {id:asset.id,status:'deleted' as const};
   }
 
   async purgeExpired(limit = 100) {
     this.configuration();
     if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new BadRequestException('Invalid purge batch size.');
-    const expired = await this.database.query<AudioAsset>("SELECT * FROM recitation_audio_assets WHERE status IN ('ready','rejected','upload_pending') AND retention_expires_at<=now() ORDER BY retention_expires_at ASC LIMIT $1",[limit]);
+    const expired = await this.database.query<AudioAsset>("SELECT * FROM recitation_audio_assets WHERE status='deletion_pending' OR (status IN ('ready','rejected','upload_pending') AND retention_expires_at<=now()) ORDER BY retention_expires_at ASC LIMIT $1",[limit]);
     let deleted = 0;
     for (const asset of expired) {
       await this.deleteObject(asset.object_key);
       await this.database.transaction(async tx => {
-        await tx.query("UPDATE recitation_audio_assets SET status='deleted',deleted_at=COALESCE(deleted_at,now()),updated_at=now() WHERE id=$1::uuid AND status IN ('ready','rejected','upload_pending')",[asset.id]);
+        await tx.query("UPDATE recitation_audio_assets SET status='deleted',deleted_at=COALESCE(deleted_at,now()),updated_at=now() WHERE id=$1::uuid AND status IN ('ready','rejected','upload_pending','deletion_pending')",[asset.id]);
         await this.audit(tx,asset.id,null,'retention_purge');
       });
       deleted += 1;
