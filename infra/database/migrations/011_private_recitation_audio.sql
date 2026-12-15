@@ -43,7 +43,7 @@ CREATE INDEX IF NOT EXISTS recitation_audio_teacher_access_idx
 CREATE TABLE IF NOT EXISTS recitation_audio_access_events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   asset_id UUID NOT NULL REFERENCES recitation_audio_assets(id) ON DELETE RESTRICT,
-  actor_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  actor_user_id UUID,
   event_type VARCHAR(40) NOT NULL CHECK (event_type IN (
     'upload_intent_created','upload_verified','upload_rejected',
     'playback_url_issued','deletion_requested','deleted_by_owner','retention_purge'
@@ -59,7 +59,8 @@ CREATE INDEX IF NOT EXISTS recitation_audio_access_actor_idx
 CREATE OR REPLACE FUNCTION prevent_recitation_audio_audit_mutation()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$
 BEGIN
-  RAISE EXCEPTION 'Recitation audio access events are immutable.' USING ERRCODE='42501';
+  IF TG_OP='DELETE' AND current_setting('app.audio_audit_retention_purge',TRUE)='true' THEN RETURN OLD; END IF;
+  RAISE EXCEPTION 'Recitation audio access events are immutable outside the retention worker.' USING ERRCODE='42501';
 END;
 $$;
 DROP TRIGGER IF EXISTS recitation_audio_audit_immutable_trigger ON recitation_audio_access_events;
