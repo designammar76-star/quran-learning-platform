@@ -103,14 +103,14 @@ export class TalentReviewsService {
       await this.resolveAdmin(tx, adminSubject);
       const rows = await tx.query<QueueRow>([
         'SELECT tr.id::text AS id, tr.status, tr.submitted_at, tr.version, tr.created_at, sp.age_band,',
-        '(SELECT audio.id::text FROM recitation_audio_assets audio WHERE audio.talent_review_request_id=tr.id AND audio.status=\'ready\' ORDER BY audio.created_at DESC LIMIT 1) AS audio_asset_id',
+        "(SELECT audio.id::text FROM recitation_audio_assets audio WHERE audio.talent_review_request_id=tr.id AND audio.status='ready' ORDER BY audio.created_at DESC LIMIT 1) AS audio_asset_id",
         'FROM talent_review_requests tr JOIN student_profiles sp ON sp.user_id = tr.student_id',
         "WHERE tr.status = 'submitted' AND tr.assigned_teacher_id IS NULL",
         'ORDER BY tr.submitted_at ASC NULLS LAST, tr.created_at ASC LIMIT $1',
       ].join(' '), [limit]);
       return { requests: rows.map(r => ({
         id: r.id, status: r.status, submittedAt: r.submitted_at,
-        version: r.version, ageBand: r.age_band, createdAt: r.created_at, audioAssetId: r.audio_asset_id ?? null, audioAssetId: r.audio_asset_id ?? null,
+        version: r.version, ageBand: r.age_band, createdAt: r.created_at, audioAssetId: r.audio_asset_id ?? null,
       })) };
     });
   }
@@ -178,7 +178,7 @@ export class TalentReviewsService {
         "WHERE tr.status = 'assigned' AND tr.assigned_teacher_id IS NOT NULL",
         'ORDER BY tr.assigned_at ASC NULLS LAST, tr.created_at ASC LIMIT 100',
       ].join(' '));
-      return { requests: rows.map(r => ({ id: r.id, status: r.status, submittedAt: r.submitted_at, version: r.version, ageBand: r.age_band, createdAt: r.created_at, assignedTeacherName: r.teacher_name, assignedTeacherId: r.assigned_teacher_id })) };
+        version: r.version, ageBand: r.age_band, createdAt: r.created_at, audioAssetId: r.audio_asset_id ?? null,
     });
   }
 
@@ -229,14 +229,14 @@ export class TalentReviewsService {
       const teacher = await this.resolveVerifiedTeacher(tx, subject);
       const rows = await tx.query<QueueRow>([
         'SELECT tr.id::text AS id, tr.status, tr.submitted_at, tr.version, tr.created_at, sp.age_band,',
-        '(SELECT audio.id::text FROM recitation_audio_assets audio WHERE audio.talent_review_request_id=tr.id AND audio.status=\\'ready\\' ORDER BY audio.created_at DESC LIMIT 1) AS audio_asset_id',
+        "(SELECT audio.id::text FROM recitation_audio_assets audio WHERE audio.talent_review_request_id=tr.id AND audio.status='ready' ORDER BY audio.created_at DESC LIMIT 1) AS audio_asset_id",
         'FROM talent_review_requests tr JOIN student_profiles sp ON sp.user_id = tr.student_id',
         'WHERE tr.assigned_teacher_id = $1::uuid AND tr.status = \'assigned\'',
         'ORDER BY tr.assigned_at ASC NULLS LAST, tr.created_at ASC LIMIT 100',
       ].join(' '), [teacher.id]);
       return { requests: rows.map(r => ({
         id: r.id, status: r.status, submittedAt: r.submitted_at,
-        version: r.version, ageBand: r.age_band, createdAt: r.created_at,
+        version: r.version, ageBand: r.age_band, createdAt: r.created_at, audioAssetId: r.audio_asset_id ?? null,
       })) };
     });
   }
