@@ -7,6 +7,7 @@ const require = createRequire(import.meta.url);
 const {
   QURAN_READING_PROGRESS_STORAGE_KEY,
   createReadingProgressRecord,
+  getQuranReadingProgressStorageKey,
   parseReadingProgressRecord,
 } = require('../apps/mobile/utils/quran-reading-progress.js');
 
@@ -73,4 +74,14 @@ test('Quran reader hydrates saved progress before writing and exposes a continue
   assert.match(reader, /AsyncStorage\.setItem\(/);
   assert.match(reader, /متابعة القراءة/);
   assert.match(reader, /onPress=\{continueReading\}/);
+});
+
+
+test('reading progress storage keys are isolated by authenticated account', () => {
+  const first = getQuranReadingProgressStorageKey('student-a');
+  const second = getQuranReadingProgressStorageKey('student-b');
+  assert.ok(first && second);
+  assert.notEqual(first, second);
+  assert.equal(getQuranReadingProgressStorageKey(null), null);
+  assert.equal(getQuranReadingProgressStorageKey('  '), null);
 });

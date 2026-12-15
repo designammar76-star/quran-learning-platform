@@ -85,3 +85,22 @@ test('teacher classroom screen supports individual rooms only for linked student
   assert.match(screen, /fetchMyPendingClassroomMembers/);
   assert.doesNotMatch(screen, /fetchPendingClassroomMembers/);
 });
+
+
+test('room cards deep-link to their active conversation and chat ignores stale session responses', async () => {
+  const studentRooms = await read('../apps/mobile/screens/student/ClassroomsScreen.tsx');
+  const teacherRooms = await read('../apps/mobile/screens/teacher/ClassroomsScreen.tsx');
+  const studentChat = await read('../apps/mobile/screens/student/CommunicationScreen.tsx');
+  const teacherChat = await read('../apps/mobile/screens/teacher/CommunicationScreen.tsx');
+  const navigation = await read('../apps/mobile/navigation/types.ts');
+  for (const source of [studentRooms, teacherRooms]) assert.ok(source.includes("navigate('Communication', { classroomId: room.id })"));
+  for (const source of [studentChat, teacherChat]) {
+    assert.ok(source.includes('route.params?.classroomId'));
+    assert.ok(source.includes('navigation.setParams({ classroomId: undefined })'));
+    assert.ok(source.includes('sessionTokenRef.current !== requestToken'));
+    assert.ok(source.includes('AppState.addEventListener'));
+    assert.ok(source.includes('setTimeout(poll, 5000)'));
+    assert.ok(source.includes('Math.min(30000'));
+  }
+  assert.ok(navigation.includes('Communication: { classroomId?: string } | undefined'));
+});
