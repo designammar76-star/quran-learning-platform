@@ -147,7 +147,7 @@ export default function StudentQuranScreen() {
       if (!consistent) return;
       setCatalogSurahs(surahs.map(local => {
         const item = byNumber.get(local.number);
-        return item ? { ...local, name_arabic: item.arabicName, ayah_count: item.verseCount } : local;
+        return item ? { ...local, ayah_count: item.verseCount } : local;
       }));
     }).catch(() => undefined);
     return () => { active = false; };
