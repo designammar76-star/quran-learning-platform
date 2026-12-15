@@ -9,7 +9,8 @@ export class AudioRetentionWorker implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly audio: AudioStorageService) {}
 
   onModuleInit() {
-    if (!process.env.AUDIO_RETENTION_DAYS?.trim()) return;
+    const retentionDays = Number(process.env.AUDIO_RETENTION_DAYS);
+    if (!Number.isInteger(retentionDays) || retentionDays < 1) return;
     const required = [
       process.env.AUDIO_STORAGE_ENDPOINT,
       process.env.AUDIO_STORAGE_BUCKET,
