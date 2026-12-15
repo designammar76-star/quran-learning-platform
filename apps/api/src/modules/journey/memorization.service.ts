@@ -127,13 +127,14 @@ export class MemorizationService {
       );
       if (!updated[0]) throw new ConflictException({ code: 'MEMORIZATION_ATTEMPT_REVIEW_CONFLICT', message: 'The attempt changed during review.' });
       if (decision === 'passed') {
-        await tx.query(
-          "UPDATE student_journey_progress SET status='completed',approved_by_teacher_id=$2::uuid,completed_at=now(),updated_at=now() WHERE id=$1::uuid AND student_id=$3::uuid AND status='submitted'",
+        const completion = await tx.query<{ id: string }>(
+          "UPDATE student_journey_progress SET status='completed',approved_by_teacher_id=$2::uuid,completed_at=now(),updated_at=now() WHERE id=$1::uuid AND student_id=$3::uuid AND status='submitted' RETURNING id::text AS id",
           [attempt.progress_id, teacher.id, attempt.student_id],
         );
+        if (!completion[0]) throw new ConflictException({ code: 'JOURNEY_STAGE_COMPLETION_CONFLICT', message: 'The stage could not be completed from its current state.' });
       } else {
         await tx.query(
-          "UPDATE student_journey_progress SET status='needs_revision',updated_at=now() WHERE id=$1::uuid AND student_id=$2::uuid AND status='in_progress'",
+          "UPDATE student_journey_progress SET status='needs_revision',updated_at=now() WHERE id=$1::uuid AND student_id=$2::uuid AND status='submitted'",
           [attempt.progress_id, attempt.student_id],
         );
       }
