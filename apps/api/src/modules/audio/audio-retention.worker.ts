@@ -10,13 +10,15 @@ export class AudioRetentionWorker implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     const retentionDays = Number(process.env.AUDIO_RETENTION_DAYS);
-    if (!Number.isInteger(retentionDays) || retentionDays < 1) return;
+    const auditRetentionDays = Number(process.env.AUDIO_AUDIT_RETENTION_DAYS);
+    if (!Number.isInteger(retentionDays) || retentionDays < 1 || !Number.isInteger(auditRetentionDays) || auditRetentionDays < 1) return;
     const required = [
       process.env.AUDIO_STORAGE_ENDPOINT,
       process.env.AUDIO_STORAGE_BUCKET,
       process.env.AUDIO_STORAGE_ACCESS_KEY_ID,
       process.env.AUDIO_STORAGE_SECRET_ACCESS_KEY,
       process.env.AUDIO_RETENTION_DAYS,
+      process.env.AUDIO_AUDIT_RETENTION_DAYS,
     ];
     if (required.some(value => !value?.trim())) {
       this.logger.warn('Audio retention worker remains stopped because private storage or retention configuration is incomplete.');
