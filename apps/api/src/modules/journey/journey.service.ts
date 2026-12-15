@@ -5,7 +5,7 @@ interface StudentAccount { id: string; role: string; status: string }
 interface JourneyRow {
   stage_number: number; surah_number: number; arabic_name: string; verse_count: number;
   status: 'locked' | 'available' | 'in_progress' | 'submitted' | 'needs_revision' | 'passed_pending_approval' | 'completed';
-  updated_at: Date | null;
+  updated_at: Date | null; latest_attempt_status?: string | null; latest_attempt_submitted_at?: Date | null; latest_attempt_feedback?: string | null;
 }
 @Injectable()
 export class JourneyService {
@@ -29,12 +29,13 @@ export class JourneyService {
       const student = await this.student(tx, subject);
       await this.ensureProgress(tx, student.id);
       const rows = await tx.query<JourneyRow>([
-        'SELECT stage.stage_number, surah.number AS surah_number, surah.arabic_name, surah.verse_count, progress.status::text AS status, progress.updated_at',
+        'SELECT stage.stage_number, surah.number AS surah_number, surah.arabic_name, surah.verse_count, progress.status::text AS status, progress.updated_at, latest.status AS latest_attempt_status, latest.submitted_at AS latest_attempt_submitted_at, latest.teacher_feedback AS latest_attempt_feedback',
         'FROM journey_stages stage JOIN quran_surahs surah ON surah.number = stage.surah_number',
         'JOIN student_journey_progress progress ON progress.stage_id = stage.id AND progress.student_id = $1::uuid',
+        'LEFT JOIN LATERAL (SELECT status, submitted_at, teacher_feedback FROM memorization_attempts WHERE progress_id = progress.id ORDER BY submitted_at DESC, id DESC LIMIT 1) latest ON TRUE',
         'WHERE stage.is_active = true ORDER BY stage.stage_number ASC',
       ].join(' '), [student.id]);
-      const stages = rows.map(row => ({ stageNumber: row.stage_number, surahNumber: row.surah_number, surahName: row.arabic_name, verseCount: row.verse_count, status: row.status, updatedAt: row.updated_at }));
+      const stages = rows.map(row => ({ stageNumber: row.stage_number, surahNumber: row.surah_number, surahName: row.arabic_name, verseCount: row.verse_count, status: row.status, updatedAt: row.updated_at, latestAttempt: row.latest_attempt_status ? { status: row.latest_attempt_status, submittedAt: row.latest_attempt_submitted_at, feedback: row.latest_attempt_feedback } : null }));
       return { stages, completedCount: stages.filter(stage => stage.status === 'completed').length, activeStageNumber: stages.find(stage => ['available','in_progress','submitted','needs_revision','passed_pending_approval'].includes(stage.status))?.stageNumber ?? null };
     });
   }
