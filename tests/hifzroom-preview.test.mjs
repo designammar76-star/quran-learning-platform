@@ -180,7 +180,6 @@ test('mobile runtime config contains no embedded service values or Expo environm
 
 test('secondary screens are native React Navigation previews with explicit local-data labels', () => {
   const screens = [
-    'apps/mobile/screens/student/JourneyScreen.tsx',
     'apps/mobile/screens/student/ProfileScreen.tsx',
     'apps/mobile/screens/teacher/ProfileScreen.tsx',
     'apps/mobile/screens/teacher/StudentsScreen.tsx',
@@ -192,6 +191,10 @@ test('secondary screens are native React Navigation previews with explicit local
     assert.match(source, /navigation\.navigate\('Home'\)/);
     assert.doesNotMatch(source, /expo-router|useRouter/);
   }
+  const journey = read('apps/mobile/screens/student/JourneyScreen.tsx');
+  assert.match(journey, /WorkspacePage/);
+  assert.match(journey, /fetchStudentJourney/);
+  assert.doesNotMatch(journey, /PreviewPage/);
   const quranReader = read('apps/mobile/screens/student/QuranScreen.tsx');
   assert.match(quranReader, /export default function StudentQuranScreen\(\)/);
   assert.match(quranReader, /quran-pages\.json/);

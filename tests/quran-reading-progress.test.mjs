@@ -68,7 +68,8 @@ test('reading progress parser restores a validated record without changing its v
 
 test('Quran reader hydrates saved progress before writing and exposes a continue-reading action', async () => {
   const reader = await readFile(new URL('../apps/mobile/screens/student/QuranScreen.tsx', import.meta.url), 'utf8');
-  assert.match(reader, /AsyncStorage\.getItem\(QURAN_READING_PROGRESS_STORAGE_KEY\)/);
+  assert.match(reader, /AsyncStorage\.getItem\(progressStorageKey\)/);
+  assert.match(reader, /getQuranReadingProgressStorageKey\(session\?\.user\.id\)/);
   assert.match(reader, /setReadingProgressReady\(true\)/);
   assert.match(reader, /if \(!readingProgressReady \|\| selectedSurahNumber === null/);
   assert.match(reader, /AsyncStorage\.setItem\(/);

@@ -41,32 +41,43 @@ export default function TeacherClassroomsScreen() {
     return () => { if (sessionTokenRef.current === token) sessionTokenRef.current = null; };
   }, [token, refresh]);
   const create = async () => {
+    const requestToken = token;
     const clean = title.trim();
-    if (!token || !clean || creating) return;
+    if (!requestToken || !clean || creating) return;
     setCreating(true);
-    try { await createGroupClassroom(token, clean); setTitle(''); Alert.alert('تم إنشاء الحلقة', 'أصبحت الحلقة محفوظة في قاعدة البيانات.'); await refresh(); }
-    catch { Alert.alert('تعذر إنشاء الحلقة', 'تحقق من اعتماد حساب المعلم والاتصال.'); }
-    finally { setCreating(false); }
+    try {
+      await createGroupClassroom(requestToken, clean);
+      if (sessionTokenRef.current !== requestToken) return;
+      setTitle(''); Alert.alert('تم إنشاء الحلقة', 'أصبحت الحلقة محفوظة في قاعدة البيانات.'); await refresh();
+    } catch { if (sessionTokenRef.current === requestToken) Alert.alert('تعذر إنشاء الحلقة', 'تحقق من اعتماد حساب المعلم والاتصال.'); }
+    finally { if (sessionTokenRef.current === requestToken) setCreating(false); }
   };
   const createIndividual = async (student: MessagingContact) => {
-    if (!token || creatingFor) return;
+    const requestToken = token;
+    if (!requestToken || creatingFor) return;
     setCreatingFor(student.id);
     try {
       const roomTitle = title.trim() || 'حلقة فردية · ' + student.displayName;
-      await createIndividualClassroom(token, roomTitle, student.id);
+      await createIndividualClassroom(requestToken, roomTitle, student.id);
+      if (sessionTokenRef.current !== requestToken) return;
       setTitle('');
       Alert.alert('تم إنشاء الحلقة الفردية', 'أصبحت الحلقة مرتبطة بالطالب المحدد.');
       await refresh();
     } catch {
-      Alert.alert('تعذر إنشاء الحلقة الفردية', 'تحقق من العلاقة التعليمية النشطة وحالة الطالب.');
-    } finally { setCreatingFor(null); }
+      if (sessionTokenRef.current === requestToken) Alert.alert('تعذر إنشاء الحلقة الفردية', 'تحقق من العلاقة التعليمية النشطة وحالة الطالب.');
+    } finally { if (sessionTokenRef.current === requestToken) setCreatingFor(null); }
   };
   const approve = async (item: typeof pending[number]) => {
-    if (!token || busyId) return;
+    const requestToken = token;
+    if (!requestToken || busyId) return;
     setBusyId(item.studentId);
-    try { await approveClassroomMember(token, item.classroomId, item.studentId); Alert.alert('تم قبول الطالب', 'أصبحت عضويته نشطة في الحلقة.'); await refresh(); }
-    catch { Alert.alert('تعذر قبول الطلب', 'ربما تغيرت العضوية أو انتهت العلاقة التعليمية.'); }
-    finally { setBusyId(null); }
+    try {
+      await approveClassroomMember(requestToken, item.classroomId, item.studentId);
+      if (sessionTokenRef.current !== requestToken) return;
+      Alert.alert('تم قبول الطالب', 'أصبحت عضويته نشطة في الحلقة.'); await refresh();
+    } catch {
+      if (sessionTokenRef.current === requestToken) Alert.alert('تعذر قبول الطلب', 'ربما تغيرت العضوية أو انتهت العلاقة التعليمية.');
+    } finally { if (sessionTokenRef.current === requestToken) setBusyId(null); }
   };
   return <WorkspacePage role="teacher" title="إدارة الحلقات" subtitle="أنشئ غرفك التعليمية وأدر طلبات الانضمام." onBack={() => navigation.navigate('Home')}>
     <PreviewCard>

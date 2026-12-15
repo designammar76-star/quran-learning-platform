@@ -34,7 +34,7 @@ test('student journey screen renders real server progress rather than placeholde
   const screen = await read('../apps/mobile/screens/student/JourneyScreen.tsx');
   assert.match(screen, /fetchStudentJourney/);
   assert.match(screen, /startJourneyStage/);
-  assert.match(screen, /journey\?\.stages\.map/);
+  assert.match(screen, /journey\?\.stages\.length[\s\S]*journey\.stages\.map/);
   assert.doesNotMatch(screen, /const stages = \[/);
 });
 
