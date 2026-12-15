@@ -28,10 +28,10 @@ test('messaging is member-scoped and private chats are limited to active teacher
   const controller = await read('../apps/api/src/modules/messaging/messaging.controller.ts');
   const service = await read('../apps/api/src/modules/messaging/messaging.service.ts');
   assert.match(controller, /@RequirePlatformRoles\('teacher', 'student'\)/);
-  assert.match(service, /conversation_members WHERE conversation_id = \$1::uuid AND user_id = \$2::uuid AND left_at IS NULL/);
+  assert.match(service, /conversation_members WHERE conversation_id\s*=\s*\$1::uuid AND user_id\s*=\s*\$2::uuid AND left_at\s+IS\s+NULL/);
   assert.match(service, /STUDENT_TEACHER_PAIR_REQUIRED/);
   assert.match(service, /TEACHER_STUDENT_RELATIONSHIP_REQUIRED/);
-  assert.match(service, /verified_teacher.verification_status = 'approved'/);
+  assert.match(service, /verified_teacher\.verification_status\s*=\s*'approved'/);
   assert.match(service, /c\.status\s*=\s*'active'/);
   assert.match(service, /JOIN teacher_profiles verified_teacher/);
   assert.match(service, /body.trim\(\)/);
