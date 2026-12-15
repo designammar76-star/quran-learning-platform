@@ -63,8 +63,10 @@ test('verified recordings are surfaced only in the assigned teacher review queue
   assert.match(memorization,/audioAssetId: row\.audio_asset_id/);
   assert.match(talent,/WHERE tr\.assigned_teacher_id = \$1::uuid AND tr\.status = \\'assigned\\'/);
   assert.match(talent,/audioAssetId: r\.audio_asset_id/);
-  assert.match(teacherUi,/createRecitationPlaybackUrl/);
-  assert.match(teacherUi,/تشغيل تسجيل الموهبة/);
+  assert.match(teacherUi,/تشغيله داخل التطبيق/);
+  assert.doesNotMatch(teacherUi,/Linking\.openURL/);
+  const mobileApi = await read('../apps/mobile/src/api/quran-journey.ts');
+  assert.match(mobileApi,/createRecitationPlaybackUrl/);
 });
 
 test('retention cleanup is automatic, retryable, and serialized across API replicas', async () => {
