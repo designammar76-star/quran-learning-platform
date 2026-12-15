@@ -90,6 +90,7 @@ export class MemorizationService {
         'FROM memorization_attempts a JOIN student_journey_progress p ON p.id=a.progress_id',
         'JOIN journey_stages stage ON stage.id=p.stage_id JOIN quran_surahs surah ON surah.number=stage.surah_number',
         'JOIN student_profiles sp ON sp.user_id=a.student_id JOIN users u ON u.id=a.student_id',
+        "JOIN teacher_student_relationships rel ON rel.teacher_id=a.teacher_id AND rel.student_id=a.student_id AND rel.status='active'",
         "WHERE a.teacher_id=$1::uuid AND a.status='submitted'",
         'ORDER BY a.submitted_at ASC,a.id ASC LIMIT 100',
       ].join(' '), [teacher.id]);
@@ -116,6 +117,11 @@ export class MemorizationService {
       if (!attempt) throw new NotFoundException({ code: 'MEMORIZATION_ATTEMPT_NOT_FOUND', message: 'The memorization attempt was not found.' });
       const teacher = await this.teacher(tx, subject);
       if (attempt.teacher_id !== teacher.id) throw new ForbiddenException({ code: 'MEMORIZATION_ATTEMPT_NOT_ASSIGNED', message: 'Only the assigned teacher can assess this attempt.' });
+      const relationship = await tx.query<{ ok: boolean }>(
+        "SELECT EXISTS (SELECT 1 FROM teacher_student_relationships WHERE teacher_id=$1::uuid AND student_id=$2::uuid AND status='active') AS ok",
+        [teacher.id, attempt.student_id],
+      );
+      if (!relationship[0]?.ok) throw new ForbiddenException({ code: 'ACTIVE_TEACHING_RELATIONSHIP_REQUIRED', message: 'The teaching relationship is no longer active.' });
       if (attempt.status !== 'submitted' || attempt.attempt_version !== expectedVersion) {
         throw new ConflictException({ code: 'MEMORIZATION_ATTEMPT_STALE', message: 'The attempt has changed or has already been assessed.' });
       }
