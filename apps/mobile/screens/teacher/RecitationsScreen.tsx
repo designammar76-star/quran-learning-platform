@@ -135,7 +135,7 @@ export default function TeacherRecitationsScreen() {
       {selected ? <PreviewSection title="نموذج التقييم اليدوي" subtitle="لا يوجد مجموع نهائي أو عتبة رقمية معتمدة حالياً.">
         <PreviewCard>
           <Text style={styles.selectedTitle}>طلب {selected.id}</Text>
-          {selected.audioAssetId ? <Pressable disabled={openingAudio} onPress={() => void playAudioAsset(selected.audioAssetId!)} style={styles.refreshButton}><AppIcon name="mic" color="#087C68" size={15} /><Text style={styles.refreshText}>{openingAudio ? 'جارٍ تجهيز رابط التشغيل...' : 'تشغيل تسجيل الموهبة · رابط مؤقت'}</Text></Pressable> : <Text style={styles.helper}>لا يوجد تسجيل صوتي مرفق بهذا الطلب بعد.</Text>
+          {selected.audioAssetId ? <Text style={styles.helper}>التسجيل مرفق ومحفوظ في التخزين الخاص. سيُفعّل تشغيله داخل التطبيق بعد دمج مشغل صوتي آمن.</Text> : <Text style={styles.helper}>لا يوجد تسجيل صوتي مرفق بهذا الطلب بعد.</Text>}
           <Text style={styles.helper}>أدخل درجة مستقلة لكل معيار من ٠ إلى ١٠٠. لا تُجمع الدرجات ولا يُشتق منها قرار آلي.</Text>
           {criteria.map(item => <View key={item.key} style={styles.criterion}>
             <View style={styles.criterionTop}><Text style={styles.score}>{scores[item.key]} / 100</Text><Text style={styles.criterionTitle}>{item.label}</Text></View>
@@ -170,7 +170,7 @@ export default function TeacherRecitationsScreen() {
         {selectedAttempt ? <PreviewCard>
           <Text style={styles.selectedTitle}>تقييم تسميع {selectedAttempt.studentName}</Text>
           <Text style={styles.helper}>استمع إلى الطالب في جلسة التسميع المباشر، ثم اختر قرارك التعليمي. لا يُستخدم قرار آلي أو حد نجاح رقمي.</Text>
-          {selectedAttempt.audioAssetId ? <Pressable disabled={openingAudio} onPress={() => void playAttemptAudio()} style={styles.refreshButton}><AppIcon name="mic" color="#087C68" size={15} /><Text style={styles.refreshText}>{openingAudio ? 'جارٍ تجهيز رابط التشغيل...' : 'تشغيل التسجيل الخاص · رابط مؤقت'}</Text></Pressable> : <Text style={styles.helper}>لا يوجد ملف صوتي مرتبط بهذه المحاولة؛ يمكن للمعلم تقييمها في جلسة مباشرة.</Text>
+          {selectedAttempt.audioAssetId ? <Text style={styles.helper}>التسجيل مرفق ومحفوظ في التخزين الخاص. تشغيله داخل التطبيق متوقف حتى دمج مشغل آمن؛ لا نفتح روابط التسجيل في متصفح خارجي.</Text> : <Text style={styles.helper}>لا يوجد ملف صوتي مرتبط بهذه المحاولة؛ يمكن للمعلم تقييمها في جلسة مباشرة.</Text>}
           <TextInput value={memorizationFeedback} onChangeText={setMemorizationFeedback} multiline textAlign="right" accessibilityLabel="ملاحظات تسميع الحفظ" placeholder="دوّن ملاحظات الحفظ والتجويد..." placeholderTextColor="#92A099" style={styles.feedback} maxLength={2000} />
           <DecisionButton label="اعتماد المرحلة وإكمالها" disabled={memorizationSaving || !memorizationFeedback.trim()} onPress={() => void saveMemorizationDecision('passed')} />
           <DecisionButton label="طلب إعادة المحاولة" tone="gold" disabled={memorizationSaving || !memorizationFeedback.trim()} onPress={() => void saveMemorizationDecision('needs_revision')} />
