@@ -271,16 +271,20 @@ export class AudioStorageService {
   async purgeExpired(limit = 100) {
     this.configuration();
     if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new BadRequestException('Invalid purge batch size.');
-    const expired = await this.database.query<AudioAsset>("SELECT * FROM recitation_audio_assets WHERE status='deletion_pending' OR (status IN ('ready','rejected','upload_pending') AND retention_expires_at<=now()) ORDER BY retention_expires_at ASC LIMIT $1",[limit]);
-    let deleted = 0;
-    for (const asset of expired) {
-      await this.deleteObject(asset.object_key);
-      await this.database.transaction(async tx => {
+    return this.database.transaction(async tx => {
+      const lock = await tx.query<{ acquired:boolean }>("SELECT pg_try_advisory_xact_lock(hashtext('hifzroom:recitation-audio-retention')) AS acquired");
+      if (!lock[0]?.acquired) return { deleted:0, skipped:true as const };
+      const expired = await tx.query<AudioAsset>(
+        "SELECT * FROM recitation_audio_assets WHERE status='deletion_pending' OR (status IN ('ready','rejected','upload_pending') AND retention_expires_at<=now()) ORDER BY retention_expires_at ASC LIMIT $1",
+        [limit],
+      );
+      let deleted = 0;
+      for (const asset of expired) {
+        await this.deleteObject(asset.object_key);
         await tx.query("UPDATE recitation_audio_assets SET status='deleted',deleted_at=COALESCE(deleted_at,now()),updated_at=now() WHERE id=$1::uuid AND status IN ('ready','rejected','upload_pending','deletion_pending')",[asset.id]);
         await this.audit(tx,asset.id,null,'retention_purge');
-      });
-      deleted += 1;
-    }
-    return {deleted};
+        deleted += 1;
+      }
+      return {deleted,skipped:false as const};
+    });
   }
-}
