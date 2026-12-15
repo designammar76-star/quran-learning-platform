@@ -76,7 +76,11 @@ export class MemorizationService {
         if (!replay || replay.progress_id !== progress.id) throw new ConflictException({ code: 'MEMORIZATION_ATTEMPT_SUBMISSION_CONFLICT', message: 'The attempt was submitted concurrently. Refresh the journey.' });
         return { id: replay.id, status: replay.status, version: replay.attempt_version, submittedAt: replay.submitted_at, reviewMode: 'live' as const };
       }
-      await tx.query("UPDATE student_journey_progress SET status='submitted',updated_at=now() WHERE id=$1::uuid AND student_id=$2::uuid AND status='submitted'", [progress.id,student.id]);
+      const submittedProgress = await tx.query<{ id: string }>(
+        "UPDATE student_journey_progress SET status='submitted',updated_at=now() WHERE id=$1::uuid AND student_id=$2::uuid AND status='in_progress' RETURNING id::text AS id",
+        [progress.id,student.id],
+      );
+      if (!submittedProgress[0]) throw new ConflictException({ code: 'JOURNEY_STAGE_SUBMISSION_CONFLICT', message: 'The stage changed before the attempt could be submitted.' });
       return { id: inserted[0].id, status: inserted[0].status, version: inserted[0].attempt_version, submittedAt: inserted[0].submitted_at, reviewMode: 'live' as const };
     });
   }
