@@ -85,9 +85,11 @@ export class MessagingService {
       return { id, type: 'teacher_student_private' };
     });
   }
-  async listMessages(subject: string, conversationId: string, limit = 50, afterValue?: string) {
+  async listMessages(subject: string, conversationId: string, limit = 50, afterValue?: string, beforeValue?: string) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new BadRequestException({ code: 'INVALID_MESSAGE_PAGE_SIZE', message: 'Page size must be between 1 and 100.' });
+    if (afterValue && beforeValue) throw new BadRequestException({code:'MESSAGE_CURSOR_CONFLICT',message:'Use either the newer or older message cursor, not both.'});
     const after = decodeCursor(afterValue);
+    const before = decodeCursor(beforeValue);
     return this.database.transaction(async tx => {
       const account = await this.account(tx,subject);
       await this.assertMember(tx,conversationId,account.id);
@@ -103,20 +105,37 @@ export class MessagingService {
         if (!relation[0]?.ok) throw new NotFoundException({code:'CONVERSATION_NOT_FOUND',message:'The conversation was not found.'});
       }
       const values: unknown[] = [conversationId,limit+1];
-      const cursorClause = after ? 'AND (m.created_at,m.id)>($3::timestamptz,$4::uuid)' : '';
-      if (after) values.push(after.createdAt,after.id);
+      let cursorClause = '';
+      let direction: 'older'|'newer'|'latest' = 'latest';
+      if (after) {
+        direction='newer';
+        cursorClause='AND (m.created_at,m.id)>($3::timestamptz,$4::uuid)';
+        values.push(after.createdAt,after.id);
+      } else if (before) {
+        direction='older';
+        cursorClause='AND (m.created_at,m.id)<($3::timestamptz,$4::uuid)';
+        values.push(before.createdAt,before.id);
+      }
       const rows = await tx.query<MessageRow>([
         'SELECT m.id::text AS id,m.body,m.created_at,m.sender_id::text AS sender_id,u.display_name AS sender_name',
         'FROM messages m JOIN users u ON u.id=m.sender_id',
         'WHERE m.conversation_id=$1::uuid AND m.deleted_at IS NULL',cursorClause,
-        'ORDER BY m.created_at ' + (after ? 'ASC' : 'DESC') + ',m.id ' + (after ? 'ASC' : 'DESC') + ' LIMIT $2',
+        'ORDER BY m.created_at ' + (direction==='newer'?'ASC':'DESC') + ',m.id ' + (direction==='newer'?'ASC':'DESC') + ' LIMIT $2',
       ].join(' '),values);
       const hasMore = rows.length > limit;
       const page = rows.slice(0,limit);
-      if (!after) page.reverse();
-      return { messages: page.map(row=>({id:row.id,body:row.body,createdAt:row.created_at,senderId:row.sender_id,senderName:row.sender_name})), nextCursor: encodeCursor(page.at(-1)) ?? afterValue ?? null, hasMore };
+      if (direction!=='newer') page.reverse();
+      const messages = page.map(row=>({id:row.id,body:row.body,createdAt:row.created_at,senderId:row.sender_id,senderName:row.sender_name}));
+      return {
+        messages,
+        nextCursor: direction==='older' ? null : encodeCursor(page.at(-1)) ?? afterValue ?? null,
+        previousCursor: direction==='newer' ? null : encodeCursor(page[0]) ?? beforeValue ?? null,
+        hasMore,
+        hasOlder: direction==='newer' ? false : hasMore,
+      };
     });
   }
+
   async sendMessage(subject: string, conversationId: string, body: string, idempotencyKey: string) {
     const normalized=body.trim();
     if (!normalized || normalized.length>2000) throw new BadRequestException({code:'INVALID_MESSAGE_BODY',message:'Message text must contain between 1 and 2000 characters.'});
