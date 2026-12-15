@@ -109,11 +109,12 @@ export class MessagingService {
         'SELECT m.id::text AS id,m.body,m.created_at,m.sender_id::text AS sender_id,u.display_name AS sender_name',
         'FROM messages m JOIN users u ON u.id=m.sender_id',
         'WHERE m.conversation_id=$1::uuid AND m.deleted_at IS NULL',cursorClause,
-        'ORDER BY m.created_at ASC,m.id ASC LIMIT $2',
+        'ORDER BY m.created_at ' + (after ? 'ASC' : 'DESC') + ',m.id ' + (after ? 'ASC' : 'DESC') + ' LIMIT $2',
       ].join(' '),values);
       const hasMore = rows.length > limit;
       const page = rows.slice(0,limit);
-      return { messages: page.map(row=>({id:row.id,body:row.body,createdAt:row.created_at,senderId:row.sender_id,senderName:row.sender_name})), nextCursor: encodeCursor(page.at(-1)), hasMore };
+      if (!after) page.reverse();
+      return { messages: page.map(row=>({id:row.id,body:row.body,createdAt:row.created_at,senderId:row.sender_id,senderName:row.sender_name})), nextCursor: encodeCursor(page.at(-1)) ?? afterValue ?? null, hasMore };
     });
   }
   async sendMessage(subject: string, conversationId: string, body: string, idempotencyKey: string) {
