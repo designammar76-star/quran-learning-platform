@@ -20,7 +20,8 @@ test('admin timeline reads bounded append-only events and excludes student ident
  const controller = await read('../apps/api/src/modules/talent-reviews/admin-talent-reviews.controller.ts');
  const service = await read('../apps/api/src/modules/talent-reviews/talent-reviews.service.ts');
  assert.match(controller, /@Get\(':requestId\/events'\)/);
- assert.match(service, /'ORDER BY created_at DESC, id DESC LIMIT 100'/);\n assert.match(service, /'ORDER BY e\\.created_at ASC, e\\.id ASC'/);
+ assert.ok(service.includes("'ORDER BY created_at DESC, id DESC LIMIT 100'"));
+ assert.ok(service.includes("'ORDER BY e.created_at ASC, e.id ASC'"));
  assert.match(service, /LEFT JOIN users actor ON actor\.id = e\.actor_id/);
  const history = service.slice(service.indexOf('async listRequestEvents'), service.indexOf('async reassignRequest'));
  assert.doesNotMatch(history, /email|phone|auth_subject|student_name/i);
