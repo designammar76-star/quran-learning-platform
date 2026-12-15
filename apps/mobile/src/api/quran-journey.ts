@@ -55,3 +55,14 @@ export async function submitMemorizationAttempt(token: string, stageNumber: numb
     '/journey/stages/' + stageNumber + '/attempts', token, 'POST', { idempotencyKey: key },
   );
 }
+
+export type TeacherMemorizationAttempt = { id: string; stageNumber: number; surahName: string; studentName: string; ageBand: string | null; status: 'submitted'; version: number; submittedAt: string; reviewMode: 'live' };
+export async function fetchTeacherMemorizationAttempts(token: string): Promise<TeacherMemorizationAttempt[]> {
+  return (await request<{ attempts: TeacherMemorizationAttempt[] }>('/teacher/memorization-attempts', token)).attempts;
+}
+export async function reviewTeacherMemorizationAttempt(token: string, attemptId: string, expectedVersion: number, decision: 'passed' | 'needs_revision' | 'rejected', feedback: string) {
+  return request<{ id: string; status: string; version: number; stageCompleted: boolean }>(
+    '/teacher/memorization-attempts/' + encodeURIComponent(attemptId) + '/review', token, 'POST',
+    { expectedVersion, decision, feedback },
+  );
+}
