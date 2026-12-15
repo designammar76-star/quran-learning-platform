@@ -33,6 +33,49 @@ const C = {
 type PreviewRole = 'student' | 'teacher';
 type PreviewTone = 'green' | 'gold' | 'blue' | 'muted' | 'red';
 
+export function WorkspacePage({
+  role,
+  title,
+  subtitle,
+  onBack,
+  children,
+}: {
+  role: PreviewRole;
+  title: string;
+  subtitle: string;
+  onBack: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.screen}>
+      <StatusBar barStyle="light-content" />
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.hero}>
+          <View style={styles.heroTop}>
+            <BrandLogo surface="dark" orientation="horizontal" width={142} height={44} />
+            <Pressable accessibilityRole="button" accessibilityLabel="العودة إلى الرئيسية"
+              onPress={onBack} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+              <AppIcon name="arrowLeft" color={C.white} size={17} />
+              <Text style={styles.backText}>الرئيسية</Text>
+            </Pressable>
+          </View>
+          <View style={styles.heroCopy}>
+            <Text style={styles.eyebrow}>{role === 'student' ? 'STUDENT SPACE' : 'TEACHER SPACE'} · HIFZROOM</Text>
+            <Text style={styles.pageTitle}>{title}</Text>
+            <Text style={styles.pageSubtitle}>{subtitle}</Text>
+          </View>
+          <View pointerEvents="none" style={styles.heroGlow} />
+          <View pointerEvents="none" style={styles.heroArc} />
+        </View>
+        <View style={styles.body}>
+          {children}
+          <Text style={styles.footer}>Hifzroom · مساحة تعليمية آمنة</Text>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
 export function PreviewPage({
   role,
   title,

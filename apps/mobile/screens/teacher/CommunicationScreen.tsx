@@ -4,7 +4,7 @@ import { AppIcon } from '../../components/app-icon';
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { TeacherTabParamList } from '../../navigation/types';
-import { PreviewCard, PreviewEmptyState, PreviewPage, PreviewSection } from '../../components/preview-ui';
+import { PreviewCard, PreviewEmptyState, WorkspacePage, PreviewSection } from '../../components/preview-ui';
 import { useAuth } from '../../src/auth/auth-provider';
 import { fetchChatMessages, fetchConversations, sendChatMessage } from '../../src/api/classrooms-messaging';
 import type { ChatMessage, Conversation } from '../../src/api/classrooms-messaging';
@@ -46,11 +46,11 @@ export default function TeacherCommunicationScreen() {
     finally { setSending(false); }
   };
   const active = conversations.find(item => item.id === selected);
-  return <PreviewPage role="teacher" title="التواصل التعليمي" subtitle="محادثات الغرف والطلاب المرتبطين بحسابك.">
+  return <WorkspacePage role="teacher" title="التواصل التعليمي" subtitle="محادثات الغرف والطلاب المرتبطين بحسابك." onBack={() => navigation.navigate("Home")}>
     {loading ? <ActivityIndicator color="#087C68" /> : null}
     {error ? <Text style={styles.error}>{error}</Text> : null}
     <PreviewSection title="المحادثات" subtitle="المراسلة محصورة بأعضاء الغرف والعلاقة التعليمية." trailing={String(conversations.length)}>
-      {!loading && !error && conversations.length === 0 ? <PreviewEmptyState icon="message" title="لا توجد محادثات بعد" body="ستظهر محادثة الحلقة أو معلمك هنا بعد تفعيل عضويتك." /> : conversations.map(item => <Pressable key={item.id} onPress={() => setSelected(item.id)} style={[styles.conversation, selected === item.id && styles.selected]}>
+      {!loading && !error && conversations.length === 0 ? <PreviewEmptyState icon="info" title="لا توجد محادثات بعد" body="ستظهر محادثة الحلقة أو معلمك هنا بعد تفعيل عضويتك." /> : conversations.map(item => <Pressable key={item.id} onPress={() => setSelected(item.id)} style={[styles.conversation, selected === item.id && styles.selected]}>
         <Text style={styles.conversationTitle}>{item.title}</Text>
         <Text style={styles.preview} numberOfLines={1}>{item.lastMessage ?? 'ابدأ محادثتك التعليمية'}</Text>
       </Pressable>)}
@@ -63,7 +63,7 @@ export default function TeacherCommunicationScreen() {
       <Pressable disabled={!draft.trim() || sending} onPress={() => void send()} style={[styles.send, (!draft.trim() || sending) && styles.disabled]}><AppIcon name="message" color="#FFFFFF" size={15} /><Text style={styles.sendText}>{sending ? 'جارٍ الإرسال...' : 'إرسال الرسالة'}</Text></Pressable>
     </PreviewSection> : null}
     <Pressable onPress={() => { setLoading(true); void refresh(); }} style={styles.refresh}><AppIcon name="clock" color="#087C68" size={16} /><Text style={styles.refreshText}>تحديث المحادثات</Text></Pressable>
-  </PreviewPage>;
+  </WorkspacePage>;
 }
 const styles = StyleSheet.create({
   conversation: { borderWidth: 1, borderColor: '#E2ECE7', borderRadius: 13, padding: 12, gap: 4 },

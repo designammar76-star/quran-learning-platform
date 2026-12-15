@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { TeacherTabParamList } from '../../navigation/types';
 import { AppIcon } from '../../components/app-icon';
-import { PreviewCard, PreviewEmptyState, PreviewPage, PreviewPill, PreviewRow, PreviewSection } from '../../components/preview-ui';
+import { PreviewCard, PreviewEmptyState, WorkspacePage, PreviewPill, PreviewRow, PreviewSection } from '../../components/preview-ui';
 import { useAuth } from '../../src/auth/auth-provider';
 import { approveClassroomMember, createGroupClassroom, fetchMyClassrooms, fetchPendingClassroomMembers } from '../../src/api/classrooms-messaging';
 import type { Classroom, PendingClassroomMember } from '../../src/api/classrooms-messaging';
@@ -46,7 +46,7 @@ export default function TeacherClassroomsScreen() {
     catch { Alert.alert('تعذر قبول الطلب', 'ربما تغيرت العضوية أو انتهت العلاقة التعليمية.'); }
     finally { setBusyId(null); }
   };
-  return <PreviewPage role="teacher" title="إدارة الحلقات" subtitle="أنشئ غرفك التعليمية وأدر طلبات الانضمام." onBack={() => navigation.navigate('Home')}>
+  return <WorkspacePage role="teacher" title="إدارة الحلقات" subtitle="أنشئ غرفك التعليمية وأدر طلبات الانضمام." onBack={() => navigation.navigate('Home')}>
     <PreviewCard>
       <Text style={styles.sectionTitle}>إنشاء حلقة جماعية</Text>
       <TextInput value={title} onChangeText={setTitle} placeholder="اسم الحلقة" textAlign="right" maxLength={120} style={styles.input} />
@@ -57,19 +57,19 @@ export default function TeacherClassroomsScreen() {
     <PreviewSection title="حلقاتي" subtitle="الغرف التي يملكها حساب المعلم الحالي." trailing={String(rooms.length)}>
       {!loading && !error && rooms.length === 0 ? <PreviewEmptyState icon="book" title="ابدأ بإنشاء حلقتك الأولى" body="ستظهر هنا الحلقات الفعلية بعد إنشائها." /> : rooms.map(room => <PreviewCard key={room.id}>
         <View style={styles.heading}><PreviewPill label={room.status === 'active' ? 'نشطة' : room.status} tone="green" /><Text style={styles.roomTitle}>{room.title}</Text></View>
-        <PreviewRow label="النوع" value={room.type === 'group' ? 'جماعية' : 'فردية'} icon="users" />
-        <PreviewRow label="الأعضاء النشطون" value={String(room.memberCount)} icon="users" />
+        <PreviewRow label="النوع" value={room.type === 'group' ? 'جماعية' : 'فردية'} icon="book" />
+        <PreviewRow label="الأعضاء النشطون" value={String(room.memberCount)} icon="book" />
       </PreviewCard>)}
     </PreviewSection>
     <PreviewSection title="طلبات الانضمام" subtitle="لا تُقبل العضوية إلا بعد موافقة مالك الحلقة." trailing={String(pending.length)}>
-      {!loading && !error && pending.length === 0 ? <PreviewEmptyState icon="users" title="لا توجد طلبات معلقة" body="ستظهر الطلبات الجديدة هنا." /> : pending.map(item => <PreviewCard key={item.membershipId}>
+      {!loading && !error && pending.length === 0 ? <PreviewEmptyState icon="book" title="لا توجد طلبات معلقة" body="ستظهر الطلبات الجديدة هنا." /> : pending.map(item => <PreviewCard key={item.membershipId}>
         <Text style={styles.roomTitle}>{item.displayName}</Text>
         <Text style={styles.helper}>{item.classroomTitle}</Text>
         <Pressable disabled={busyId === item.studentId} onPress={() => void approve(item)} style={styles.create}><Text style={styles.createText}>قبول الانضمام</Text></Pressable>
       </PreviewCard>)}
     </PreviewSection>
     <Pressable onPress={() => { setLoading(true); void refresh(); }} style={styles.refresh}><AppIcon name="clock" color="#087C68" size={16} /><Text style={styles.refreshText}>تحديث</Text></Pressable>
-  </PreviewPage>;
+  </WorkspacePage>;
 }
 const styles = StyleSheet.create({
   sectionTitle: { color: '#173A32', fontSize: 13, fontWeight: '900', textAlign: 'right' },

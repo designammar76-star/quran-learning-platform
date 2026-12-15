@@ -38,3 +38,18 @@ test('rooms and chat schema indexes support active membership and stable chronol
   assert.match(migration, /messages_conversation_timeline_idx/);
   assert.match(migration, /classroom_memberships_room_status_idx/);
 });
+
+test('live room and communication screens bypass the design-preview gate', async () => {
+  const shell = await read('../apps/mobile/components/preview-ui.tsx');
+  assert.match(shell, /export function WorkspacePage/);
+  for (const path of [
+    '../apps/mobile/screens/student/ClassroomsScreen.tsx',
+    '../apps/mobile/screens/teacher/ClassroomsScreen.tsx',
+    '../apps/mobile/screens/student/CommunicationScreen.tsx',
+    '../apps/mobile/screens/teacher/CommunicationScreen.tsx',
+  ]) {
+    const source = await read(path);
+    assert.match(source, /WorkspacePage/);
+    assert.doesNotMatch(source, /PreviewPage/);
+  }
+});

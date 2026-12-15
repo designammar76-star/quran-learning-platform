@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { StudentTabParamList } from '../../navigation/types';
 import { AppIcon } from '../../components/app-icon';
-import { PreviewCard, PreviewEmptyState, PreviewPage, PreviewPill, PreviewRow, PreviewSection } from '../../components/preview-ui';
+import { PreviewCard, PreviewEmptyState, WorkspacePage, PreviewPill, PreviewRow, PreviewSection } from '../../components/preview-ui';
 import { useAuth } from '../../src/auth/auth-provider';
 import { fetchAvailableClassrooms, fetchMyClassrooms, requestClassroomJoin } from '../../src/api/classrooms-messaging';
 import type { Classroom } from '../../src/api/classrooms-messaging';
@@ -37,22 +37,22 @@ export default function StudentClassroomsScreen() {
   };
   const card = (room: Classroom, joined: boolean) => <PreviewCard key={room.id}>
     <View style={styles.heading}><PreviewPill label={joined ? (room.membershipStatus === 'active' ? 'عضوية نشطة' : 'بانتظار الموافقة') : room.membershipStatus === 'pending' ? 'بانتظار الموافقة' : 'متاحة لك'} tone={joined ? 'green' : 'gold'} /><Text style={styles.roomTitle}>{room.title}</Text></View>
-    <PreviewRow label="المعلم" value={room.teacherName} icon="user" />
+    <PreviewRow label="المعلم" value={room.teacherName} icon="book" />
     <PreviewRow label="النوع" value={room.type === 'group' ? 'جماعية' : 'فردية'} icon="book" />
-    <PreviewRow label="المشاركون" value={String(room.memberCount)} icon="users" />
+    <PreviewRow label="المشاركون" value={String(room.memberCount)} icon="book" />
     {!joined && room.membershipStatus !== 'pending' ? <Pressable disabled={busyId === room.id} onPress={() => void join(room)} style={styles.join}><Text style={styles.joinText}>{busyId === room.id ? 'جارٍ الإرسال...' : 'طلب الانضمام'}</Text></Pressable> : null}
   </PreviewCard>;
-  return <PreviewPage role="student" title="حلقاتي التعليمية" subtitle="حلقاتك وطلبات الانضمام المرتبطة بمعلميك." onBack={() => navigation.navigate('Home')}>
+  return <WorkspacePage role="student" title="حلقاتي التعليمية" subtitle="حلقاتك وطلبات الانضمام المرتبطة بمعلميك." onBack={() => navigation.navigate('Home')}>
     {loading ? <ActivityIndicator color="#087C68" /> : null}
     {error ? <Text style={styles.error}>{error}</Text> : null}
     <PreviewSection title="حلقاتي" subtitle="الغرف التي أصبحت عضواً فيها." trailing={String(mine.length)}>
-      {!loading && !error && mine.length === 0 ? <PreviewEmptyState icon="users" title="لا توجد عضويات بعد" body="ستظهر حلقاتك هنا بعد قبول طلب الانضمام." /> : mine.map(room => card(room, true))}
+      {!loading && !error && mine.length === 0 ? <PreviewEmptyState icon="book" title="لا توجد عضويات بعد" body="ستظهر حلقاتك هنا بعد قبول طلب الانضمام." /> : mine.map(room => card(room, true))}
     </PreviewSection>
     <PreviewSection title="حلقات متاحة" subtitle="لا تظهر إلا الحلقات التي توجد لك مع مالكها علاقة تعليم نشطة." trailing={String(available.length)}>
       {!loading && !error && available.length === 0 ? <PreviewEmptyState icon="search" title="لا توجد حلقات متاحة" body="عندما يربطك معلم بحسابك ستظهر حلقاته هنا." /> : available.map(room => card(room, false))}
     </PreviewSection>
     <Pressable onPress={() => { setLoading(true); void refresh(); }} style={styles.refresh}><AppIcon name="clock" color="#087C68" size={16} /><Text style={styles.refreshText}>تحديث الحلقات</Text></Pressable>
-  </PreviewPage>;
+  </WorkspacePage>;
 }
 const styles = StyleSheet.create({
   heading: { flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'space-between' },
