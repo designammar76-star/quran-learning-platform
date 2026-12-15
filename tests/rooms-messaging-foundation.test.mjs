@@ -47,6 +47,8 @@ test('live room and communication screens bypass the design-preview gate', async
     '../apps/mobile/screens/teacher/ClassroomsScreen.tsx',
     '../apps/mobile/screens/student/CommunicationScreen.tsx',
     '../apps/mobile/screens/teacher/CommunicationScreen.tsx',
+    '../apps/mobile/screens/student/TalentDiscoveryScreen.tsx',
+    '../apps/mobile/screens/teacher/RecitationsScreen.tsx',
   ]) {
     const source = await read(path);
     assert.match(source, /WorkspacePage/);

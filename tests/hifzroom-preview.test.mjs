@@ -183,7 +183,6 @@ test('secondary screens are native React Navigation previews with explicit local
     'apps/mobile/screens/student/JourneyScreen.tsx',
     'apps/mobile/screens/student/ProfileScreen.tsx',
     'apps/mobile/screens/teacher/ProfileScreen.tsx',
-    'apps/mobile/screens/teacher/RecitationsScreen.tsx',
     'apps/mobile/screens/teacher/StudentsScreen.tsx',
     'apps/mobile/screens/teacher/TasksScreen.tsx',
   ];

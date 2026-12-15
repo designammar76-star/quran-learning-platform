@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { TeacherTabParamList } from '../../navigation/types';
 import { AppIcon } from '../../components/app-icon';
-import { PreviewCard, PreviewEmptyState, PreviewPage, PreviewPill, PreviewSection } from '../../components/preview-ui';
+import { PreviewCard, PreviewEmptyState, WorkspacePage, PreviewPill, PreviewSection } from '../../components/preview-ui';
 import { useAuth } from '../../src/auth/auth-provider';
 import { fetchAssignedTalentReviews, submitTalentReviewAssessment } from '../../src/api/talent-reviews';
 import type { TalentReviewRequest } from '../../src/api/talent-reviews';
@@ -84,7 +84,7 @@ export default function TeacherRecitationsScreen() {
   };
 
   return (
-    <PreviewPage role="teacher" title="مركز التسميع والتقييم" subtitle="طلبات مسندة إليك وتقييم يدوي محفوظ على الخادم."
+    <WorkspacePage role="teacher" title="مركز التسميع والتقييم" subtitle="طلبات مسندة إليك وتقييم يدوي محفوظ على الخادم."
       onBack={() => navigation.navigate('Home')}>
       <PreviewCard tone="cream">
         <View style={styles.noticeHeading}><AppIcon name="mic" color="#A77B24" size={22} /><Text style={styles.noticeTitle}>ملفات الصوت غير مفعّلة</Text></View>
@@ -135,7 +135,7 @@ export default function TeacherRecitationsScreen() {
           {saving ? <ActivityIndicator color="#087C68" /> : null}
         </PreviewCard>
       </PreviewSection> : null}
-    </PreviewPage>
+    </WorkspacePage>
   );
 }
 

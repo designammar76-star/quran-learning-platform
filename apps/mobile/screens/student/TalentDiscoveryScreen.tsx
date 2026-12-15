@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { StudentTabParamList } from '../../navigation/types';
 import { AppIcon } from '../../components/app-icon';
-import { PreviewCard, PreviewEmptyState, PreviewPage, PreviewPill, PreviewSection } from '../../components/preview-ui';
+import { PreviewCard, PreviewEmptyState, WorkspacePage, PreviewPill, PreviewSection } from '../../components/preview-ui';
 import { useAuth } from '../../src/auth/auth-provider';
 import { createTalentReviewRequest, fetchMyTalentReviews, resubmitTalentReviewRequest } from '../../src/api/talent-reviews';
 import type { TalentReviewRequest, TalentReviewStatus } from '../../src/api/talent-reviews';
@@ -67,7 +67,7 @@ export default function TalentDiscoveryScreen({ onBack }: { onBack?: () => void 
   };
 
   return (
-    <PreviewPage role="student" title="اكتشاف المواهب" subtitle="اطلب مراجعة فنية بشرية لتلاوتك وتابع مراحلها."
+    <WorkspacePage role="student" title="اكتشاف المواهب" subtitle="اطلب مراجعة فنية بشرية لتلاوتك وتابع مراحلها."
       onBack={onBack ?? (() => navigation.navigate('Home'))}>
       <PreviewCard tone="mint">
         <View style={styles.heroRow}>
@@ -128,7 +128,7 @@ export default function TalentDiscoveryScreen({ onBack }: { onBack?: () => void 
         <View style={styles.notice}><AppIcon name="lock" color="#A77B24" size={18} /><Text style={styles.noticeTitle}>خصوصيتك أولاً</Text></View>
         <Text style={styles.body}>لا تُرفع أو تُخزّن أو تُشغّل تسجيلات صوتية ضمن هذه المرحلة. لا يؤدي الاجتياز الفني تلقائياً إلى النشر العام؛ فالنشر قرار مستقل لاحق.</Text>
       </PreviewCard>
-    </PreviewPage>
+    </WorkspacePage>
   );
 }
 const styles = StyleSheet.create({
