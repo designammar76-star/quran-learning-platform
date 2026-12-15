@@ -8,6 +8,8 @@ import { PreviewCard, PreviewEmptyState, WorkspacePage, PreviewPill, PreviewSect
 import { useAuth } from '../../src/auth/auth-provider';
 import { fetchAssignedTalentReviews, submitTalentReviewAssessment } from '../../src/api/talent-reviews';
 import type { TalentReviewRequest } from '../../src/api/talent-reviews';
+import { fetchTeacherMemorizationAttempts, reviewTeacherMemorizationAttempt } from '../../src/api/quran-journey';
+import type { TeacherMemorizationAttempt } from '../../src/api/quran-journey';
 
 type Criterion = 'accuracy' | 'clarity' | 'performance' | 'etiquette';
 type Decision = 'technically_approved' | 'needs_resubmission' | 'technically_rejected';
@@ -35,13 +37,19 @@ export default function TeacherRecitationsScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [memorizationAttempts, setMemorizationAttempts] = useState<TeacherMemorizationAttempt[]>([]);
+  const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(null);
+  const [memorizationFeedback, setMemorizationFeedback] = useState('');
+  const [memorizationSaving, setMemorizationSaving] = useState(false);
 
   const refresh = useCallback(async () => {
     if (!token) { setRequests([]); setLoading(false); return; }
     setError(null);
     try {
-      const rows = await fetchAssignedTalentReviews(token);
+      const [rows, attempts] = await Promise.all([fetchAssignedTalentReviews(token), fetchTeacherMemorizationAttempts(token)]);
       setRequests(rows);
+      setMemorizationAttempts(attempts);
+      setSelectedAttemptId(current => attempts.some(item => item.id === current) ? current : attempts[0]?.id ?? null);
       setSelectedId(current => rows.some(row => row.id === current) ? current : rows[0]?.id ?? null);
     } catch { setError('تعذر تحميل الطلبات المسندة. تحقق من الاتصال ثم أعد المحاولة.'); }
     finally { setLoading(false); }
@@ -135,6 +143,23 @@ export default function TeacherRecitationsScreen() {
           {saving ? <ActivityIndicator color="#087C68" /> : null}
         </PreviewCard>
       </PreviewSection> : null}
+      <PreviewSection title="محاولات الحفظ والتسميع المباشر" subtitle="اعتماد المرحلة لا يتم إلا من حساب المعلم المعتمد والخادم." trailing={String(memorizationAttempts.length)}>
+        {memorizationAttempts.length === 0 ? <PreviewEmptyState icon="book" title="لا توجد محاولات بانتظارك" body="ستظهر هنا محاولات الطلاب المرتبطين بك بعد إرسالها." /> : null}
+        {memorizationAttempts.map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: selectedAttemptId === item.id }} onPress={() => { setSelectedAttemptId(item.id); setMemorizationFeedback(''); }} style={[styles.queueItem, selectedAttemptId === item.id && styles.queueSelected]}>
+          <View style={styles.queueIcon}><AppIcon name="book" color="#087C68" size={19} /></View>
+          <View style={styles.queueCopy}><Text style={styles.queueTitle}>{item.studentName} · {item.surahName}</Text><Text style={styles.queueMeta}>المرحلة {item.stageNumber} · {item.ageBand ?? 'العمر غير محدد'} · الإصدار {item.version}</Text></View>
+          <PreviewPill label="تسميع مباشر" tone="gold" />
+        </Pressable>)}
+        {selectedAttempt ? <PreviewCard>
+          <Text style={styles.selectedTitle}>تقييم تسميع {selectedAttempt.studentName}</Text>
+          <Text style={styles.helper}>استمع إلى الطالب في جلسة التسميع المباشر، ثم اختر قرارك التعليمي. لا يُستخدم قرار آلي أو حد نجاح رقمي.</Text>
+          <TextInput value={memorizationFeedback} onChangeText={setMemorizationFeedback} multiline textAlign="right" accessibilityLabel="ملاحظات تسميع الحفظ" placeholder="دوّن ملاحظات الحفظ والتجويد..." placeholderTextColor="#92A099" style={styles.feedback} maxLength={2000} />
+          <DecisionButton label="اعتماد المرحلة وإكمالها" disabled={memorizationSaving || !memorizationFeedback.trim()} onPress={() => void saveMemorizationDecision('passed')} />
+          <DecisionButton label="طلب إعادة المحاولة" tone="gold" disabled={memorizationSaving || !memorizationFeedback.trim()} onPress={() => void saveMemorizationDecision('needs_revision')} />
+          <DecisionButton label="رفض المحاولة" tone="red" disabled={memorizationSaving || !memorizationFeedback.trim()} onPress={() => void saveMemorizationDecision('rejected')} />
+          {memorizationSaving ? <ActivityIndicator color="#087C68" /> : null}
+        </PreviewCard> : null}
+      </PreviewSection>
     </WorkspacePage>
   );
 }
