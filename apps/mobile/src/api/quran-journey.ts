@@ -17,7 +17,7 @@ function apiUrl(path: string): string {
   if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !(base.protocol === 'http:' && local))) throw new PlatformApiError('PLATFORM_API_URL_INVALID', 0);
   return new URL('/api/v1' + path, base.origin).toString();
 }
-async function request<T>(path: string, token: string, method: 'GET' | 'POST' = 'GET', body?: unknown): Promise<T> {
+async function request<T>(path: string, token: string, method: 'GET' | 'POST' | 'DELETE' = 'GET', body?: unknown): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 12000);
   try {
@@ -69,4 +69,36 @@ export async function reviewTeacherMemorizationAttempt(token: string, attemptId:
 
 export async function createRecitationPlaybackUrl(token: string, assetId: string): Promise<{playbackUrl:string;expiresInSeconds:number}> {
   return request<{playbackUrl:string;expiresInSeconds:number}>('/recitations/audio/' + encodeURIComponent(assetId) + '/playback',token);
+}
+
+export type RecitationAudioPurpose = 'memorization' | 'talent_review';
+export type RecitationAudioMime = 'audio/mpeg' | 'audio/mp4' | 'audio/wav' | 'audio/webm' | 'audio/aac';
+export type RecitationAudioUploadIntent = {
+  id:string; uploadUrl:string; method:'PUT'; requiredHeaders:Record<string,string>; expiresAt:string; maxBytes:number;
+};
+export async function createRecitationAudioUploadIntent(token:string,input:{
+  purpose:RecitationAudioPurpose; mimeType:RecitationAudioMime; sizeBytes:number; stageNumber?:number; talentReviewRequestId?:string;
+}):Promise<RecitationAudioUploadIntent> {
+  return request<RecitationAudioUploadIntent>('/recitations/audio/upload-intents',token,'POST',input);
+}
+export async function uploadRecitationAudioBlob(intent:RecitationAudioUploadIntent,file:Blob):Promise<void> {
+  if (file.size < 1024 || file.size > intent.maxBytes) throw new PlatformApiError('INVALID_AUDIO_FILE_SIZE',0);
+  let url:URL;
+  try { url=new URL(intent.uploadUrl); } catch { throw new PlatformApiError('AUDIO_UPLOAD_URL_INVALID',0); }
+  if (url.protocol !== 'https:' && !['localhost','127.0.0.1'].includes(url.hostname)) throw new PlatformApiError('AUDIO_UPLOAD_URL_INVALID',0);
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),60000);
+  try {
+    const response=await fetch(url.toString(),{method:'PUT',headers:intent.requiredHeaders,body:file,signal:controller.signal});
+    if(!response.ok) throw new PlatformApiError('AUDIO_UPLOAD_FAILED',response.status);
+  } catch(error) {
+    if(error instanceof PlatformApiError) throw error;
+    throw new PlatformApiError(controller.signal.aborted?'AUDIO_UPLOAD_TIMEOUT':'AUDIO_UPLOAD_FAILED',0);
+  } finally { clearTimeout(timeout); }
+}
+export async function completeRecitationAudioUpload(token:string,assetId:string):Promise<{id:string;status:'ready';verifiedAt:string}> {
+  return request('/recitations/audio/'+encodeURIComponent(assetId)+'/complete',token,'POST');
+}
+export async function deleteOwnRecitationAudio(token:string,assetId:string):Promise<{id:string;status:'deleted'}> {
+  return request('/recitations/audio/'+encodeURIComponent(assetId),token,'DELETE');
 }
