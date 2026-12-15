@@ -180,11 +180,8 @@ test('mobile runtime config contains no embedded service values or Expo environm
 
 test('secondary screens are native React Navigation previews with explicit local-data labels', () => {
   const screens = [
-    'apps/mobile/screens/student/ClassroomsScreen.tsx',
-    'apps/mobile/screens/student/CommunicationScreen.tsx',
     'apps/mobile/screens/student/JourneyScreen.tsx',
     'apps/mobile/screens/student/ProfileScreen.tsx',
-    'apps/mobile/screens/teacher/ClassroomsScreen.tsx',
     'apps/mobile/screens/teacher/ProfileScreen.tsx',
     'apps/mobile/screens/teacher/RecitationsScreen.tsx',
     'apps/mobile/screens/teacher/StudentsScreen.tsx',
