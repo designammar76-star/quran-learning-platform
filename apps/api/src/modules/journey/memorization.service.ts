@@ -45,8 +45,6 @@ export class MemorizationService {
       ].join(' '), [student.id, stageNumber]);
       const progress = progressRows[0];
       if (!progress) throw new ConflictException({ code: 'JOURNEY_STAGE_NOT_STARTED', message: 'Start this journey stage before submitting a memorization attempt.' });
-      if (progress.status !== 'in_progress') throw new ConflictException({ code: 'JOURNEY_STAGE_NOT_IN_PROGRESS', message: 'The stage must be in progress before submitting.' });
-
       const existing = await tx.query<AttemptRow>(
         'SELECT id::text AS id, progress_id::text AS progress_id, student_id::text AS student_id, teacher_id::text AS teacher_id, status, attempt_version, submitted_at FROM memorization_attempts WHERE student_id=$1::uuid AND idempotency_key=$2::uuid',
         [student.id, idempotencyKey],
@@ -55,6 +53,7 @@ export class MemorizationService {
         if (existing[0].progress_id !== progress.id) throw new ConflictException({ code: 'IDEMPOTENCY_KEY_REUSED', message: 'This submission key was already used for another stage.' });
         return { id: existing[0].id, status: existing[0].status, version: existing[0].attempt_version, submittedAt: existing[0].submitted_at, reviewMode: 'live' as const };
       }
+      if (progress.status !== 'in_progress') throw new ConflictException({ code: 'JOURNEY_STAGE_NOT_IN_PROGRESS', message: 'The stage must be in progress before submitting.' });
 
       const reviewers = await tx.query<ActorRow>([
         'SELECT rel.teacher_id::text AS id FROM teacher_student_relationships rel',
