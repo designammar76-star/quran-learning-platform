@@ -5,6 +5,7 @@ on:
     branches:
       - integration/native-app-account-flow
       - fix/stability-runtime-icons-release
+      - 'feat/**'
     paths:
       - ".github/workflows/quality.yml"
       - "scripts/native/**"
