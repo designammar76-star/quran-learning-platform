@@ -32,7 +32,7 @@ export default function StudentJourneyScreen() {
     finally { if (tokenRef.current === requestToken) setLoading(false); }
   }, [token]);
   useEffect(() => {
-    tokenRef.current = token ?? null; setJourney(null); setBusyStage(null); setError(null); setLoading(Boolean(token));
+    tokenRef.current = token ?? null; attemptKeysRef.current = {}; setJourney(null); setBusyStage(null); setError(null); setLoading(Boolean(token));
     if (token) void refresh(); else setLoading(false);
     return () => { if (tokenRef.current === token) tokenRef.current = null; };
   }, [token, refresh]);
