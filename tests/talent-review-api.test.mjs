@@ -37,6 +37,19 @@ test('migration 004 clears reviewer assignment when a request is resubmitted', a
   assert.match(sql, /NEW\.assigned_at\s*:=\s*NULL/);
 });
 
+test('assessment scores are normalized from PostgreSQL numeric strings before reaching mobile clients', async () => {
+  const service = await read('../apps/api/src/modules/talent-reviews/talent-reviews.service.ts');
+
+  assert.match(service, /accuracy_score\?: number \| string \| null/);
+  assert.match(service, /function assessmentScore\(value: number \| string \| null \| undefined\): number/);
+  assert.match(service, /const score = Number\(value\)/);
+  assert.match(service, /Number\.isFinite\(score\) \|\| score < 0 \|\| score > 100/);
+  assert.match(service, /accuracy: assessmentScore\(r\.accuracy_score\)/);
+  assert.match(service, /clarity: assessmentScore\(r\.clarity_score\)/);
+  assert.match(service, /performance: assessmentScore\(r\.performance_score\)/);
+  assert.match(service, /etiquette: assessmentScore\(r\.etiquette_score\)/);
+});
+
 test('admin audit timeline returns the newest bounded window in chronological display order', async () => {
   const service = await read('../apps/api/src/modules/talent-reviews/talent-reviews.service.ts');
 

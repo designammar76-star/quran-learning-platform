@@ -6,8 +6,8 @@ interface OwnerRow { id: string }
 interface RequestRow {
   id: string; status: string; submitted_at: Date | null; assigned_at: Date | null;
   withdrawn_at: Date | null; version: number; created_at: Date; updated_at: Date;
-  accuracy_score?: number | null; clarity_score?: number | null; performance_score?: number | null;
-  etiquette_score?: number | null; makharij_gate?: string | null; tajweed_gate?: string | null;
+  accuracy_score?: number | string | null; clarity_score?: number | string | null; performance_score?: number | string | null;
+  etiquette_score?: number | string | null; makharij_gate?: string | null; tajweed_gate?: string | null;
   assessment_feedback?: string | null; assessment_decision?: string | null; assessment_created_at?: Date | null;
 }
 interface QueueRow {
@@ -15,6 +15,17 @@ interface QueueRow {
   age_band: string | null; created_at: Date; assigned_teacher_id?: string;
 }
 interface TeacherRow { id: string; verification_status: string; verified_at: Date | null; account_status: string }
+
+function assessmentScore(value: number | string | null | undefined): number {
+  if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) {
+    throw new Error('Talent review assessment contains a missing score.');
+  }
+  const score = Number(value);
+  if (!Number.isFinite(score) || score < 0 || score > 100) {
+    throw new Error('Talent review assessment contains an invalid score.');
+  }
+  return score;
+}
 
 @Injectable()
 export class TalentReviewsService {
@@ -35,7 +46,7 @@ export class TalentReviewsService {
       id: r.id, status: r.status, submittedAt: r.submitted_at, assignedAt: r.assigned_at,
       withdrawnAt: r.withdrawn_at, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at,
       assessment: r.assessment_decision ? {
-        scores: { accuracy: r.accuracy_score, clarity: r.clarity_score, performance: r.performance_score, etiquette: r.etiquette_score },
+        scores: { accuracy: assessmentScore(r.accuracy_score), clarity: assessmentScore(r.clarity_score), performance: assessmentScore(r.performance_score), etiquette: assessmentScore(r.etiquette_score) },
         gates: { makharij: r.makharij_gate, tajweed: r.tajweed_gate },
         feedback: r.assessment_feedback, decision: r.assessment_decision, createdAt: r.assessment_created_at,
       } : null,
