@@ -117,7 +117,7 @@ export class MessagingService {
         values.push(before.createdAt,before.id);
       }
       const rows = await tx.query<MessageRow>([
-        'SELECT m.id::text AS id,m.body,m.created_at,to_char(m.created_at AT TIME ZONE \'UTC\', \'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\") AS cursor_created_at,m.sender_id::text AS sender_id,u.display_name AS sender_name',
+        'SELECT m.id::text AS id,m.body,m.created_at,m.created_at::text AS cursor_created_at,m.sender_id::text AS sender_id,u.display_name AS sender_name',
         'FROM messages m JOIN users u ON u.id=m.sender_id',
         'WHERE m.conversation_id=$1::uuid AND m.deleted_at IS NULL',cursorClause,
         'ORDER BY m.created_at ' + (direction==='newer'?'ASC':'DESC') + ',m.id ' + (direction==='newer'?'ASC':'DESC') + ' LIMIT $2',
