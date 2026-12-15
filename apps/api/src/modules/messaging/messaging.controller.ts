@@ -5,7 +5,7 @@ import { RequirePlatformRoles } from '../auth/platform-access.decorator';
 import { SendMessageDto } from './dto/send-message.dto';
 import { MessagingService } from './messaging.service';
 @Controller('messaging')
-@RequirePlatformRoles('teacher','student')
+@RequirePlatformRoles('teacher', 'student')
 export class MessagingController {
   constructor(private readonly messaging: MessagingService) {}
   @Get('contacts') listContacts(@CurrentAuth() auth: AuthContext) { return this.messaging.listContacts(auth.subject); }
