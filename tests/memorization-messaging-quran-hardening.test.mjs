@@ -38,6 +38,12 @@ test('messaging uses server cursor pagination and stable idempotency keys', asyn
   const mobile = await read('../apps/mobile/src/api/classrooms-messaging.ts');
   const migration = await read('../infra/database/migrations/010_messaging_cursor_idempotency.sql');
   assert.match(controller, /@Query\('after'\)/);
+  assert.match(controller, /@Query\('before'\)/);
+  assert.match(service, /MESSAGE_CURSOR_CONFLICT/);
+  assert.match(service, /direction==='older'/);
+  assert.match(mobile, /fetchOlderChatMessages/);
+  assert.match(mobile, /hasOlderChatMessages/);
+  assert.match(mobile, /before/);
   assert.match(service, /INVALID_MESSAGE_CURSOR/);
   assert.match(service, /m\.created_at,m\.id/);
   assert.match(service, /idempotency_key/);
@@ -47,6 +53,10 @@ test('messaging uses server cursor pagination and stable idempotency keys', asyn
   assert.match(mobile, /fetchChatMessagePage/);
   assert.match(mobile, /pendingMessageKeys/);
   assert.match(mobile, /page\.nextCursor/);
+  const studentChat = await read('../apps/mobile/screens/student/CommunicationScreen.tsx');
+  const teacherChat = await read('../apps/mobile/screens/teacher/CommunicationScreen.tsx');
+  assert.match(studentChat, /تحميل الرسائل السابقة/);
+  assert.match(teacherChat, /تحميل الرسائل السابقة/);
 });
 
 test('Quran browser consumes the API catalog only after validating all 114 verse counts', async () => {
