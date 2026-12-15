@@ -43,7 +43,7 @@ export default function TeacherRecitationsScreen() {
   const [memorizationSaving, setMemorizationSaving] = useState(false);
 
   const refresh = useCallback(async () => {
-    if (!token) { setRequests([]); setLoading(false); return; }
+    if (!token) { setRequests([]); setMemorizationAttempts([]); setSelectedAttemptId(null); setLoading(false); return; }
     setError(null);
     try {
       const [rows, attempts] = await Promise.all([fetchAssignedTalentReviews(token), fetchTeacherMemorizationAttempts(token)]);
@@ -54,7 +54,7 @@ export default function TeacherRecitationsScreen() {
     } catch { setError('تعذر تحميل الطلبات المسندة. تحقق من الاتصال ثم أعد المحاولة.'); }
     finally { setLoading(false); }
   }, [token]);
-  useEffect(() => { setRequests([]); setSelectedId(null); setLoading(true); void refresh(); }, [refresh]);
+  useEffect(() => { setRequests([]); setSelectedId(null); setMemorizationAttempts([]); setSelectedAttemptId(null); setMemorizationFeedback(''); setLoading(true); void refresh(); }, [refresh]);
 
   const selected = useMemo(() => requests.find(item => item.id === selectedId) ?? null, [requests, selectedId]);
   const gatesComplete = makharij !== null && tajweed !== null;
@@ -89,6 +89,22 @@ export default function TeacherRecitationsScreen() {
           : 'لم يُحفظ القرار. تحقق من صلاحية الإسناد والاتصال ثم أعد المحاولة.');
       await refresh();
     } finally { setSaving(false); }
+  };
+
+  const selectedAttempt = memorizationAttempts.find(item => item.id === selectedAttemptId) ?? null;
+  const saveMemorizationDecision = async (decision: 'passed' | 'needs_revision' | 'rejected') => {
+    if (!token || !selectedAttempt || memorizationSaving) return;
+    if (!memorizationFeedback.trim()) { Alert.alert('ملاحظات المعلم مطلوبة', 'اكتب ملاحظات واضحة قبل حفظ القرار.'); return; }
+    setMemorizationSaving(true);
+    try {
+      const result = await reviewTeacherMemorizationAttempt(token, selectedAttempt.id, selectedAttempt.version, decision, memorizationFeedback.trim());
+      Alert.alert('تم حفظ قرار التسميع', result.stageCompleted ? 'اعتمد الخادم المرحلة وفتح المرحلة التالية.' : 'تم تسجيل القرار وإعادة المرحلة للطالب للمراجعة.');
+      setMemorizationFeedback('');
+      await refresh();
+    } catch {
+      Alert.alert('تعذر حفظ القرار', 'قد تكون المحاولة تغيرت أو لم تعد مسندة إليك. حدّث القائمة ثم حاول مجدداً.');
+      await refresh();
+    } finally { setMemorizationSaving(false); }
   };
 
   return (
