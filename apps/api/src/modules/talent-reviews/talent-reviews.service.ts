@@ -178,7 +178,7 @@ export class TalentReviewsService {
         "WHERE tr.status = 'assigned' AND tr.assigned_teacher_id IS NOT NULL",
         'ORDER BY tr.assigned_at ASC NULLS LAST, tr.created_at ASC LIMIT 100',
       ].join(' '));
-        version: r.version, ageBand: r.age_band, createdAt: r.created_at, audioAssetId: r.audio_asset_id ?? null,
+      return { requests: rows.map(r => ({ id: r.id, status: r.status, submittedAt: r.submitted_at, version: r.version, ageBand: r.age_band, createdAt: r.created_at, assignedTeacherName: r.teacher_name, assignedTeacherId: r.assigned_teacher_id })) };
     });
   }
 
