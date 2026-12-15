@@ -124,6 +124,25 @@ export class PlatformAccessGuard implements CanActivate {
       return true;
     }
 
+    if (policy.mode === 'recitation_audio_access') {
+      if (account.account_status !== 'active') {
+        throw forbidden('ACCOUNT_NOT_ACTIVE', 'An active platform account is required for private recitation audio.');
+      }
+      if (account.role === 'student') {
+        if (!account.has_student_profile) throw forbidden('PROFILE_INCOMPLETE', 'The student profile is incomplete.');
+        // Product decision: guardian approval is not a prerequisite for submitting
+        // a private recitation. Access remains owner-scoped and teacher-reviewed.
+        return true;
+      }
+      if (account.role === 'teacher') {
+        if (!account.has_teacher_profile || !account.teacher_verified) {
+          throw forbidden('TEACHER_VERIFICATION_PENDING', 'An active verified teacher account is required.');
+        }
+        return true;
+      }
+      throw forbidden('PLATFORM_ROLE_NOT_ALLOWED', 'Only students and verified teachers can access recitation audio.');
+    }
+
     if (policy.mode !== 'roles') {
       throw forbidden(
         'PLATFORM_ACCESS_POLICY_INVALID',
