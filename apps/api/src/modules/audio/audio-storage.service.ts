@@ -158,7 +158,7 @@ export class AudioStorageService {
         teacherId = teacher[0].id;
       } else {
         const request = await tx.query<{id:string;assigned_teacher_id:string|null}>(
-          "SELECT id::text AS id,assigned_teacher_id::text AS assigned_teacher_id FROM talent_review_requests WHERE id=$1::uuid AND student_id=$2::uuid AND status IN ('draft','needs_resubmission','assigned') FOR UPDATE",
+          "SELECT id::text AS id,assigned_teacher_id::text AS assigned_teacher_id FROM talent_review_requests WHERE id=$1::uuid AND student_id=$2::uuid AND status IN ('draft','submitted','needs_resubmission','assigned') FOR UPDATE",
           [input.talentReviewRequestId,student.id],
         );
         if (!request[0]) throw new NotFoundException({ code:'TALENT_REVIEW_REQUEST_NOT_FOUND', message:'The talent review request is not available.' });
