@@ -40,7 +40,7 @@ test('migration 004 clears reviewer assignment when a request is resubmitted', a
 test('admin audit timeline returns the newest bounded window in chronological display order', async () => {
   const service = await read('../apps/api/src/modules/talent-reviews/talent-reviews.service.ts');
 
-  assert.match(service, /'ORDER BY created_at DESC, id DESC LIMIT 100'/);
-  assert.match(service, /'ORDER BY e\\.created_at ASC, e\\.id ASC'/);
-  assert.doesNotMatch(service, /WHERE e\\.request_id = \\$1::uuid ORDER BY e\\.created_at ASC, e\\.id ASC LIMIT 100/);
+  assert.ok(service.includes("'ORDER BY created_at DESC, id DESC LIMIT 100'"));
+  assert.ok(service.includes("'ORDER BY e.created_at ASC, e.id ASC'"));
+  assert.ok(!service.includes("WHERE e.request_id = $1::uuid ORDER BY e.created_at ASC, e.id ASC LIMIT 100"));
 });
