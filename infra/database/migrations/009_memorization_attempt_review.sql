@@ -27,7 +27,7 @@ BEGIN
       WHERE p.id = NEW.progress_id AND p.student_id = NEW.student_id
         AND p.status = 'in_progress'
     ) THEN
-      RAISE EXCEPTION 'The attempt must belong to the student's active journey stage.' USING ERRCODE='23514';
+      RAISE EXCEPTION 'The attempt must belong to the student''s active journey stage.' USING ERRCODE='23514';
     END IF;
     IF NOT EXISTS (
       SELECT 1 FROM users t JOIN teacher_profiles tp ON tp.user_id=t.id
