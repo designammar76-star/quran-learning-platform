@@ -12,8 +12,8 @@ export class MessagingController {
   @Get('conversations') listConversations(@CurrentAuth() auth: AuthContext) { return this.messaging.listConversations(auth.subject); }
   @Post('private/:otherUserId') openPrivate(@CurrentAuth() auth: AuthContext,@Param('otherUserId',new ParseUUIDPipe()) otherUserId:string) { return this.messaging.openPrivate(auth.subject,otherUserId); }
   @Get('conversations/:conversationId/messages')
-  listMessages(@CurrentAuth() auth:AuthContext,@Param('conversationId',new ParseUUIDPipe()) conversationId:string,@Query('limit',new DefaultValuePipe(50),ParseIntPipe) limit:number,@Query('after') after?:string) {
-    return this.messaging.listMessages(auth.subject,conversationId,limit,after);
+  listMessages(@CurrentAuth() auth:AuthContext,@Param('conversationId',new ParseUUIDPipe()) conversationId:string,@Query('limit',new DefaultValuePipe(50),ParseIntPipe) limit:number,@Query('after') after?:string,@Query('before') before?:string) {
+    return this.messaging.listMessages(auth.subject,conversationId,limit,after,before);
   }
   @Post('conversations/:conversationId/messages')
   sendMessage(@CurrentAuth() auth:AuthContext,@Param('conversationId',new ParseUUIDPipe()) conversationId:string,@Body() input:SendMessageDto) {
