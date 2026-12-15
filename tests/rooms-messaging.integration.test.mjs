@@ -132,6 +132,21 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
     const newerPage = await messaging.listMessages(teacher.subject, groupConversation.id, 5, latestPage.nextCursor);
     assert.equal(newerPage.messages.length, 1);
     assert.equal(newerPage.messages[0].body, 'رسالة أحدث من المؤشر');
+    const stressStartedAt = Date.now();
+    await Promise.all(Array.from({ length: 40 }, (_, index) =>
+      messaging.sendMessage(studentA.subject, groupConversation.id, 'حمل متزامن ' + index, randomUUID()),
+    ));
+    const stressDurationMs = Date.now() - stressStartedAt;
+    assert.ok(stressDurationMs < 30000, '40 concurrent sends should complete within the integration smoke-test budget.');
+    let historyPage = await messaging.listMessages(teacher.subject, groupConversation.id, 10);
+    const fullHistory = [...historyPage.messages];
+    while (historyPage.hasOlder && historyPage.previousCursor) {
+      historyPage = await messaging.listMessages(teacher.subject, groupConversation.id, 10, undefined, historyPage.previousCursor);
+      fullHistory.unshift(...historyPage.messages);
+    }
+    const concurrentHistory = fullHistory.filter(message => message.body.startsWith('حمل متزامن '));
+    assert.equal(concurrentHistory.length, 40);
+    assert.equal(new Set(concurrentHistory.map(message => message.id)).size, 40);
     await assert.rejects(
       messaging.listMessages(studentB.subject, groupConversation.id),
       error => error.getStatus() === 404 && error.getResponse().code === 'CONVERSATION_NOT_FOUND',
