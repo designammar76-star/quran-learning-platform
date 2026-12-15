@@ -55,6 +55,18 @@ test('audio files are bounded, signature-checked, decoded, duration-limited, and
   assert.match(migration,/deletion_pending/);
 });
 
+test('verified recordings are surfaced only in the assigned teacher review queues', async () => {
+  const memorization = await read('../apps/api/src/modules/journey/memorization.service.ts');
+  const talent = await read('../apps/api/src/modules/talent-reviews/talent-reviews.service.ts');
+  const teacherUi = await read('../apps/mobile/screens/teacher/RecitationsScreen.tsx');
+  assert.match(memorization,/audio\.memorization_attempt_id=a\.id/);
+  assert.match(memorization,/audioAssetId: row\.audio_asset_id/);
+  assert.match(talent,/WHERE tr\.assigned_teacher_id = \$1::uuid AND tr\.status = \\'assigned\\'/);
+  assert.match(talent,/audioAssetId: r\.audio_asset_id/);
+  assert.match(teacherUi,/createRecitationPlaybackUrl/);
+  assert.match(teacherUi,/تشغيل تسجيل الموهبة/);
+});
+
 test('retention cleanup is automatic, retryable, and serialized across API replicas', async () => {
   const worker = await read('../apps/api/src/modules/audio/audio-retention.worker.ts');
   const service = await read('../apps/api/src/modules/audio/audio-storage.service.ts');
