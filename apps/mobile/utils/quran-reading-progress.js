@@ -1,5 +1,9 @@
 const READING_PROGRESS_VERSION = 1;
 const QURAN_READING_PROGRESS_STORAGE_KEY = '@hifzroom/quran-reading-progress/v1';
+function getQuranReadingProgressStorageKey(userId) {
+  if (typeof userId !== 'string' || !userId.trim()) return null;
+  return QURAN_READING_PROGRESS_STORAGE_KEY + '/' + encodeURIComponent(userId.trim());
+}
 
 function isValidReadingProgressRecord(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -53,6 +57,7 @@ function parseReadingProgressRecord(rawValue) {
 
 module.exports = {
   QURAN_READING_PROGRESS_STORAGE_KEY,
+  getQuranReadingProgressStorageKey,
   createReadingProgressRecord,
   parseReadingProgressRecord,
 };

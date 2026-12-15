@@ -1,0 +1,43 @@
+import { MOBILE_RUNTIME_CONFIG } from '../config/runtime-config';
+import { PlatformApiError } from './platform-account';
+export type QuranSurah = { number: number; arabicName: string; verseCount: number; sourceVersion: string };
+export type JourneyStage = {
+  stageNumber: number; surahNumber: number; surahName: string; verseCount: number;
+  status: 'locked' | 'available' | 'in_progress' | 'submitted' | 'needs_revision' | 'passed_pending_approval' | 'completed';
+  updatedAt: string | null;
+};
+export type StudentJourney = { stages: JourneyStage[]; completedCount: number; activeStageNumber: number | null };
+function apiUrl(path: string): string {
+  const raw = MOBILE_RUNTIME_CONFIG.apiUrl.trim();
+  if (!raw) throw new PlatformApiError('PLATFORM_API_NOT_CONFIGURED', 0);
+  let base: URL;
+  try { base = new URL(raw); } catch { throw new PlatformApiError('PLATFORM_API_URL_INVALID', 0); }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
+  if (base.username || base.password || base.search || base.hash || (base.protocol !== 'https:' && !(base.protocol === 'http:' && local))) throw new PlatformApiError('PLATFORM_API_URL_INVALID', 0);
+  return new URL('/api/v1' + path, base.origin).toString();
+}
+async function request<T>(path: string, token: string, method: 'GET' | 'POST' = 'GET'): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(apiUrl(path), { method, headers: { Accept: 'application/json', Authorization: 'Bearer ' + token }, signal: controller.signal });
+    const payload: unknown = await response.json().catch(() => null);
+    if (!response.ok || !payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      const data = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {};
+      throw new PlatformApiError(typeof data.message === 'string' ? data.message : 'PLATFORM_API_REQUEST_FAILED', response.status, typeof data.code === 'string' ? data.code : undefined);
+    }
+    return payload as T;
+  } catch (error) {
+    if (error instanceof PlatformApiError) throw error;
+    throw new PlatformApiError(controller.signal.aborted ? 'PLATFORM_API_TIMEOUT' : 'PLATFORM_API_UNAVAILABLE', 0);
+  } finally { clearTimeout(timeout); }
+}
+export async function fetchQuranSurahs(token: string): Promise<QuranSurah[]> {
+  return (await request<{ surahs: QuranSurah[] }>('/quran/surahs', token)).surahs;
+}
+export async function fetchStudentJourney(token: string): Promise<StudentJourney> {
+  return request<StudentJourney>('/journey/me', token);
+}
+export async function startJourneyStage(token: string, stageNumber: number): Promise<JourneyStage> {
+  return request<JourneyStage>('/journey/stages/' + stageNumber + '/start', token, 'POST');
+}

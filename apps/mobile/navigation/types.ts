@@ -17,7 +17,7 @@ export type StudentTabParamList = {
   Home: undefined;
   Quran: undefined;
   Journey: undefined;
-  Communication: undefined;
+  Communication: { classroomId?: string } | undefined;
   Profile: undefined;
   Classrooms: undefined;
   TalentDiscovery: undefined;
@@ -27,7 +27,7 @@ export type TeacherTabParamList = {
   Home: undefined;
   Students: undefined;
   Classrooms: undefined;
-  Communication: undefined;
+  Communication: { classroomId?: string } | undefined;
   Recitations: undefined;
   Profile: undefined;
   Tasks: undefined;

@@ -11,12 +11,13 @@ import {
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useAuth } from '../../src/auth/auth-provider';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { AppIcon } from '../../components/app-icon';
 import type { StudentTabParamList } from '../../navigation/types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  QURAN_READING_PROGRESS_STORAGE_KEY,
+  getQuranReadingProgressStorageKey,
   createReadingProgressRecord,
   parseReadingProgressRecord,
 } from '../../utils/quran-reading-progress';
@@ -127,6 +128,8 @@ const COLORS = {
 
 export default function StudentQuranScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<StudentTabParamList>>();
+  const { session } = useAuth();
+  const progressStorageKey = getQuranReadingProgressStorageKey(session?.user.id);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<SurahFilter>('all');
   const [selectedSurahNumber, setSelectedSurahNumber] = useState<number | null>(null);
@@ -144,10 +147,12 @@ export default function StudentQuranScreen() {
 
   useEffect(() => {
     let active = true;
-
+    setReadingProgressReady(false); setLastReadingProgress(null);
+    setSelectedSurahNumber(null); setSelectedPageNumber(null); setSelectedBoundaryVerseKey(null);
     const restoreReadingProgress = async () => {
+      if (!progressStorageKey) { setReadingProgressReady(true); return; }
       try {
-        const storedValue = await AsyncStorage.getItem(QURAN_READING_PROGRESS_STORAGE_KEY);
+        const storedValue = await AsyncStorage.getItem(progressStorageKey);
         const progress = parseReadingProgressRecord(storedValue);
         if (!progress) return;
 
@@ -173,7 +178,7 @@ export default function StudentQuranScreen() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [progressStorageKey]);
 
   const selectedSurah = selectedSurahNumber
     ? surahs.find((surah) => surah.number === selectedSurahNumber) ?? null
@@ -237,7 +242,7 @@ export default function StudentQuranScreen() {
     : null;
 
   useEffect(() => {
-    if (!readingProgressReady || selectedSurahNumber === null || selectedPageNumber === null) return;
+    if (!progressStorageKey || !readingProgressReady || selectedSurahNumber === null || selectedPageNumber === null) return;
 
     const page = mushafPages[selectedPageNumber - 1];
     if (!page) return;
@@ -257,8 +262,8 @@ export default function StudentQuranScreen() {
 
     if (!progress) return;
     setLastReadingProgress(progress);
-    void AsyncStorage.setItem(QURAN_READING_PROGRESS_STORAGE_KEY, JSON.stringify(progress)).catch(() => undefined);
-  }, [readingProgressReady, selectedBoundaryVerseKey, selectedPageNumber, selectedSurahNumber]);
+    void AsyncStorage.setItem(progressStorageKey, JSON.stringify(progress)).catch(() => undefined);
+  }, [progressStorageKey, readingProgressReady, selectedBoundaryVerseKey, selectedPageNumber, selectedSurahNumber]);
 
   useEffect(() => {
     if (!selectedBoundaryVerseKey || selectedBoundaryAyahY === null) return;

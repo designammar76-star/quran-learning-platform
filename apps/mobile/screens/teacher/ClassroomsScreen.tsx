@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -13,6 +13,7 @@ export default function TeacherClassroomsScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<TeacherTabParamList>>();
   const { session } = useAuth();
   const token = session?.access_token;
+  const sessionTokenRef = useRef<string | null>(token ?? null);
   const [rooms, setRooms] = useState<Classroom[]>([]);
   const [students, setStudents] = useState<MessagingContact[]>([]);
   const [creatingFor, setCreatingFor] = useState<string | null>(null);
@@ -27,12 +28,18 @@ export default function TeacherClassroomsScreen() {
     setError(null);
     try {
       const [list, relatedContacts, pendingMembers] = await Promise.all([fetchMyClassrooms(token), fetchMessagingContacts(token), fetchMyPendingClassroomMembers(token)]);
+      if (sessionTokenRef.current !== token) return;
       setStudents(relatedContacts.filter(contact => contact.role === 'student'));
       setRooms(list); setPending(pendingMembers);
-    } catch { setError('تعذر تحميل الحلقات أو طلبات الانضمام. تحقق من الاتصال والصلاحيات.'); }
-    finally { setLoading(false); }
+    } catch { if (sessionTokenRef.current === token) setError('تعذر تحميل الحلقات أو طلبات الانضمام. تحقق من الاتصال والصلاحيات.'); }
+    finally { if (sessionTokenRef.current === token) setLoading(false); }
   }, [token]);
-  useEffect(() => { setRooms([]); setStudents([]); setPending([]); setTitle(''); setCreating(false); setCreatingFor(null); setBusyId(null); setError(null); setLoading(true); void refresh(); }, [refresh]);
+  useEffect(() => {
+    sessionTokenRef.current = token ?? null;
+    setRooms([]); setStudents([]); setPending([]); setTitle(''); setCreating(false); setCreatingFor(null); setBusyId(null); setError(null); setLoading(Boolean(token));
+    if (token) void refresh(); else setLoading(false);
+    return () => { if (sessionTokenRef.current === token) sessionTokenRef.current = null; };
+  }, [token, refresh]);
   const create = async () => {
     const clean = title.trim();
     if (!token || !clean || creating) return;
@@ -82,6 +89,7 @@ export default function TeacherClassroomsScreen() {
         <View style={styles.heading}><PreviewPill label={room.status === 'active' ? 'نشطة' : room.status} tone="green" /><Text style={styles.roomTitle}>{room.title}</Text></View>
         <PreviewRow label="النوع" value={room.type === 'group' ? 'جماعية' : 'فردية'} icon="book" />
         <PreviewRow label="الأعضاء النشطون" value={String(room.memberCount)} icon="book" />
+        {room.status === 'active' ? <Pressable onPress={() => navigation.navigate('Communication', { classroomId: room.id })} style={styles.openConversation}><AppIcon name="message" color="#087C68" size={15} /><Text style={styles.openConversationText}>فتح محادثة الحلقة</Text></Pressable> : null}
       </PreviewCard>)}
     </PreviewSection>
     <PreviewSection title="طلبات الانضمام" subtitle="لا تُقبل العضوية إلا بعد موافقة مالك الحلقة." trailing={String(pending.length)}>
@@ -103,6 +111,8 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row-reverse', justifyContent: 'space-between', alignItems: 'center' },
   roomTitle: { color: '#173A32', fontSize: 12, fontWeight: '900', textAlign: 'right' },
   helper: { color: '#75847E', fontSize: 10, textAlign: 'right' },
+  openConversation: { minHeight: 40, borderRadius: 11, borderWidth: 1, borderColor: '#BBDCD0', backgroundColor: '#F0F8F4', flexDirection: 'row-reverse', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  openConversationText: { color: '#087C68', fontSize: 11, fontWeight: '800' },
   error: { color: '#A34D43', fontSize: 11, textAlign: 'right' },
   refresh: { minHeight: 40, flexDirection: 'row-reverse', justifyContent: 'center', alignItems: 'center', gap: 7, backgroundColor: '#EAF5F1', borderRadius: 12 },
   refreshText: { color: '#087C68', fontSize: 10, fontWeight: '800' },

@@ -7,6 +7,7 @@ export type QuranReadingProgress = {
 };
 
 export const QURAN_READING_PROGRESS_STORAGE_KEY: string;
+export function getQuranReadingProgressStorageKey(userId: string | null | undefined): string | null;
 
 export function createReadingProgressRecord(
   location: { surahNumber: number; pageNumber: number; verseKey: string },
