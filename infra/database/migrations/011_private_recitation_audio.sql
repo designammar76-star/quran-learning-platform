@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS recitation_audio_assets (
   object_key TEXT NOT NULL UNIQUE,
   mime_type VARCHAR(32) NOT NULL CHECK (mime_type IN ('audio/mpeg','audio/mp4','audio/wav','audio/webm','audio/aac')),
   size_bytes BIGINT NOT NULL CHECK (size_bytes BETWEEN 1024 AND 26214400),
+  duration_seconds NUMERIC(8,2),
   status VARCHAR(24) NOT NULL DEFAULT 'upload_pending' CHECK (status IN ('upload_pending','ready','rejected','deletion_pending','deleted')),
   progress_id UUID REFERENCES student_journey_progress(id) ON DELETE RESTRICT,
   memorization_attempt_id UUID REFERENCES memorization_attempts(id) ON DELETE RESTRICT,
@@ -23,8 +24,9 @@ CREATE TABLE IF NOT EXISTS recitation_audio_assets (
     (purpose='memorization' AND progress_id IS NOT NULL AND talent_review_request_id IS NULL)
     OR (purpose='talent_review' AND talent_review_request_id IS NOT NULL AND progress_id IS NULL)
   ),
+  CONSTRAINT recitation_audio_duration_check CHECK (duration_seconds IS NULL OR duration_seconds BETWEEN 0.5 AND 1800),
   CONSTRAINT recitation_audio_state_check CHECK (
-    (status='ready' AND uploaded_at IS NOT NULL AND verified_at IS NOT NULL AND deleted_at IS NULL)
+    (status='ready' AND uploaded_at IS NOT NULL AND verified_at IS NOT NULL AND duration_seconds IS NOT NULL AND deleted_at IS NULL)
     OR (status='deleted' AND deleted_at IS NOT NULL)
     OR (status IN ('upload_pending','rejected','deletion_pending') AND deleted_at IS NULL)
   )
