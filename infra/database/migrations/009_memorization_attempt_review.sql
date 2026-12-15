@@ -56,6 +56,7 @@ BEGIN
     END IF;
     IF actor_value IS DISTINCT FROM OLD.teacher_id OR NOT EXISTS (
       SELECT 1 FROM users t JOIN teacher_profiles tp ON tp.user_id=t.id
+      JOIN teacher_student_relationships rel ON rel.teacher_id=t.id AND rel.student_id=OLD.student_id AND rel.status='active'
       WHERE t.id=actor_value AND t.role='teacher' AND t.status='active'
         AND tp.verification_status='approved' AND tp.verified_at IS NOT NULL
     ) THEN
