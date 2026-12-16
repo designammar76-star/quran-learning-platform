@@ -230,7 +230,7 @@ export class AudioStorageService {
     });
     if (result.rejected) {
       await this.deleteObject(result.objectKey);
-      await this.database.query("UPDATE recitation_audio_assets SET status='rejected',updated_at=now() WHERE id=$1::uuid AND status='upload_pending'",[assetId]);
+      await this.database.query("UPDATE recitation_audio_assets SET status='rejected',updated_at=now() WHERE id=$1::uuid AND status='upload_pending'",[assetId], subject);
       throw new BadRequestException({ code:result.code, message:'The uploaded audio did not pass server validation.' });
     }
     return result;
@@ -334,7 +334,7 @@ export class AudioStorageService {
     });
     if (!asset) return {id:assetId,status:'deleted' as const};
     await this.deleteObject(asset.object_key);
-    await this.database.transaction(async tx => {
+    await this.database.workerTransaction(async tx => {
       await tx.query("UPDATE recitation_audio_assets SET status='deleted',deleted_at=now(),updated_at=now() WHERE id=$1::uuid AND status='deletion_pending'",[asset.id]);
       await this.audit(tx,asset.id,asset.student_id,'deleted_by_owner');
     });
@@ -345,7 +345,7 @@ export class AudioStorageService {
     this.storageConfiguration();
     if (this.retentionDays < 1 || this.auditRetentionDays < 1) throw new ServiceUnavailableException({code:'AUDIO_RETENTION_POLICY_REQUIRED',message:'Approved audio and audit retention periods are required for cleanup.'});
     if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new BadRequestException('Invalid purge batch size.');
-    return this.database.transaction(async tx => {
+    return this.database.workerTransaction(async tx => {
       const lock = await tx.query<{ acquired:boolean }>("SELECT pg_try_advisory_xact_lock(hashtext('hifzroom:recitation-audio-retention')) AS acquired");
       if (!lock[0]?.acquired) return { deleted:0, skipped:true as const };
       const expired = await tx.query<AudioAsset>(

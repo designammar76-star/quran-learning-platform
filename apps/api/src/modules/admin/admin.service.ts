@@ -65,7 +65,7 @@ export class AdminService {
   }
 
 
-  async listPendingReviews(limit = 50) {
+  async listPendingReviews(verifiedAdminSubject: string, limit = 50) {
     this.assertReviewEnabled();
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new BadRequestException({
@@ -87,7 +87,7 @@ export class AdminService {
           'ORDER BY u.created_at ASC LIMIT $1',
         ].join(' '),
         [limit],
-      ),
+      , verifiedAdminSubject),
       this.database.query(
         [
           'SELECT u.id::text AS id, u.display_name AS "displayName",',
@@ -99,7 +99,7 @@ export class AdminService {
           'ORDER BY u.created_at ASC LIMIT $1',
         ].join(' '),
         [limit],
-      ),
+      , verifiedAdminSubject),
     ]);
 
     return { students, teachers };
@@ -228,7 +228,7 @@ export class AdminService {
         consentId: consent.id,
         created: true,
       };
-    });
+    }, verifiedAdminSubject);
   }
 
   async reviewTeacher(
@@ -308,6 +308,6 @@ export class AdminService {
         accountStatus: nextStatus as 'active' | 'suspended',
         verificationStatus: input.decision,
       };
-    });
+    }, verifiedAdminSubject);
   }
 }

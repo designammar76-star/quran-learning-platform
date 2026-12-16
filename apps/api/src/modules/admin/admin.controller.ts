@@ -24,9 +24,10 @@ export class AdminController {
 
   @Get('account-reviews')
   listPendingReviews(
+    @CurrentAuth() auth: AuthContext,
     @Query('limit', new DefaultValuePipe(50), ParseIntPipe) limit: number,
   ) {
-    return this.admin.listPendingReviews(limit);
+    return this.admin.listPendingReviews(auth.subject, limit);
   }
 
   @Post('students/:studentId/guardian-consent')

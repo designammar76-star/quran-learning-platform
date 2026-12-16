@@ -55,14 +55,12 @@ export class UsersService {
       '(tp.user_id IS NOT NULL) AS has_teacher_profile,',
       'tp.verification_status AS teacher_verification_status,',
       '(tp.verified_at IS NOT NULL) AS teacher_verified,',
-      'EXISTS (SELECT 1 FROM guardian_consents gc',
-      "WHERE gc.student_id = u.id AND gc.consent_status = 'verified'",
-      'AND gc.verified_at IS NOT NULL AND gc.revoked_at IS NULL) AS guardian_consent_verified',
+      'private.has_verified_guardian_consent(u.id) AS guardian_consent_verified',
       'FROM users u LEFT JOIN student_profiles sp ON sp.user_id = u.id',
       'LEFT JOIN teacher_profiles tp ON tp.user_id = u.id',
       "WHERE u.auth_provider = 'supabase' AND u.auth_subject = $1 LIMIT 1",
     ].join(' ');
-    const rows = await this.database.query<CurrentAccountRow>(statement, [subject]);
+    const rows = await this.database.query<CurrentAccountRow>(statement, [subject], subject);
     const row = rows[0];
     if (!row) {
       throw new NotFoundException({
