@@ -4,8 +4,14 @@
 
 DO $$
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    CREATE ROLE anon NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
     CREATE ROLE authenticated NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'hifzroom_runtime') THEN
+    CREATE ROLE hifzroom_runtime NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'hifzroom_api_login') THEN
@@ -26,7 +32,7 @@ END $$;
 ALTER ROLE hifzroom_api_login NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE hifzroom_worker_login NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE hifzroom_worker NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-GRANT authenticated TO hifzroom_api_login;
+GRANT hifzroom_runtime TO hifzroom_api_login;
 GRANT hifzroom_worker TO hifzroom_worker_login;
 
 DO $$
@@ -47,7 +53,7 @@ END $$;
 
 CREATE SCHEMA IF NOT EXISTS private;
 REVOKE ALL ON SCHEMA private FROM PUBLIC;
-GRANT USAGE ON SCHEMA private TO authenticated, hifzroom_worker;
+GRANT USAGE ON SCHEMA private TO hifzroom_runtime;
 
 CREATE OR REPLACE FUNCTION private.current_subject()
 RETURNS uuid
@@ -285,10 +291,52 @@ AS $$
         )
       )
   )
-$$;
+$;
+
+CREATE OR REPLACE FUNCTION private.can_manage_task(p_task_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, private
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM public.tasks AS task
+    WHERE task.id = p_task_id
+      AND task.created_by_teacher_id = private.current_actor_id()
+      AND private.can_manage_classroom(task.classroom_id)
+  )
+$;
+
+CREATE OR REPLACE FUNCTION private.can_manage_conversation_member(
+  p_conversation_id uuid,
+  p_member_user_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, private
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM public.conversations AS c
+    WHERE c.id = p_conversation_id
+      AND (
+        (c.type = 'classroom_group'
+          AND private.can_manage_classroom(c.classroom_id)
+          AND (p_member_user_id = private.current_actor_id()
+            OR private.has_active_teacher_student_relationship(p_member_user_id, private.current_actor_id())))
+        OR
+        (c.type = 'teacher_student_private'
+          AND private.current_actor_id() IN (c.student_id, c.teacher_id)
+          AND p_member_user_id IN (c.student_id, c.teacher_id)
+          AND private.has_active_teacher_student_relationship(c.student_id, c.teacher_id))
+      )
+  )
+$;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA private FROM PUBLIC;
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA private TO authenticated;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA private TO hifzroom_runtime;
 
 -- Replace raw app.actor_id attribution with the Supabase subject carried by the
 -- verified request context and mapped to the internal platform user.
@@ -509,31 +557,31 @@ REVOKE ALL ON public.users, public.student_profiles, public.teacher_profiles, pu
 FROM anon;
 
 -- Runtime grants are deliberately separated from row policies.
-GRANT USAGE ON SCHEMA public TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.users TO authenticated;
-GRANT SELECT, INSERT ON public.student_profiles TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.teacher_profiles TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.guardian_consents TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.classrooms TO authenticated;
-GRANT SELECT, UPDATE ON public.teacher_student_relationships TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.classroom_memberships TO authenticated;
-GRANT SELECT, INSERT ON public.conversations TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.conversation_members TO authenticated;
-GRANT SELECT, INSERT ON public.messages TO authenticated;
-GRANT SELECT ON public.quran_surahs, public.journey_stages TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.student_journey_progress TO authenticated;
-GRANT SELECT, INSERT ON public.memorization_attempts TO authenticated;
-GRANT UPDATE (status, score, teacher_feedback, reviewed_at, attempt_version) ON public.memorization_attempts TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.tasks TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.task_assignments TO authenticated;
-GRANT INSERT ON public.audit_logs TO authenticated;
-GRANT SELECT, INSERT, UPDATE ON public.talent_review_requests TO authenticated;
-GRANT SELECT ON public.talent_review_events TO authenticated;
-GRANT SELECT, INSERT ON public.talent_review_assessments TO authenticated;
-GRANT SELECT, INSERT ON public.recitation_audio_assets TO authenticated;
+GRANT USAGE ON SCHEMA public TO hifzroom_runtime;
+GRANT SELECT, INSERT, UPDATE ON public.users TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.student_profiles TO hifzroom_runtime;
+GRANT SELECT, INSERT, UPDATE ON public.teacher_profiles TO hifzroom_runtime;
+GRANT SELECT, INSERT, UPDATE ON public.guardian_consents TO hifzroom_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.classrooms TO hifzroom_runtime;
+GRANT SELECT, UPDATE ON public.teacher_student_relationships TO hifzroom_runtime;
+GRANT SELECT, INSERT, UPDATE ON public.classroom_memberships TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.conversations TO hifzroom_runtime;
+GRANT SELECT, INSERT, UPDATE ON public.conversation_members TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.messages TO hifzroom_runtime;
+GRANT SELECT ON public.quran_surahs, public.journey_stages TO hifzroom_runtime;
+GRANT SELECT, INSERT, UPDATE ON public.student_journey_progress TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.memorization_attempts TO hifzroom_runtime;
+GRANT UPDATE (status, score, teacher_feedback, reviewed_at, attempt_version) ON public.memorization_attempts TO hifzroom_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.tasks TO hifzroom_runtime;
+GRANT SELECT, INSERT, UPDATE ON public.task_assignments TO hifzroom_runtime;
+GRANT INSERT ON public.audit_logs TO hifzroom_runtime;
+GRANT SELECT, INSERT, UPDATE ON public.talent_review_requests TO hifzroom_runtime;
+GRANT SELECT ON public.talent_review_events TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.talent_review_assessments TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.recitation_audio_assets TO hifzroom_runtime;
 GRANT UPDATE (status, uploaded_at, verified_at, duration_seconds, deleted_at, updated_at, memorization_attempt_id)
-  ON public.recitation_audio_assets TO authenticated;
-GRANT INSERT ON public.recitation_audio_access_events TO authenticated;
+  ON public.recitation_audio_assets TO hifzroom_runtime;
+GRANT INSERT ON public.recitation_audio_access_events TO hifzroom_runtime;
 
 -- Worker access is constrained to audio metadata and its audit stream only.
 GRANT USAGE ON SCHEMA public TO hifzroom_worker;
@@ -542,10 +590,15 @@ GRANT SELECT, INSERT, DELETE ON public.recitation_audio_access_events TO hifzroo
 
 -- users
 CREATE POLICY users_select_self_or_admin ON public.users
-  FOR SELECT TO authenticated
-  USING (id = private.current_actor_id() OR private.is_admin());
+  FOR SELECT TO hifzroom_runtime
+  USING (
+    id = private.current_actor_id()
+    OR private.is_admin()
+    OR private.is_teacher_of(id)
+    OR private.has_active_teacher_student_relationship(private.current_actor_id(), id)
+  );
 CREATE POLICY users_insert_own_onboarding ON public.users
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     auth_provider = 'supabase'
     AND auth_subject = private.current_subject()::text
@@ -553,16 +606,16 @@ CREATE POLICY users_insert_own_onboarding ON public.users
     AND status = 'pending'
   );
 CREATE POLICY users_update_admin_only ON public.users
-  FOR UPDATE TO authenticated
+  FOR UPDATE TO hifzroom_runtime
   USING (private.is_admin())
   WITH CHECK (private.is_admin());
 
 -- student_profiles
 CREATE POLICY student_profiles_select_scope ON public.student_profiles
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (user_id = private.current_actor_id() OR private.is_teacher_of(user_id) OR private.is_admin());
 CREATE POLICY student_profiles_insert_self ON public.student_profiles
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     user_id = private.current_actor_id()
     AND EXISTS (SELECT 1 FROM public.users u WHERE u.id = user_id AND u.role = 'student')
@@ -570,57 +623,57 @@ CREATE POLICY student_profiles_insert_self ON public.student_profiles
 
 -- teacher_profiles
 CREATE POLICY teacher_profiles_select_self_or_admin ON public.teacher_profiles
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (user_id = private.current_actor_id() OR private.is_admin());
 CREATE POLICY teacher_profiles_insert_self ON public.teacher_profiles
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     user_id = private.current_actor_id()
     AND EXISTS (SELECT 1 FROM public.users u WHERE u.id = user_id AND u.role = 'teacher')
   );
 CREATE POLICY teacher_profiles_update_admin ON public.teacher_profiles
-  FOR UPDATE TO authenticated
+  FOR UPDATE TO hifzroom_runtime
   USING (private.is_admin())
   WITH CHECK (private.is_admin());
 
 -- guardian_consents
 CREATE POLICY guardian_consents_admin_only ON public.guardian_consents
-  FOR ALL TO authenticated
+  FOR ALL TO hifzroom_runtime
   USING (private.is_admin())
   WITH CHECK (private.is_admin());
 
 -- classrooms
 CREATE POLICY classrooms_select_related ON public.classrooms
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (
     owner_teacher_id = private.current_actor_id()
     OR private.is_active_classroom_member(id)
     OR private.is_admin()
   );
 CREATE POLICY classrooms_insert_verified_owner ON public.classrooms
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     owner_teacher_id = private.current_actor_id()
     AND private.is_active_verified_teacher(owner_teacher_id)
   );
 CREATE POLICY classrooms_update_owner_or_admin ON public.classrooms
-  FOR UPDATE TO authenticated
+  FOR UPDATE TO hifzroom_runtime
   USING (private.can_manage_classroom(id) OR private.is_admin())
   WITH CHECK (owner_teacher_id = private.current_actor_id() OR private.is_admin());
 CREATE POLICY classrooms_delete_owner_or_admin ON public.classrooms
-  FOR DELETE TO authenticated
+  FOR DELETE TO hifzroom_runtime
   USING (private.can_manage_classroom(id) OR private.is_admin());
 
 -- teacher_student_relationships
 CREATE POLICY teacher_student_relationships_select_parties ON public.teacher_student_relationships
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (
     student_id = private.current_actor_id()
     OR teacher_id = private.current_actor_id()
     OR private.is_admin()
   );
 CREATE POLICY teacher_student_relationships_update_teacher_classroom ON public.teacher_student_relationships
-  FOR UPDATE TO authenticated
+  FOR UPDATE TO hifzroom_runtime
   USING (teacher_id = private.current_actor_id() OR private.is_admin())
   WITH CHECK (
     (teacher_id = private.current_actor_id()
@@ -630,14 +683,14 @@ CREATE POLICY teacher_student_relationships_update_teacher_classroom ON public.t
 
 -- classroom_memberships
 CREATE POLICY classroom_memberships_select_scope ON public.classroom_memberships
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (
     user_id = private.current_actor_id()
     OR private.can_manage_classroom(classroom_id)
     OR private.is_admin()
   );
 CREATE POLICY classroom_memberships_insert_scope ON public.classroom_memberships
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     (
       user_id = private.current_actor_id()
@@ -659,13 +712,13 @@ CREATE POLICY classroom_memberships_insert_scope ON public.classroom_memberships
     OR private.is_admin()
   );
 CREATE POLICY classroom_memberships_update_owner ON public.classroom_memberships
-  FOR UPDATE TO authenticated
+  FOR UPDATE TO hifzroom_runtime
   USING (private.can_manage_classroom(classroom_id) OR private.is_admin())
   WITH CHECK (private.can_manage_classroom(classroom_id) OR private.is_admin());
 
 -- conversations
 CREATE POLICY conversations_select_scope ON public.conversations
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (
     private.can_access_conversation(id)
     OR (type = 'classroom_group' AND private.can_manage_classroom(classroom_id))
@@ -677,7 +730,7 @@ CREATE POLICY conversations_select_scope ON public.conversations
     OR private.is_admin()
   );
 CREATE POLICY conversations_insert_scope ON public.conversations
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     (
       type = 'classroom_group'
@@ -694,7 +747,7 @@ CREATE POLICY conversations_insert_scope ON public.conversations
 
 -- conversation_members
 CREATE POLICY conversation_members_select_scope ON public.conversation_members
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (
     user_id = private.current_actor_id()
     OR EXISTS (
@@ -706,7 +759,7 @@ CREATE POLICY conversation_members_select_scope ON public.conversation_members
     OR private.can_access_conversation(conversation_id)
   );
 CREATE POLICY conversation_members_insert_scope ON public.conversation_members
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM public.conversations c
@@ -729,32 +782,22 @@ CREATE POLICY conversation_members_insert_scope ON public.conversation_members
     )
   );
 CREATE POLICY conversation_members_update_participant ON public.conversation_members
-  FOR UPDATE TO authenticated
+  FOR UPDATE TO hifzroom_runtime
   USING (
     user_id = private.current_actor_id()
-    OR EXISTS (
-      SELECT 1 FROM public.conversations c
-      WHERE c.id = conversation_id
-        AND c.type = 'classroom_group'
-        AND private.can_manage_classroom(c.classroom_id)
-    )
+    OR private.can_manage_conversation_member(conversation_id, user_id)
   )
   WITH CHECK (
     user_id = private.current_actor_id()
-    OR EXISTS (
-      SELECT 1 FROM public.conversations c
-      WHERE c.id = conversation_id
-        AND c.type = 'classroom_group'
-        AND private.can_manage_classroom(c.classroom_id)
-    )
+    OR private.can_manage_conversation_member(conversation_id, user_id)
   );
 
 -- messages
 CREATE POLICY messages_select_members ON public.messages
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (private.can_access_conversation(conversation_id));
 CREATE POLICY messages_insert_member_sender ON public.messages
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     sender_id = private.current_actor_id()
     AND private.can_access_conversation(conversation_id)
@@ -762,19 +805,19 @@ CREATE POLICY messages_insert_member_sender ON public.messages
 
 -- public Quran reference data is authenticated-read only.
 CREATE POLICY quran_surahs_read_authenticated ON public.quran_surahs
-  FOR SELECT TO authenticated USING (true);
+  FOR SELECT TO hifzroom_runtime USING (true);
 CREATE POLICY journey_stages_read_authenticated ON public.journey_stages
-  FOR SELECT TO authenticated USING (true);
+  FOR SELECT TO hifzroom_runtime USING (true);
 
 -- student journey
 CREATE POLICY journey_progress_select_owner_or_teacher ON public.student_journey_progress
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (
     student_id = private.current_actor_id()
     OR private.is_teacher_of(student_id)
   );
 CREATE POLICY journey_progress_insert_initial ON public.student_journey_progress
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     student_id = private.current_actor_id()
     AND status = 'locked'
@@ -782,7 +825,7 @@ CREATE POLICY journey_progress_insert_initial ON public.student_journey_progress
     AND completed_at IS NULL
   );
 CREATE POLICY journey_progress_update_student ON public.student_journey_progress
-  FOR UPDATE TO authenticated
+  FOR UPDATE TO hifzroom_runtime
   USING (student_id = private.current_actor_id())
   WITH CHECK (
     student_id = private.current_actor_id()
@@ -791,7 +834,7 @@ CREATE POLICY journey_progress_update_student ON public.student_journey_progress
     AND completed_at IS NULL
   );
 CREATE POLICY journey_progress_update_teacher ON public.student_journey_progress
-  FOR UPDATE TO authenticated
+  FOR UPDATE TO hifzroom_runtime
   USING (private.is_teacher_of(student_id))
   WITH CHECK (
     private.is_teacher_of(student_id)
@@ -803,7 +846,7 @@ CREATE POLICY journey_progress_update_teacher ON public.student_journey_progress
 
 -- memorization attempts
 CREATE POLICY memorization_attempts_select_owner_assignee ON public.memorization_attempts
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (
     student_id = private.current_actor_id()
     OR (
@@ -812,7 +855,7 @@ CREATE POLICY memorization_attempts_select_owner_assignee ON public.memorization
     )
   );
 CREATE POLICY memorization_attempts_insert_student ON public.memorization_attempts
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     student_id = private.current_actor_id()
     AND status = 'submitted'
@@ -824,7 +867,7 @@ CREATE POLICY memorization_attempts_insert_student ON public.memorization_attemp
     )
   );
 CREATE POLICY memorization_attempts_update_assigned_teacher ON public.memorization_attempts
-  FOR UPDATE TO authenticated
+  FOR UPDATE TO hifzroom_runtime
   USING (
     teacher_id = private.current_actor_id()
     AND status = 'submitted'
@@ -838,42 +881,27 @@ CREATE POLICY memorization_attempts_update_assigned_teacher ON public.memorizati
 
 -- tasks and assignments: constrained in preparation for their API module.
 CREATE POLICY tasks_select_scope ON public.tasks
-  FOR SELECT TO authenticated
-  USING (
-    (created_by_teacher_id = private.current_actor_id() AND private.can_manage_classroom(classroom_id))
-    OR EXISTS (
-      SELECT 1 FROM public.task_assignments ta
-      WHERE ta.task_id = id AND ta.student_id = private.current_actor_id()
-        AND private.is_active_classroom_member(classroom_id)
-    )
-  );
+  FOR SELECT TO hifzroom_runtime
+  USING (private.can_access_task(id));
 CREATE POLICY tasks_insert_teacher ON public.tasks
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     created_by_teacher_id = private.current_actor_id()
     AND private.can_manage_classroom(classroom_id)
   );
 CREATE POLICY tasks_update_teacher ON public.tasks
-  FOR UPDATE TO authenticated
-  USING (created_by_teacher_id = private.current_actor_id() AND private.can_manage_classroom(classroom_id))
+  FOR UPDATE TO hifzroom_runtime
+  USING (private.can_manage_task(id))
   WITH CHECK (created_by_teacher_id = private.current_actor_id() AND private.can_manage_classroom(classroom_id));
 CREATE POLICY tasks_delete_teacher ON public.tasks
-  FOR DELETE TO authenticated
+  FOR DELETE TO hifzroom_runtime
   USING (created_by_teacher_id = private.current_actor_id() AND private.can_manage_classroom(classroom_id));
 
 CREATE POLICY task_assignments_select_scope ON public.task_assignments
-  FOR SELECT TO authenticated
-  USING (
-    student_id = private.current_actor_id()
-    OR EXISTS (
-      SELECT 1 FROM public.tasks task
-      WHERE task.id = task_id
-        AND task.created_by_teacher_id = private.current_actor_id()
-        AND private.can_manage_classroom(task.classroom_id)
-    )
-  );
+  FOR SELECT TO hifzroom_runtime
+  USING (student_id = private.current_actor_id() OR private.can_manage_task(task_id));
 CREATE POLICY task_assignments_insert_teacher ON public.task_assignments
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM public.tasks task
@@ -884,47 +912,33 @@ CREATE POLICY task_assignments_insert_teacher ON public.task_assignments
     )
   );
 CREATE POLICY task_assignments_update_teacher ON public.task_assignments
-  FOR UPDATE TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.tasks task
-      WHERE task.id = task_id
-        AND task.created_by_teacher_id = private.current_actor_id()
-        AND private.can_manage_classroom(task.classroom_id)
-    )
-  )
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.tasks task
-      WHERE task.id = task_id
-        AND task.created_by_teacher_id = private.current_actor_id()
-        AND private.can_manage_classroom(task.classroom_id)
-    )
-  );
+  FOR UPDATE TO hifzroom_runtime
+  USING (private.can_manage_task(task_id))
+  WITH CHECK (private.can_manage_task(task_id));
 
 -- Private moderation records remain inaccessible until a dedicated workflow is implemented.
 -- audit_logs are append-only from the authenticated request context.
 CREATE POLICY audit_logs_insert_actor_only ON public.audit_logs
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (actor_id = private.current_actor_id());
 
 -- talent review
 CREATE POLICY talent_review_requests_select_scope ON public.talent_review_requests
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (
     student_id = private.current_actor_id()
     OR assigned_teacher_id = private.current_actor_id()
     OR private.is_admin()
   );
 CREATE POLICY talent_review_requests_insert_student ON public.talent_review_requests
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     student_id = private.current_actor_id()
     AND status IN ('draft', 'submitted')
     AND assigned_teacher_id IS NULL
   );
 CREATE POLICY talent_review_requests_update_lifecycle ON public.talent_review_requests
-  FOR UPDATE TO authenticated
+  FOR UPDATE TO hifzroom_runtime
   USING (
     student_id = private.current_actor_id()
     OR assigned_teacher_id = private.current_actor_id()
@@ -950,11 +964,11 @@ CREATE POLICY talent_review_requests_update_lifecycle ON public.talent_review_re
 
 -- Trigger-only event writes; no direct INSERT/UPDATE/DELETE grant exists for runtime.
 CREATE POLICY talent_review_events_select_admin ON public.talent_review_events
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (private.is_admin());
 
 CREATE POLICY talent_review_assessments_select_scope ON public.talent_review_assessments
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (
     private.is_admin()
     OR EXISTS (
@@ -964,7 +978,7 @@ CREATE POLICY talent_review_assessments_select_scope ON public.talent_review_ass
     )
   );
 CREATE POLICY talent_review_assessments_insert_assigned_teacher ON public.talent_review_assessments
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     teacher_id = private.current_actor_id()
     AND private.is_active_verified_teacher(teacher_id)
@@ -979,10 +993,10 @@ CREATE POLICY talent_review_assessments_insert_assigned_teacher ON public.talent
 
 -- Private recitation audio: students own uploads; a verified assigned teacher may play them.
 CREATE POLICY recitation_audio_assets_select_scope ON public.recitation_audio_assets
-  FOR SELECT TO authenticated
+  FOR SELECT TO hifzroom_runtime
   USING (private.can_access_audio(id) OR student_id = private.current_actor_id());
 CREATE POLICY recitation_audio_assets_insert_student ON public.recitation_audio_assets
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     student_id = private.current_actor_id()
     AND status = 'upload_pending'
@@ -1014,7 +1028,7 @@ CREATE POLICY recitation_audio_assets_insert_student ON public.recitation_audio_
     )
   );
 CREATE POLICY recitation_audio_assets_update_owner ON public.recitation_audio_assets
-  FOR UPDATE TO authenticated
+  FOR UPDATE TO hifzroom_runtime
   USING (
     student_id = private.current_actor_id()
     AND status IN ('upload_pending', 'ready', 'deletion_pending')
@@ -1030,7 +1044,7 @@ CREATE POLICY recitation_audio_assets_worker_all ON public.recitation_audio_asse
   USING (true)
   WITH CHECK (true);
 CREATE POLICY recitation_audio_events_insert_actor ON public.recitation_audio_access_events
-  FOR INSERT TO authenticated
+  FOR INSERT TO hifzroom_runtime
   WITH CHECK (actor_user_id = private.current_actor_id());
 CREATE POLICY recitation_audio_events_worker_all ON public.recitation_audio_access_events
   FOR ALL TO hifzroom_worker
@@ -1038,12 +1052,12 @@ CREATE POLICY recitation_audio_events_worker_all ON public.recitation_audio_acce
   WITH CHECK (true);
 
 -- No runtime access to legacy generic media assets or moderation reports.
-REVOKE ALL ON public.media_assets, public.moderation_reports FROM authenticated;
-REVOKE INSERT, UPDATE, DELETE ON public.talent_review_events FROM authenticated;
-REVOKE UPDATE, DELETE ON public.audit_logs FROM authenticated;
-REVOKE UPDATE, DELETE ON public.talent_review_assessments FROM authenticated;
-REVOKE UPDATE, DELETE ON public.recitation_audio_access_events FROM authenticated;
+REVOKE ALL ON public.media_assets, public.moderation_reports FROM hifzroom_runtime;
+REVOKE INSERT, UPDATE, DELETE ON public.talent_review_events FROM hifzroom_runtime;
+REVOKE UPDATE, DELETE ON public.audit_logs FROM hifzroom_runtime;
+REVOKE UPDATE, DELETE ON public.talent_review_assessments FROM hifzroom_runtime;
+REVOKE UPDATE, DELETE ON public.recitation_audio_access_events FROM hifzroom_runtime;
 
 -- Keep the audit trigger restricted to the dedicated worker database role.
-COMMENT ON ROLE hifzroom_api_login IS 'Provision LOGIN/password out of band; may SET ROLE authenticated only.';
+COMMENT ON ROLE hifzroom_api_login IS 'Provision LOGIN/password out of band; may SET ROLE hifzroom_runtime only.';
 COMMENT ON ROLE hifzroom_worker_login IS 'Provision LOGIN/password out of band; may SET ROLE hifzroom_worker only.';
