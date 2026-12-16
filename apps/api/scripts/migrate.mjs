@@ -33,9 +33,13 @@ async function discoverMigrations(repositoryRoot) {
 }
 
 export async function runMigrations(options = {}) {
-  const connectionString = options.connectionString ?? process.env.DATABASE_URL;
+  const connectionString = options.connectionString ?? (
+    process.env.NODE_ENV === 'production'
+      ? process.env.DATABASE_MIGRATION_URL
+      : process.env.DATABASE_MIGRATION_URL ?? process.env.DATABASE_URL
+  );
   if (!connectionString) {
-    throw new Error('DATABASE_URL is required to run database migrations.');
+    throw new Error('DATABASE_MIGRATION_URL is required in production; development/test may use DATABASE_URL.');
   }
 
   const parsed = new URL(connectionString);

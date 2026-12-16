@@ -62,6 +62,8 @@ jobs:
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://quran:quran_test_password@127.0.0.1:5432/quran_test
+      DATABASE_MIGRATION_URL: postgresql://quran:quran_test_password@127.0.0.1:5432/quran_test
+      WORKER_DATABASE_URL: postgresql://quran:quran_test_password@127.0.0.1:5432/quran_test
       ACCOUNT_ONBOARDING_ENABLED: "true"
       RUN_DATABASE_INTEGRATION_TESTS: "true"
       RUN_AUDIO_STORAGE_INTEGRATION_TESTS: "true"
