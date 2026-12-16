@@ -175,7 +175,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public, private
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1
     FROM public.classroom_memberships AS mine
@@ -190,7 +190,7 @@ AS $
       AND private.is_active_verified_teacher(c.owner_teacher_id)
       AND private.has_active_teacher_student_relationship(mine.user_id, c.owner_teacher_id)
   )
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION private.is_assigned_talent_reviewer(p_student_id uuid)
 RETURNS boolean
@@ -198,7 +198,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public, private
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.talent_review_requests AS tr
     WHERE tr.student_id = p_student_id
@@ -206,7 +206,7 @@ AS $
       AND tr.status IN ('assigned', 'needs_resubmission')
       AND private.is_active_verified_teacher(tr.assigned_teacher_id)
   )
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION private.has_verified_guardian_consent(p_student_id uuid)
 RETURNS boolean
@@ -214,7 +214,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public, private
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.guardian_consents AS gc
     WHERE gc.student_id = p_student_id
@@ -222,7 +222,7 @@ AS $
       AND gc.verified_at IS NOT NULL
       AND gc.revoked_at IS NULL
   )
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION private.is_active_classroom_member(p_classroom_id uuid)
 RETURNS boolean
@@ -352,7 +352,7 @@ AS $$
         )
       )
   )
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION private.can_manage_task(p_task_id uuid)
 RETURNS boolean
@@ -360,14 +360,14 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public, private
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.tasks AS task
     WHERE task.id = p_task_id
       AND task.created_by_teacher_id = private.current_actor_id()
       AND private.can_manage_classroom(task.classroom_id)
   )
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION private.can_manage_conversation_member(
   p_conversation_id uuid,
@@ -378,7 +378,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public, private
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.conversations AS c
     WHERE c.id = p_conversation_id
@@ -394,7 +394,7 @@ AS $
           AND private.has_active_teacher_student_relationship(c.student_id, c.teacher_id))
       )
   )
-$;
+$$;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA private FROM PUBLIC;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA private TO hifzroom_runtime;
@@ -615,7 +615,7 @@ REVOKE ALL ON public.users, public.student_profiles, public.teacher_profiles, pu
   public.tasks, public.task_assignments, public.audit_logs, public.talent_review_requests,
   public.talent_review_events, public.talent_review_assessments,
   public.recitation_audio_assets, public.recitation_audio_access_events
-FROM anon;
+FROM anon, authenticated;
 
 -- Runtime grants are deliberately separated from row policies.
 GRANT USAGE ON SCHEMA public TO hifzroom_runtime;
@@ -624,13 +624,17 @@ GRANT SELECT, INSERT ON public.student_profiles TO hifzroom_runtime;
 GRANT SELECT, INSERT, UPDATE ON public.teacher_profiles TO hifzroom_runtime;
 GRANT SELECT, INSERT, UPDATE ON public.guardian_consents TO hifzroom_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.classrooms TO hifzroom_runtime;
-GRANT SELECT, UPDATE ON public.teacher_student_relationships TO hifzroom_runtime;
-GRANT SELECT, INSERT, UPDATE ON public.classroom_memberships TO hifzroom_runtime;
+GRANT SELECT ON public.teacher_student_relationships TO hifzroom_runtime;
+GRANT UPDATE (classroom_id) ON public.teacher_student_relationships TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.classroom_memberships TO hifzroom_runtime;
+GRANT UPDATE (status, joined_at) ON public.classroom_memberships TO hifzroom_runtime;
 GRANT SELECT, INSERT ON public.conversations TO hifzroom_runtime;
-GRANT SELECT, INSERT, UPDATE ON public.conversation_members TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.conversation_members TO hifzroom_runtime;
+GRANT UPDATE (left_at, joined_at) ON public.conversation_members TO hifzroom_runtime;
 GRANT SELECT, INSERT ON public.messages TO hifzroom_runtime;
 GRANT SELECT ON public.quran_surahs, public.journey_stages TO hifzroom_runtime;
-GRANT SELECT, INSERT, UPDATE ON public.student_journey_progress TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.student_journey_progress TO hifzroom_runtime;
+GRANT UPDATE (status, started_at, completed_at, approved_by_teacher_id, updated_at) ON public.student_journey_progress TO hifzroom_runtime;
 GRANT SELECT, INSERT ON public.memorization_attempts TO hifzroom_runtime;
 GRANT UPDATE (status, score, teacher_feedback, reviewed_at, attempt_version) ON public.memorization_attempts TO hifzroom_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.tasks TO hifzroom_runtime;
@@ -646,7 +650,9 @@ GRANT INSERT ON public.recitation_audio_access_events TO hifzroom_runtime;
 
 -- Worker access is constrained to audio metadata and its audit stream only.
 GRANT USAGE ON SCHEMA public TO hifzroom_worker;
-GRANT SELECT, UPDATE, DELETE ON public.recitation_audio_assets TO hifzroom_worker;
+GRANT SELECT ON public.recitation_audio_assets TO hifzroom_worker;
+GRANT UPDATE (status, deleted_at, updated_at) ON public.recitation_audio_assets TO hifzroom_worker;
+GRANT DELETE ON public.recitation_audio_assets TO hifzroom_worker;
 GRANT SELECT, INSERT, DELETE ON public.recitation_audio_access_events TO hifzroom_worker;
 
 -- users
@@ -829,25 +835,11 @@ CREATE POLICY conversation_members_select_scope ON public.conversation_members
   );
 CREATE POLICY conversation_members_insert_scope ON public.conversation_members
   FOR INSERT TO hifzroom_runtime
-  WITH CHECK (
-    private.can_manage_conversation_member(conversation_id, user_id)
-    OR (
-      user_id = private.current_actor_id()
-      AND private.is_active_classroom_member(
-        (SELECT c.classroom_id FROM public.conversations c WHERE c.id = conversation_id AND c.type = 'classroom_group')
-      )
-    )
-  );
-CREATE POLICY conversation_members_update_participant ON public.conversation_members
+  WITH CHECK (private.can_manage_conversation_member(conversation_id, user_id));
+CREATE POLICY conversation_members_update_manager ON public.conversation_members
   FOR UPDATE TO hifzroom_runtime
-  USING (
-    user_id = private.current_actor_id()
-    OR private.can_manage_conversation_member(conversation_id, user_id)
-  )
-  WITH CHECK (
-    user_id = private.current_actor_id()
-    OR private.can_manage_conversation_member(conversation_id, user_id)
-  );
+  USING (private.can_manage_conversation_member(conversation_id, user_id))
+  WITH CHECK (private.can_manage_conversation_member(conversation_id, user_id));
 
 -- messages
 CREATE POLICY messages_select_members ON public.messages
@@ -960,13 +952,8 @@ CREATE POLICY task_assignments_select_scope ON public.task_assignments
 CREATE POLICY task_assignments_insert_teacher ON public.task_assignments
   FOR INSERT TO hifzroom_runtime
   WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.tasks task
-      WHERE task.id = task_id
-        AND task.created_by_teacher_id = private.current_actor_id()
-        AND private.can_manage_classroom(task.classroom_id)
-        AND private.has_active_teacher_student_relationship(student_id, private.current_actor_id())
-    )
+    private.can_manage_task(task_id)
+    AND private.has_active_teacher_student_relationship(student_id, private.current_actor_id())
   );
 CREATE POLICY task_assignments_update_teacher ON public.task_assignments
   FOR UPDATE TO hifzroom_runtime
@@ -1088,25 +1075,30 @@ CREATE POLICY recitation_audio_assets_update_owner ON public.recitation_audio_as
   FOR UPDATE TO hifzroom_runtime
   USING (
     student_id = private.current_actor_id()
-    AND status IN ('upload_pending', 'ready', 'deletion_pending')
+    AND status IN ('upload_pending', 'ready', 'rejected', 'deletion_pending')
   )
   WITH CHECK (
     student_id = private.current_actor_id()
-    AND status IN ('ready', 'rejected', 'deletion_pending', 'deleted')
+    AND status IN ('ready', 'rejected', 'deletion_pending')
   );
 
 -- Worker can inspect and expire audio metadata, but has no access to users, rooms or messages.
-CREATE POLICY recitation_audio_assets_worker_all ON public.recitation_audio_assets
-  FOR ALL TO hifzroom_worker
-  USING (true)
-  WITH CHECK (true);
+CREATE POLICY recitation_audio_assets_worker_select ON public.recitation_audio_assets
+  FOR SELECT TO hifzroom_worker USING (true);
+CREATE POLICY recitation_audio_assets_worker_update ON public.recitation_audio_assets
+  FOR UPDATE TO hifzroom_worker USING (status IN ('ready', 'rejected', 'upload_pending', 'deletion_pending'))
+  WITH CHECK (status = 'deleted');
+CREATE POLICY recitation_audio_assets_worker_delete ON public.recitation_audio_assets
+  FOR DELETE TO hifzroom_worker USING (status = 'deleted' AND retention_expires_at <= now());
 CREATE POLICY recitation_audio_events_insert_actor ON public.recitation_audio_access_events
   FOR INSERT TO hifzroom_runtime
   WITH CHECK (actor_user_id = private.current_actor_id());
-CREATE POLICY recitation_audio_events_worker_all ON public.recitation_audio_access_events
-  FOR ALL TO hifzroom_worker
-  USING (true)
-  WITH CHECK (true);
+CREATE POLICY recitation_audio_events_worker_select ON public.recitation_audio_access_events
+  FOR SELECT TO hifzroom_worker USING (true);
+CREATE POLICY recitation_audio_events_worker_insert ON public.recitation_audio_access_events
+  FOR INSERT TO hifzroom_worker WITH CHECK (event_type = 'retention_purge' AND actor_user_id IS NULL);
+CREATE POLICY recitation_audio_events_worker_delete ON public.recitation_audio_access_events
+  FOR DELETE TO hifzroom_worker USING (created_at <= now() - interval '1 day');
 
 -- No runtime access to legacy generic media assets or moderation reports.
 REVOKE ALL ON public.media_assets, public.moderation_reports FROM hifzroom_runtime;
