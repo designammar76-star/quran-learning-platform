@@ -55,7 +55,7 @@ export class ClassroomsService {
         teacherId: row.owner_teacher_id, membershipStatus: row.membership_status,
         memberCount: row.member_count,
       })) };
-    });
+    }, subject);
   }
 
   async listAvailable(subject: string) {
@@ -78,7 +78,7 @@ export class ClassroomsService {
         teacherId: row.owner_teacher_id, membershipStatus: row.membership_status,
         memberCount: row.member_count,
       })) };
-    });
+    }, subject);
   }
 
   async listPendingMembers(subject: string, classroomId: string) {
@@ -96,7 +96,7 @@ export class ClassroomsService {
         'ORDER BY cm.created_at ASC LIMIT 100',
       ].join(' '), [classroomId]);
       return { members: rows.map(row => ({ membershipId: row.id, studentId: row.user_id, displayName: row.display_name, status: row.status })) };
-    });
+    }, subject);
   }
 
   async listMyPendingMembers(subject: string) {
@@ -117,7 +117,7 @@ export class ClassroomsService {
         membershipId: row.id, studentId: row.user_id, displayName: row.display_name,
         status: row.status, classroomId: row.classroom_id, classroomTitle: row.classroom_title,
       })) };
-    });
+    }, subject);
   }
 
   async create(subject: string, input: { type: 'group' | 'individual'; title: string; description?: string; studentId?: string }) {
@@ -170,7 +170,7 @@ export class ClassroomsService {
         );
       }
       return { id: room.id, type: room.type, title: room.title, description: room.description, status: room.status, createdAt: room.created_at };
-    });
+    }, subject);
   }
 
   async requestJoin(subject: string, classroomId: string) {
@@ -192,7 +192,7 @@ export class ClassroomsService {
         [classroomId, student.id],
       );
       return { classroomId, status: membership[0].status };
-    });
+    }, subject);
   }
 
   async approveMember(subject: string, classroomId: string, studentId: string) {
@@ -228,6 +228,6 @@ export class ClassroomsService {
       }
       await tx.query('UPDATE teacher_student_relationships SET classroom_id = $3::uuid WHERE teacher_id = $1::uuid AND student_id = $2::uuid AND status = \'active\'', [teacher.id, studentId, classroomId]);
       return { classroomId, studentId, status: 'active' };
-    });
+    }, subject);
   }
 }

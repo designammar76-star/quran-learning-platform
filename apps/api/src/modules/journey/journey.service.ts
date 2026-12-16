@@ -37,7 +37,7 @@ export class JourneyService {
       ].join(' '), [student.id]);
       const stages = rows.map(row => ({ stageNumber: row.stage_number, surahNumber: row.surah_number, surahName: row.arabic_name, verseCount: row.verse_count, status: row.status, updatedAt: row.updated_at, latestAttempt: row.latest_attempt_status ? { status: row.latest_attempt_status, submittedAt: row.latest_attempt_submitted_at, feedback: row.latest_attempt_feedback } : null }));
       return { stages, completedCount: stages.filter(stage => stage.status === 'completed').length, activeStageNumber: stages.find(stage => ['available','in_progress','submitted','needs_revision','passed_pending_approval'].includes(stage.status))?.stageNumber ?? null };
-    });
+    }, subject);
   }
   async startStage(subject: string, stageNumber: number) {
     if (!Number.isInteger(stageNumber) || stageNumber < 1 || stageNumber > 114) throw new NotFoundException({ code: 'JOURNEY_STAGE_NOT_FOUND', message: 'The journey stage was not found.' });
@@ -57,6 +57,6 @@ export class JourneyService {
       if (status !== 'available' && status !== 'in_progress' && status !== 'needs_revision') throw new ConflictException({ code: 'JOURNEY_STAGE_NOT_AVAILABLE', message: 'This stage is not available to start.' });
       const updated = await tx.query<{ status: string; updated_at: Date }>("UPDATE student_journey_progress SET status = 'in_progress', started_at = COALESCE(started_at, now()), updated_at = now() WHERE student_id = $1::uuid AND stage_id = $2::uuid AND status IN ('available','in_progress','needs_revision') RETURNING status::text AS status, updated_at", [student.id, stage.id]);
       return { stageNumber, status: updated[0].status, updatedAt: updated[0].updated_at };
-    });
+    }, subject);
   }
 }

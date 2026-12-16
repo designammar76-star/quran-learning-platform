@@ -70,9 +70,7 @@ export class PlatformAccessGuard implements CanActivate {
       [
         'SELECT u.id::text AS id, u.role::text AS role, u.status::text AS account_status,',
         '(sp.user_id IS NOT NULL) AS has_student_profile,',
-        'EXISTS (SELECT 1 FROM guardian_consents gc',
-        " WHERE gc.student_id = u.id AND gc.consent_status = 'verified'",
-        ' AND gc.verified_at IS NOT NULL AND gc.revoked_at IS NULL) AS guardian_consent_verified,',
+        'private.has_verified_guardian_consent(u.id) AS guardian_consent_verified,',
         '(tp.user_id IS NOT NULL) AS has_teacher_profile,',
         "COALESCE(tp.verification_status = 'approved' AND tp.verified_at IS NOT NULL, false) AS teacher_verified",
         'FROM users u',
@@ -82,7 +80,7 @@ export class PlatformAccessGuard implements CanActivate {
         'LIMIT 1',
       ].join(' '),
       [subject],
-    );
+    , subject);
 
     const account = rows[0];
     if (!account) {

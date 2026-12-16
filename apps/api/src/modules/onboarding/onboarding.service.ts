@@ -128,6 +128,6 @@ export class OnboardingService {
         accountStatus: account.account_status,
         created,
       };
-    });
+    }, verifiedSupabaseSubject);
   }
 }

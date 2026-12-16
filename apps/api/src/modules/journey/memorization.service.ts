@@ -86,7 +86,7 @@ export class MemorizationService {
       );
       if (!submittedProgress[0]) throw new ConflictException({ code: 'JOURNEY_STAGE_SUBMISSION_CONFLICT', message: 'The stage changed before the attempt could be submitted.' });
       return { id: inserted[0].id, status: inserted[0].status, version: inserted[0].attempt_version, submittedAt: inserted[0].submitted_at, reviewMode: 'live' as const };
-    });
+    }, subject);
   }
 
   async listAssignedAttempts(subject: string) {
@@ -108,7 +108,7 @@ export class MemorizationService {
         status: row.status, version: row.attempt_version, submittedAt: row.submitted_at,
         reviewMode: 'live' as const,
       })) };
-    });
+    }, subject);
   }
 
   async reviewAttempt(subject: string, attemptId: string, expectedVersion: number, decision: 'passed' | 'needs_revision' | 'rejected', feedback: string) {
@@ -152,6 +152,6 @@ export class MemorizationService {
         );
       }
       return { id: attemptId, status: updated[0].status, version: updated[0].attempt_version, reviewedAt: updated[0].reviewed_at, stageCompleted: decision === 'passed' };
-    });
+    }, subject);
   }
 }

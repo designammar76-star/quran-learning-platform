@@ -45,7 +45,7 @@ export class MessagingService {
         'ORDER BY display_name ASC,id ASC LIMIT 100',
       ].join(' '), [account.id]);
       return { contacts: rows.map(row => ({ id: row.id, displayName: row.display_name, role: row.role })) };
-    });
+    }, subject);
   }
   private async assertMember(tx: DatabaseTransaction, conversationId: string, userId: string) {
     const rows = await tx.query<{ ok: boolean }>('SELECT EXISTS (SELECT 1 FROM conversation_members WHERE conversation_id=$1::uuid AND user_id=$2::uuid AND left_at IS NULL) AS ok', [conversationId,userId]);
@@ -64,7 +64,7 @@ export class MessagingService {
         'ORDER BY COALESCE(latest.created_at,c.created_at) DESC,c.id DESC LIMIT 100',
       ].join(' '), [account.id]);
       return { conversations: rows.map(row => ({ id: row.id, type: row.type, classroomId: row.classroom_id, title: row.classroom_title ?? row.other_name ?? 'محادثة تعليمية', lastMessage: row.last_body, lastMessageAt: row.last_message_at ?? row.created_at })) };
-    });
+    }, subject);
   }
   async openPrivate(subject: string, otherUserId: string) {
     return this.database.transaction(async tx => {
@@ -83,7 +83,7 @@ export class MessagingService {
       if (!id) throw new BadRequestException({ code: 'PRIVATE_CONVERSATION_UNAVAILABLE', message: 'The conversation could not be opened.' });
       await tx.query('INSERT INTO conversation_members (conversation_id,user_id) VALUES ($1::uuid,$2::uuid),($1::uuid,$3::uuid) ON CONFLICT (conversation_id,user_id) DO UPDATE SET left_at=NULL', [id,studentId,teacherId]);
       return { id, type: 'teacher_student_private' };
-    });
+    }, subject);
   }
   async listMessages(subject: string, conversationId: string, limit = 50, afterValue?: string, beforeValue?: string) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new BadRequestException({ code: 'INVALID_MESSAGE_PAGE_SIZE', message: 'Page size must be between 1 and 100.' });
@@ -133,7 +133,7 @@ export class MessagingService {
         hasMore,
         hasOlder: direction==='newer' ? false : hasMore,
       };
-    });
+    }, subject);
   }
 
   async sendMessage(subject: string, conversationId: string, body: string, idempotencyKey: string) {
@@ -162,6 +162,6 @@ export class MessagingService {
         return {id:row.id,body:row.body,createdAt:row.created_at,senderId:row.sender_id,senderName:row.sender_name,replayed:true};
       }
       return {id:row.id,body:row.body,createdAt:row.created_at,senderId:row.sender_id,senderName:row.sender_name??'',replayed:false};
-    });
+    }, subject);
   }
 }

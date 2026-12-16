@@ -74,7 +74,7 @@ export class TalentReviewsService {
       if (!updated[0]) throw new ConflictException({ code: 'TALENT_REVIEW_RESUBMISSION_CONFLICT', message: 'The request changed while resubmitting.' });
       const row = updated[0];
       return { id: row.id, status: row.status, submittedAt: row.submitted_at, version: row.version, createdAt: row.created_at, updatedAt: row.updated_at };
-    });
+    }, subject);
   }
 
   async createRequest(subject: string) {
@@ -92,7 +92,7 @@ export class TalentReviewsService {
         message: 'An open talent review request already exists for this student.',
       });
       return { id: created.id, status: created.status, submittedAt: created.submitted_at, version: created.version, createdAt: created.created_at };
-    });
+    }, subject);
   }
 
   async listUnassignedRequests(adminSubject: string, limit = 50) {
@@ -111,7 +111,7 @@ export class TalentReviewsService {
         id: r.id, status: r.status, submittedAt: r.submitted_at,
         version: r.version, ageBand: r.age_band, createdAt: r.created_at,
       })) };
-    });
+    }, adminSubject);
   }
 
   async listVerifiedTeachers(adminSubject: string) {
@@ -125,7 +125,7 @@ export class TalentReviewsService {
         'ORDER BY u.display_name ASC LIMIT 100',
       ].join(' '));
       return { teachers: rows.map(row => ({ id: row.id, displayName: row.display_name })) };
-    });
+    }, adminSubject);
   }
 
   async assignRequest(adminSubject: string, requestId: string, teacherId: string, expectedVersion: number) {
@@ -164,7 +164,7 @@ export class TalentReviewsService {
       });
       const row = updated[0];
       return { id: row.id, status: row.status, assignedAt: row.assigned_at, version: row.version, updatedAt: row.updated_at };
-    });
+    }, adminSubject);
   }
 
   async listAdminAssignedRequests(adminSubject: string) {
@@ -178,7 +178,7 @@ export class TalentReviewsService {
         'ORDER BY tr.assigned_at ASC NULLS LAST, tr.created_at ASC LIMIT 100',
       ].join(' '));
       return { requests: rows.map(r => ({ id: r.id, status: r.status, submittedAt: r.submitted_at, version: r.version, ageBand: r.age_band, createdAt: r.created_at, assignedTeacherName: r.teacher_name, assignedTeacherId: r.assigned_teacher_id })) };
-    });
+    }, adminSubject);
   }
 
   async listRequestEvents(adminSubject: string, requestId: string) {
@@ -199,7 +199,7 @@ export class TalentReviewsService {
         'ORDER BY e.created_at ASC, e.id ASC',
       ].join(' '), [requestId]);
       return { events: rows.map(e => ({ id: e.id, type: e.event_type, fromStatus: e.from_status, toStatus: e.to_status, actorName: e.actor_name, fromTeacherName: e.from_teacher_name, toTeacherName: e.to_teacher_name, version: typeof e.metadata?.version === 'number' ? e.metadata.version : null, createdAt: e.created_at })) };
-    });
+    }, adminSubject);
   }
 
   async reassignRequest(adminSubject: string, requestId: string, teacherId: string, expectedVersion: number) {
@@ -220,7 +220,7 @@ export class TalentReviewsService {
       if (!updated[0]) throw new ConflictException({ code: 'TALENT_REVIEW_REASSIGNMENT_CONFLICT', message: 'The request changed during reassignment. Refresh and retry.' });
       const row = updated[0];
       return { id: row.id, status: row.status, assignedAt: row.assigned_at, version: row.version, updatedAt: row.updated_at };
-    });
+    }, adminSubject);
   }
 
   async listAssignedToTeacher(subject: string) {
@@ -237,7 +237,7 @@ export class TalentReviewsService {
         id: r.id, status: r.status, submittedAt: r.submitted_at,
         version: r.version, ageBand: r.age_band, createdAt: r.created_at, audioAssetId: r.audio_asset_id ?? null,
       })) };
-    });
+    }, subject);
   }
 
   async submitTeacherAssessment(
@@ -332,7 +332,7 @@ export class TalentReviewsService {
         createdAt: inserted[0].created_at,
         updatedAt: updated[0].updated_at,
       };
-    });
+    }, subject);
   }
 
   private async resolveStudent(tx: DatabaseTransaction, subject: string): Promise<OwnerRow> {
