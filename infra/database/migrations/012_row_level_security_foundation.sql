@@ -27,6 +27,21 @@ BEGIN
   END IF;
 END $$;
 
+-- SECURITY DEFINER policy helpers must be owned by a role that bypasses FORCE RLS.
+-- The privileged migration role owns them; API and worker roles never receive BYPASSRLS.
+DO $$
+DECLARE
+  migration_role_can_bypass boolean;
+BEGIN
+  SELECT rolsuper OR rolbypassrls
+    INTO migration_role_can_bypass
+  FROM pg_roles
+  WHERE rolname = current_user;
+  IF NOT COALESCE(migration_role_can_bypass, false) THEN
+    RAISE EXCEPTION 'Apply this migration using a dedicated migration role with SUPERUSER or BYPASSRLS so SECURITY DEFINER policy helpers can evaluate protected rows.';
+  END IF;
+END $$;
+
 -- The API and worker login roles are placeholders until a password is provisioned out of band.
 -- They can SET ROLE into exactly one restricted role and cannot inherit its privileges implicitly.
 ALTER ROLE hifzroom_runtime NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
@@ -321,6 +336,7 @@ AS $$
                 WHERE tr.id = asset.talent_review_request_id
                   AND tr.assigned_teacher_id = private.current_actor_id()
                   AND tr.status IN ('assigned', 'needs_resubmission')
+                  AND private.is_active_verified_teacher(tr.assigned_teacher_id)
               )
             )
           )
@@ -470,19 +486,7 @@ BEGIN
     ) THEN
       RAISE EXCEPTION 'The attempt must belong to the student''s active journey stage.' USING ERRCODE = '23514';
     END IF;
-    IF NOT EXISTS (
-      SELECT 1
-      FROM public.users AS teacher
-      JOIN public.teacher_profiles AS tp ON tp.user_id = teacher.id
-      JOIN public.teacher_student_relationships AS rel ON rel.teacher_id = teacher.id
-      WHERE teacher.id = NEW.teacher_id
-        AND teacher.role = 'teacher'
-        AND teacher.status = 'active'
-        AND tp.verification_status = 'approved'
-        AND tp.verified_at IS NOT NULL
-        AND rel.student_id = NEW.student_id
-        AND rel.status = 'active'
-    ) THEN
+    IF NOT private.has_active_teacher_student_relationship(NEW.student_id, NEW.teacher_id) THEN
       RAISE EXCEPTION 'The assigned reviewer must be an active verified teacher in an active student relationship.' USING ERRCODE = '23514';
     END IF;
     IF actor_value IS DISTINCT FROM NEW.student_id THEN
@@ -541,6 +545,84 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+CREATE OR REPLACE FUNCTION public.validate_recitation_audio_asset()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  actor_value uuid;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.student_id IS DISTINCT FROM private.current_actor_id()
+       OR NEW.status <> 'upload_pending' THEN
+      RAISE EXCEPTION 'Only the owning student may create a pending recitation asset.' USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.student_id IS DISTINCT FROM OLD.student_id
+     OR NEW.assigned_teacher_id IS DISTINCT FROM OLD.assigned_teacher_id
+     OR NEW.purpose IS DISTINCT FROM OLD.purpose
+     OR NEW.object_key IS DISTINCT FROM OLD.object_key
+     OR NEW.mime_type IS DISTINCT FROM OLD.mime_type
+     OR NEW.size_bytes IS DISTINCT FROM OLD.size_bytes
+     OR NEW.progress_id IS DISTINCT FROM OLD.progress_id
+     OR NEW.talent_review_request_id IS DISTINCT FROM OLD.talent_review_request_id
+     OR NEW.upload_expires_at IS DISTINCT FROM OLD.upload_expires_at
+     OR NEW.retention_expires_at IS DISTINCT FROM OLD.retention_expires_at
+     OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+    RAISE EXCEPTION 'Recitation asset ownership and storage identity are immutable.' USING ERRCODE = '23514';
+  END IF;
+
+  IF current_user = 'hifzroom_worker' THEN
+    IF NEW.status IS DISTINCT FROM OLD.status
+       AND NOT (
+         OLD.status IN ('ready', 'rejected', 'upload_pending', 'deletion_pending')
+         AND NEW.status = 'deleted'
+       ) THEN
+      RAISE EXCEPTION 'The retention worker may only mark eligible audio assets deleted.' USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  actor_value := private.current_actor_id();
+  IF actor_value IS DISTINCT FROM OLD.student_id THEN
+    RAISE EXCEPTION 'Only the owning student may update a recitation asset.' USING ERRCODE = '42501';
+  END IF;
+
+  IF NEW.status IS DISTINCT FROM OLD.status
+     AND NOT (
+       (OLD.status = 'upload_pending' AND NEW.status IN ('ready', 'rejected', 'deletion_pending'))
+       OR (OLD.status IN ('ready', 'rejected') AND NEW.status = 'deletion_pending')
+     ) THEN
+    RAISE EXCEPTION 'Invalid student recitation asset status transition.' USING ERRCODE = '23514';
+  END IF;
+
+  IF NEW.memorization_attempt_id IS DISTINCT FROM OLD.memorization_attempt_id THEN
+    IF NEW.status <> 'ready'
+       OR NEW.memorization_attempt_id IS NULL
+       OR NOT EXISTS (
+         SELECT 1
+         FROM public.memorization_attempts AS attempt
+         WHERE attempt.id = NEW.memorization_attempt_id
+           AND attempt.student_id = NEW.student_id
+           AND attempt.progress_id = NEW.progress_id
+           AND attempt.teacher_id = NEW.assigned_teacher_id
+           AND attempt.status = 'submitted'
+       ) THEN
+      RAISE EXCEPTION 'A recitation asset can only attach to its matching submitted memorization attempt.' USING ERRCODE = '42501';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS recitation_audio_asset_validate_trigger ON public.recitation_audio_assets;
+CREATE TRIGGER recitation_audio_asset_validate_trigger
+BEFORE INSERT OR UPDATE ON public.recitation_audio_assets
+FOR EACH ROW EXECUTE FUNCTION public.validate_recitation_audio_asset();
 
 CREATE OR REPLACE FUNCTION public.prevent_recitation_audio_audit_mutation()
 RETURNS trigger
@@ -619,10 +701,12 @@ FROM anon, authenticated;
 
 -- Runtime grants are deliberately separated from row policies.
 GRANT USAGE ON SCHEMA public TO hifzroom_runtime;
-GRANT SELECT, INSERT, UPDATE ON public.users TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.users TO hifzroom_runtime;
+GRANT UPDATE (status, updated_at) ON public.users TO hifzroom_runtime;
 GRANT SELECT, INSERT ON public.student_profiles TO hifzroom_runtime;
-GRANT SELECT, INSERT, UPDATE ON public.teacher_profiles TO hifzroom_runtime;
-GRANT SELECT, INSERT, UPDATE ON public.guardian_consents TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.teacher_profiles TO hifzroom_runtime;
+GRANT UPDATE (verification_status, verified_at, verification_notes_private) ON public.teacher_profiles TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.guardian_consents TO hifzroom_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.classrooms TO hifzroom_runtime;
 GRANT SELECT ON public.teacher_student_relationships TO hifzroom_runtime;
 GRANT UPDATE (classroom_id) ON public.teacher_student_relationships TO hifzroom_runtime;
@@ -640,11 +724,12 @@ GRANT UPDATE (status, score, teacher_feedback, reviewed_at, attempt_version) ON 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.tasks TO hifzroom_runtime;
 GRANT SELECT, INSERT, UPDATE ON public.task_assignments TO hifzroom_runtime;
 GRANT INSERT ON public.audit_logs TO hifzroom_runtime;
-GRANT SELECT, INSERT, UPDATE ON public.talent_review_requests TO hifzroom_runtime;
+GRANT SELECT, INSERT ON public.talent_review_requests TO hifzroom_runtime;
+GRANT UPDATE (status, assigned_teacher_id) ON public.talent_review_requests TO hifzroom_runtime;
 GRANT SELECT ON public.talent_review_events TO hifzroom_runtime;
 GRANT SELECT, INSERT ON public.talent_review_assessments TO hifzroom_runtime;
 GRANT SELECT, INSERT ON public.recitation_audio_assets TO hifzroom_runtime;
-GRANT UPDATE (status, uploaded_at, verified_at, duration_seconds, deleted_at, updated_at, memorization_attempt_id)
+GRANT UPDATE (status, uploaded_at, verified_at, duration_seconds, updated_at, memorization_attempt_id)
   ON public.recitation_audio_assets TO hifzroom_runtime;
 GRANT INSERT ON public.recitation_audio_access_events TO hifzroom_runtime;
 
@@ -1096,7 +1181,19 @@ CREATE POLICY recitation_audio_events_insert_actor ON public.recitation_audio_ac
 CREATE POLICY recitation_audio_events_worker_select ON public.recitation_audio_access_events
   FOR SELECT TO hifzroom_worker USING (true);
 CREATE POLICY recitation_audio_events_worker_insert ON public.recitation_audio_access_events
-  FOR INSERT TO hifzroom_worker WITH CHECK (event_type = 'retention_purge' AND actor_user_id IS NULL);
+  FOR INSERT TO hifzroom_worker
+  WITH CHECK (
+    (event_type = 'retention_purge' AND actor_user_id IS NULL)
+    OR (
+      event_type = 'deleted_by_owner'
+      AND EXISTS (
+        SELECT 1 FROM public.recitation_audio_assets asset
+        WHERE asset.id = asset_id
+          AND asset.student_id = actor_user_id
+          AND asset.status = 'deleted'
+      )
+    )
+  );
 CREATE POLICY recitation_audio_events_worker_delete ON public.recitation_audio_access_events
   FOR DELETE TO hifzroom_worker USING (created_at <= now() - interval '1 day');
 
