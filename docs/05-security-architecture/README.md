@@ -26,6 +26,7 @@
 8. [نموذج التهديدات والاختبارات الأمنية](./08-threat-model-and-security-tests.md)
 9. [خطة التنفيذ وبوابات القبول](./09-implementation-roadmap.md)
 10. [قرارات المعمارية والقرارات المفتوحة](./10-architecture-decisions.md)
+11. [مخطط أمن قاعدة البيانات ومصفوفة الصلاحيات](./11-database-security-blueprint.md)
 
 ## حقائق حالية وحدود الادعاء
 
