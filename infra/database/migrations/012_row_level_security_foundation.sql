@@ -29,6 +29,7 @@ END $$;
 
 -- The API and worker login roles are placeholders until a password is provisioned out of band.
 -- They can SET ROLE into exactly one restricted role and cannot inherit its privileges implicitly.
+ALTER ROLE hifzroom_runtime NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE hifzroom_api_login NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE hifzroom_worker_login NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE hifzroom_worker NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
@@ -42,7 +43,7 @@ BEGIN
   FOR role_row IN
     SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls, rolinherit
     FROM pg_roles
-    WHERE rolname IN ('hifzroom_api_login', 'hifzroom_worker_login', 'hifzroom_worker')
+    WHERE rolname IN ('hifzroom_runtime', 'hifzroom_api_login', 'hifzroom_worker_login', 'hifzroom_worker')
   LOOP
     IF role_row.rolsuper OR role_row.rolcreatedb OR role_row.rolcreaterole
        OR role_row.rolreplication OR role_row.rolbypassrls OR role_row.rolinherit THEN
@@ -168,6 +169,61 @@ AS $$
   )
 $$;
 
+CREATE OR REPLACE FUNCTION private.shares_active_classroom(p_other_user_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, private
+AS $
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.classroom_memberships AS mine
+    JOIN public.classroom_memberships AS other
+      ON other.classroom_id = mine.classroom_id
+    JOIN public.classrooms AS c ON c.id = mine.classroom_id
+    WHERE mine.user_id = private.current_actor_id()
+      AND mine.status = 'active'
+      AND other.user_id = p_other_user_id
+      AND other.status = 'active'
+      AND c.status = 'active'
+      AND private.is_active_verified_teacher(c.owner_teacher_id)
+      AND private.has_active_teacher_student_relationship(mine.user_id, c.owner_teacher_id)
+  )
+$;
+
+CREATE OR REPLACE FUNCTION private.is_assigned_talent_reviewer(p_student_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, private
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM public.talent_review_requests AS tr
+    WHERE tr.student_id = p_student_id
+      AND tr.assigned_teacher_id = private.current_actor_id()
+      AND tr.status IN ('assigned', 'needs_resubmission')
+      AND private.is_active_verified_teacher(tr.assigned_teacher_id)
+  )
+$;
+
+CREATE OR REPLACE FUNCTION private.has_verified_guardian_consent(p_student_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, private
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM public.guardian_consents AS gc
+    WHERE gc.student_id = p_student_id
+      AND gc.consent_status = 'verified'
+      AND gc.verified_at IS NOT NULL
+      AND gc.revoked_at IS NULL
+  )
+$;
+
 CREATE OR REPLACE FUNCTION private.is_active_classroom_member(p_classroom_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -260,7 +316,12 @@ AS $$
             )
             OR (
               asset.purpose = 'talent_review'
-              AND private.can_access_talent_request(asset.talent_review_request_id)
+              AND EXISTS (
+                SELECT 1 FROM public.talent_review_requests tr
+                WHERE tr.id = asset.talent_review_request_id
+                  AND tr.assigned_teacher_id = private.current_actor_id()
+                  AND tr.status IN ('assigned', 'needs_resubmission')
+              )
             )
           )
         )
@@ -596,6 +657,7 @@ CREATE POLICY users_select_self_or_admin ON public.users
     OR private.is_admin()
     OR private.is_teacher_of(id)
     OR private.has_active_teacher_student_relationship(private.current_actor_id(), id)
+    OR private.shares_active_classroom(id)
   );
 CREATE POLICY users_insert_own_onboarding ON public.users
   FOR INSERT TO hifzroom_runtime
@@ -613,7 +675,12 @@ CREATE POLICY users_update_admin_only ON public.users
 -- student_profiles
 CREATE POLICY student_profiles_select_scope ON public.student_profiles
   FOR SELECT TO hifzroom_runtime
-  USING (user_id = private.current_actor_id() OR private.is_teacher_of(user_id) OR private.is_admin());
+  USING (
+    user_id = private.current_actor_id()
+    OR private.is_teacher_of(user_id)
+    OR private.is_assigned_talent_reviewer(user_id)
+    OR private.is_admin()
+  );
 CREATE POLICY student_profiles_insert_self ON public.student_profiles
   FOR INSERT TO hifzroom_runtime
   WITH CHECK (
@@ -648,6 +715,7 @@ CREATE POLICY classrooms_select_related ON public.classrooms
   USING (
     owner_teacher_id = private.current_actor_id()
     OR private.is_active_classroom_member(id)
+    OR private.has_active_teacher_student_relationship(private.current_actor_id(), owner_teacher_id)
     OR private.is_admin()
   );
 CREATE POLICY classrooms_insert_verified_owner ON public.classrooms
@@ -687,6 +755,7 @@ CREATE POLICY classroom_memberships_select_scope ON public.classroom_memberships
   USING (
     user_id = private.current_actor_id()
     OR private.can_manage_classroom(classroom_id)
+    OR private.is_active_classroom_member(classroom_id)
     OR private.is_admin()
   );
 CREATE POLICY classroom_memberships_insert_scope ON public.classroom_memberships
@@ -761,24 +830,12 @@ CREATE POLICY conversation_members_select_scope ON public.conversation_members
 CREATE POLICY conversation_members_insert_scope ON public.conversation_members
   FOR INSERT TO hifzroom_runtime
   WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.conversations c
-      WHERE c.id = conversation_id
-        AND (
-          (
-            c.type = 'classroom_group'
-            AND (
-              private.can_manage_classroom(c.classroom_id)
-              OR (user_id = private.current_actor_id() AND private.is_active_classroom_member(c.classroom_id))
-            )
-          )
-          OR (
-            c.type = 'teacher_student_private'
-            AND private.current_actor_id() IN (c.student_id, c.teacher_id)
-            AND user_id IN (c.student_id, c.teacher_id)
-            AND private.has_active_teacher_student_relationship(c.student_id, c.teacher_id)
-          )
-        )
+    private.can_manage_conversation_member(conversation_id, user_id)
+    OR (
+      user_id = private.current_actor_id()
+      AND private.is_active_classroom_member(
+        (SELECT c.classroom_id FROM public.conversations c WHERE c.id = conversation_id AND c.type = 'classroom_group')
+      )
     )
   );
 CREATE POLICY conversation_members_update_participant ON public.conversation_members
@@ -1035,7 +1092,7 @@ CREATE POLICY recitation_audio_assets_update_owner ON public.recitation_audio_as
   )
   WITH CHECK (
     student_id = private.current_actor_id()
-    AND status IN ('ready', 'deletion_pending', 'deleted')
+    AND status IN ('ready', 'rejected', 'deletion_pending', 'deleted')
   );
 
 -- Worker can inspect and expire audio metadata, but has no access to users, rooms or messages.
