@@ -43,6 +43,16 @@ export async function runMigrations(options = {}) {
   }
 
   const parsed = new URL(connectionString);
+  if (process.env.NODE_ENV === 'production') {
+    const runtimeConnection = process.env.DATABASE_URL?.trim();
+    if (!process.env.DATABASE_MIGRATION_URL?.trim() || !runtimeConnection) {
+      throw new Error('Production migrations require separate DATABASE_MIGRATION_URL and DATABASE_URL values.');
+    }
+    const runtimeUser = new URL(runtimeConnection).username;
+    if (parsed.username === runtimeUser) {
+      throw new Error('DATABASE_MIGRATION_URL must use a different database role from the API runtime connection.');
+    }
+  }
   if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
     throw new Error('DATABASE_URL must use the postgres or postgresql protocol.');
   }
