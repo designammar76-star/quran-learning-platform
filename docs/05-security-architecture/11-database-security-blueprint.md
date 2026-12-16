@@ -42,7 +42,7 @@
 
 العلاقات التالية مستخرجة من المفاتيح الأجنبية في المخطط والترحيلات. الأسهم تصف تبعية المفتاح الأجنبي ولا تمنح صلاحية قراءة تلقائية.
 
-\`\`\`mermaid
+```mermaid
 erDiagram
   users ||--o| student_profiles : has
   users ||--o| teacher_profiles : has
@@ -63,7 +63,7 @@ erDiagram
   talent_review_requests ||--o{ talent_review_assessments : assessments
   users ||--o{ recitation_audio_assets : student
   recitation_audio_assets ||--o{ recitation_audio_access_events : audit
-\`\`\`
+```
 
 الرسم مختصر ولا يعرض كل المفاتيح الثانوية. moderation_reports يستخدم target_type/target_id polymorphic ولا يملك مفتاحًا أجنبيًا موحدًا للهدف.
 
