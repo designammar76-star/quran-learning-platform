@@ -57,9 +57,8 @@ export class MemorizationService {
 
       const reviewers = await tx.query<ActorRow>([
         'SELECT rel.teacher_id::text AS id FROM teacher_student_relationships rel',
-        'JOIN users t ON t.id=rel.teacher_id JOIN teacher_profiles tp ON tp.user_id=t.id',
-        "WHERE rel.student_id=$1::uuid AND rel.status='active' AND t.role='teacher' AND t.status='active'",
-        "AND tp.verification_status='approved' AND tp.verified_at IS NOT NULL",
+        'JOIN users t ON t.id=rel.teacher_id',
+        "WHERE rel.student_id=$1::uuid AND rel.status='active' AND t.role='teacher' AND private.is_active_verified_teacher(t.id)",
         'ORDER BY rel.started_at DESC, rel.id DESC LIMIT 1',
       ].join(' '), [student.id]);
       if (!reviewers[0]) throw new ForbiddenException({ code: 'ACTIVE_VERIFIED_TEACHER_REQUIRED', message: 'An active verified teacher relationship is required before submitting a live recitation.' });

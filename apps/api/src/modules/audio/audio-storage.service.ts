@@ -155,7 +155,7 @@ export class AudioStorageService {
         if (!progress[0]) throw new ConflictException({ code:'JOURNEY_STAGE_NOT_IN_PROGRESS', message:'Start the stage before uploading a recitation.' });
         progressId = progress[0].id;
         const teacher = await tx.query<{id:string}>(
-          "SELECT rel.teacher_id::text AS id FROM teacher_student_relationships rel JOIN users u ON u.id=rel.teacher_id JOIN teacher_profiles tp ON tp.user_id=u.id WHERE rel.student_id=$1::uuid AND rel.status='active' AND u.status='active' AND tp.verification_status='approved' AND tp.verified_at IS NOT NULL ORDER BY rel.started_at DESC,rel.id DESC LIMIT 1",
+          "SELECT rel.teacher_id::text AS id FROM teacher_student_relationships rel JOIN users u ON u.id=rel.teacher_id WHERE rel.student_id=$1::uuid AND rel.status='active' AND u.status='active' AND private.is_active_verified_teacher(u.id) ORDER BY rel.started_at DESC,rel.id DESC LIMIT 1",
           [student.id],
         );
         if (!teacher[0]) throw new ForbiddenException({ code:'ACTIVE_VERIFIED_TEACHER_REQUIRED', message:'An active verified teacher relationship is required.' });
