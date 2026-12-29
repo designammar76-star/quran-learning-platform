@@ -94,6 +94,21 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
     assert.equal(tableSecurity.rows.length, 24, 'All application tables must be covered by the RLS migration.');
     assert.ok(tableSecurity.rows.every(row => row.relrowsecurity && row.relforcerowsecurity));
 
+    const schemaCreatePrivileges = await pool.query(
+      [
+        "SELECT has_schema_privilege('anon', 'public', 'CREATE') AS anon_create,",
+        "has_schema_privilege('authenticated', 'public', 'CREATE') AS authenticated_create,",
+        "has_schema_privilege('hifzroom_runtime', 'public', 'CREATE') AS runtime_create,",
+        "has_schema_privilege('hifzroom_worker', 'public', 'CREATE') AS worker_create",
+      ].join(' '),
+    );
+    assert.deepEqual(schemaCreatePrivileges.rows[0], {
+      anon_create: false,
+      authenticated_create: false,
+      runtime_create: false,
+      worker_create: false,
+    });
+
     await asRole('hifzroom_runtime', subjects[0], async client => {
       const context = await client.query(
         'SELECT current_user AS role, private.current_actor_id()::text AS actor_id',

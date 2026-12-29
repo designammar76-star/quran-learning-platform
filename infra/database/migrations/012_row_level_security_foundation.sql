@@ -67,6 +67,9 @@ BEGIN
   END LOOP;
 END $$;
 
+REVOKE CREATE ON SCHEMA public FROM PUBLIC, anon, authenticated, hifzroom_runtime, hifzroom_worker;
+GRANT USAGE ON SCHEMA public TO hifzroom_runtime, hifzroom_worker;
+
 CREATE SCHEMA IF NOT EXISTS private;
 REVOKE ALL ON SCHEMA private FROM PUBLIC;
 GRANT USAGE ON SCHEMA private TO hifzroom_runtime;
