@@ -748,6 +748,7 @@ CREATE POLICY users_select_self_or_admin ON public.users
     OR private.is_admin()
     OR private.is_teacher_of(id)
     OR private.has_active_teacher_student_relationship(private.current_actor_id(), id)
+    OR private.is_assigned_talent_reviewer(id)
     OR private.shares_active_classroom(id)
   );
 CREATE POLICY users_insert_own_onboarding ON public.users
@@ -1177,13 +1178,34 @@ CREATE POLICY recitation_audio_assets_worker_delete ON public.recitation_audio_a
   FOR DELETE TO hifzroom_worker USING (status = 'deleted' AND retention_expires_at <= now());
 CREATE POLICY recitation_audio_events_insert_actor ON public.recitation_audio_access_events
   FOR INSERT TO hifzroom_runtime
-  WITH CHECK (actor_user_id = private.current_actor_id());
+  WITH CHECK (
+    actor_user_id = private.current_actor_id()
+    AND event_type IN (
+      'upload_intent_created', 'upload_verified', 'upload_rejected',
+      'playback_url_issued', 'deletion_requested'
+    )
+    AND EXISTS (
+      SELECT 1 FROM public.recitation_audio_assets AS asset
+      WHERE asset.id = asset_id
+        AND (
+          asset.student_id = private.current_actor_id()
+          OR private.can_access_audio(asset.id)
+        )
+    )
+  );
 CREATE POLICY recitation_audio_events_worker_select ON public.recitation_audio_access_events
   FOR SELECT TO hifzroom_worker USING (true);
 CREATE POLICY recitation_audio_events_worker_insert ON public.recitation_audio_access_events
   FOR INSERT TO hifzroom_worker
   WITH CHECK (
-    (event_type = 'retention_purge' AND actor_user_id IS NULL)
+    (
+      event_type = 'retention_purge'
+      AND actor_user_id IS NULL
+      AND EXISTS (
+        SELECT 1 FROM public.recitation_audio_assets asset
+        WHERE asset.id = asset_id AND asset.status = 'deleted'
+      )
+    )
     OR (
       event_type = 'deleted_by_owner'
       AND EXISTS (

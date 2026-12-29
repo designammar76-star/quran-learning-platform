@@ -185,7 +185,7 @@ export class AudioStorageService {
         'x-amz-meta-recording-id':id,
       });
       return { id, uploadUrl:signed.url, method:'PUT' as const, requiredHeaders:signed.headers, expiresAt, sizeBytes:input.sizeBytes, maxBytes:this.maxBytes };
-    });
+    }, subject);
   }
 
   private async audit(tx: DatabaseTransaction, assetId: string, actorId: string | null, event: string, metadata: Record<string,unknown> = {}) {
@@ -227,7 +227,7 @@ export class AudioStorageService {
       await tx.query("UPDATE recitation_audio_assets SET status='ready',uploaded_at=now(),verified_at=now(),duration_seconds=$2,updated_at=now() WHERE id=$1::uuid AND status='upload_pending'",[asset.id,duration]);
       await this.audit(tx,asset.id,student.id,'upload_verified',{bytes:length});
       return { rejected:false as const, id:asset.id, status:'ready' as const, verifiedAt:new Date().toISOString() };
-    });
+    }, subject);
     if (result.rejected) {
       await this.deleteObject(result.objectKey);
       await this.database.query("UPDATE recitation_audio_assets SET status='rejected',updated_at=now() WHERE id=$1::uuid AND status='upload_pending'",[assetId], subject);
@@ -318,7 +318,7 @@ export class AudioStorageService {
       const signed = this.presign('GET',asset.object_key,this.playbackTtl);
       await this.audit(tx,asset.id,actor.id,'playback_url_issued',{expiresInSeconds:this.playbackTtl});
       return { id:asset.id,playbackUrl:signed.url,expiresInSeconds:this.playbackTtl };
-    });
+    }, subject);
   }
 
   async deleteOwnRecording(subject: string, assetId: string) {
@@ -331,7 +331,7 @@ export class AudioStorageService {
       await tx.query("UPDATE recitation_audio_assets SET status='deletion_pending',updated_at=now() WHERE id=$1::uuid",[current.id]);
       await this.audit(tx,current.id,student.id,'deletion_requested');
       return current;
-    });
+    }, subject);
     if (!asset) return {id:assetId,status:'deleted' as const};
     await this.deleteObject(asset.object_key);
     await this.database.workerTransaction(async tx => {
