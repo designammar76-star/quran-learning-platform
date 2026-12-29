@@ -70,8 +70,10 @@ CREATE POLICY talent_review_requests_update_lifecycle
     OR (
       private.lock_current_actor('teacher'::user_role, ARRAY['active']::account_status[], true, true) IS NOT NULL
       AND (
+        -- WITH CHECK may inspect the proposed tuple before the BEFORE trigger
+        -- clears the assignee; the table CHECK enforces the persisted final state.
         (assigned_teacher_id = private.current_actor_id()
-          AND status IN ('technically_approved', 'technically_rejected'))
+          AND status IN ('needs_resubmission', 'technically_approved', 'technically_rejected'))
         OR (assigned_teacher_id IS NULL AND status = 'needs_resubmission')
       )
     )

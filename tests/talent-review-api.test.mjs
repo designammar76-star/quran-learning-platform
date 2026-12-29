@@ -69,4 +69,8 @@ test('talent review RLS binds the post-trigger reviewer check to the verified tr
   const migration = await read('../infra/database/migrations/016_rls_related_student_lock_and_talent_review_transition.sql');
   assert.match(migration, /private\.lock_current_actor\('teacher'::user_role, ARRAY\['active'\]::account_status\[\], true, true\) IS NOT NULL/);
   assert.match(migration, /assigned_teacher_id IS NULL AND status = 'needs_resubmission'/);
+  assert.match(migration, /assigned_teacher_id = private\.current_actor_id\(\)[\s\S]*?status IN \('needs_resubmission', 'technically_approved', 'technically_rejected'\)/);
+  const stateMachine = await read('../infra/database/migrations/003_talent_review_requests.sql');
+  assert.match(stateMachine, /talent_review_unassigned_states_check/);
+  assert.match(stateMachine, /status NOT IN \('draft', 'submitted', 'needs_resubmission'\) OR assigned_teacher_id IS NULL/);
 });
