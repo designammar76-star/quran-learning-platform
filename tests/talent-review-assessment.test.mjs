@@ -35,7 +35,10 @@ test('assessment records are appended before the scoped request transition in on
   const insertAt = service.indexOf('INSERT INTO talent_review_assessments');
   const transitionAt = service.indexOf('private.transition_assigned_talent_review_request', insertAt);
   assert.ok(insertAt >= 0 && transitionAt > insertAt);
-  assert.match(service, /FROM talent_review_requests WHERE id = \$1::uuid FOR UPDATE/);
+  assert.match(service, /FROM talent_review_requests WHERE id = \$1::uuid'/);
+  assert.doesNotMatch(service, /FROM talent_review_requests WHERE id = \$1::uuid FOR UPDATE/);
+  const transitionMigration = await read('../infra/database/migrations/018_talent_review_assessment_transition_function.sql');
+  assert.match(transitionMigration, /FROM public\.talent_review_requests AS request[\s\S]*?FOR UPDATE/);
   assert.match(service, /TALENT_REVIEW_ASSESSMENT_CONFLICT/);
   assert.doesNotMatch(service, /UPDATE talent_review_requests SET status = \$2/);
 });

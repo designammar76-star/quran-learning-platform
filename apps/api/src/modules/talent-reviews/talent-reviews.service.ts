@@ -267,7 +267,7 @@ export class TalentReviewsService {
         id: string; status: string; assigned_teacher_id: string | null; version: number;
       }>([
         'SELECT id::text AS id, status, assigned_teacher_id::text AS assigned_teacher_id, version',
-        'FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE',
+        'FROM talent_review_requests WHERE id = $1::uuid',
       ].join(' '), [requestId]);
       const request = requests[0];
       if (!request) {
@@ -276,8 +276,20 @@ export class TalentReviewsService {
           message: 'The talent review request was not found.',
         });
       }
-      // Keep lock order consistent with admin assignment: request first, then teacher profile.
-      const teacher = await this.resolveVerifiedTeacher(tx, subject);
+      // RLS intentionally denies direct teacher UPDATE. The privileged transition
+      // function owns the authoritative request -> teacher lock order and rechecks
+      // assignment, status, version, and the inserted assessment before writing.
+      const teacherRows = await tx.query<OwnerRow>(
+        'SELECT private.current_actor_id()::text AS id WHERE private.is_active_verified_teacher(private.current_actor_id())',
+        [],
+      );
+      const teacher = teacherRows[0];
+      if (!teacher?.id) {
+        throw new ForbiddenException({
+          code: 'VERIFIED_TEACHER_REQUIRED',
+          message: 'An active, verified teacher account is required.',
+        });
+      }
       if (request.assigned_teacher_id !== teacher.id) {
         throw new ForbiddenException({
           code: 'TALENT_REVIEW_NOT_ASSIGNED_TO_TEACHER',

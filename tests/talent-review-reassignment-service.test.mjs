@@ -115,10 +115,12 @@ test('teacher assignment lookup locks the verified teacher before reading only t
 
 test('a previously assigned teacher cannot submit an assessment after reassignment', async () => {
   const { service, calls } = createHarness(sql => {
-    if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE')) {
+    if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid')) {
       return [{ id: 'request-1', status: 'assigned', assigned_teacher_id: 'teacher-b', version: 8 }];
     }
-    if (sql.includes("private.lock_current_actor('teacher'::user_role")) return [{ id: 'teacher-a' }];
+    if (sql.includes('private.is_active_verified_teacher(private.current_actor_id())')) {
+      return [{ id: 'teacher-a' }];
+    }
     throw new Error(`Unexpected SQL after reassignment ownership check: ${sql}`);
   });
   await assert.rejects(
@@ -130,9 +132,9 @@ test('a previously assigned teacher cannot submit an assessment after reassignme
     }),
     ForbiddenException,
   );
-  const requestLock = calls.findIndex(call => call.statement.includes('FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE'));
-  const teacherLock = calls.findIndex(call => call.statement.includes("private.lock_current_actor('teacher'::user_role"));
-  assert.ok(requestLock >= 0 && requestLock < teacherLock, 'Assessment must lock request before teacher profile.');
+  const requestRead = calls.findIndex(call => call.statement.includes('FROM talent_review_requests WHERE id = $1::uuid'));
+  const teacherCheck = calls.findIndex(call => call.statement.includes('private.is_active_verified_teacher(private.current_actor_id())'));
+  assert.ok(requestRead >= 0 && requestRead < teacherCheck, 'Assessment must read request ownership before checking the verified actor.');
   assert.equal(calls.some(call => call.statement.startsWith('INSERT INTO talent_review_assessments')), false);
 });
 
