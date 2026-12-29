@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const script = path.join(root, 'scripts/database/verify-backup-restore.sh');
+
+function run(env) {
+  return spawnSync('bash', [script], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+  });
+}
+
+test('database backup/restore verification refuses production environments before invoking Docker', () => {
+  const result = run({
+    NODE_ENV: 'production',
+    RUN_DATABASE_BACKUP_RESTORE_TESTS: 'true',
+    DATABASE_URL: 'postgresql://quran:secret@127.0.0.1:5432/quran_test',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /restricted to an explicitly enabled test environment/);
+});
+
+test('database backup/restore verification refuses non-test database names', () => {
+  const result = run({
+    NODE_ENV: 'test',
+    RUN_DATABASE_BACKUP_RESTORE_TESTS: 'true',
+    DATABASE_URL: 'postgresql://quran:secret@127.0.0.1:5432/quran_production',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /database name ends in _test/);
+});
