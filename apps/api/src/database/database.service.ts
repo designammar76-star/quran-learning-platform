@@ -38,6 +38,17 @@ export class DatabaseService implements OnModuleDestroy {
     });
   }
 
+  private observeCheckedOutClientErrors(client: PoolClient, role: DatabaseRole): () => void {
+    const poolName = role === 'hifzroom_worker' ? 'worker' : 'API';
+    const listener = (): void => {
+      // Keep checked-out connection diagnostics sanitized as well.
+      this.logger.error(`${poolName} PostgreSQL client reported a connection error.`);
+    };
+
+    client.on('error', listener);
+    return () => client.removeListener('error', listener);
+  }
+
   async query<Row extends QueryResultRow>(
     statement: string,
     values: unknown[],
@@ -119,8 +130,10 @@ export class DatabaseService implements OnModuleDestroy {
     }
 
     let client: PoolClient | undefined;
+    let removeClientErrorListener: (() => void) | undefined;
     try {
       client = await pool.connect();
+      removeClientErrorListener = this.observeCheckedOutClientErrors(client, role);
       await client.query('BEGIN');
 
       if (role === 'hifzroom_runtime') {
@@ -161,6 +174,7 @@ export class DatabaseService implements OnModuleDestroy {
         message: 'The database operation is temporarily unavailable.',
       });
     } finally {
+      removeClientErrorListener?.();
       client?.release();
     }
   }
