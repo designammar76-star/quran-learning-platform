@@ -28,8 +28,10 @@ const { TalentReviewsService } = apiRequire(
 
 function createHarness(handler) {
   const calls = [];
+  const transactionSubjects = [];
   const database = {
-    async transaction(operation) {
+    async transaction(operation, verifiedSubject) {
+      transactionSubjects.push(verifiedSubject);
       return operation({
         async query(statement, values = []) {
           calls.push({ statement, values });
@@ -38,11 +40,11 @@ function createHarness(handler) {
       });
     },
   };
-  return { service: new TalentReviewsService(database), calls };
+  return { service: new TalentReviewsService(database), calls, transactionSubjects };
 }
 
 test('reassignment serializes the request, locks the destination teacher profile, and records the admin actor', async () => {
-  const { service, calls } = createHarness((sql, values) => {
+  const { service, calls, transactionSubjects } = createHarness((sql, values) => {
     if (sql.includes("role = 'admin'")) return [{ id: 'admin-1' }];
     if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE')) {
       return [{ id: 'request-1', status: 'assigned', version: 7 }];
@@ -57,7 +59,6 @@ test('reassignment serializes the request, locks the destination teacher profile
         verified_at: new Date('2026-01-01T00:00:00Z'),
       }];
     }
-    if (sql.includes("set_config('app.actor_id'")) return [];
     if (sql.startsWith('UPDATE talent_review_requests SET assigned_teacher_id')) {
       assert.deepEqual(values, ['request-1', 'teacher-b', 7]);
       return [{
@@ -71,8 +72,8 @@ test('reassignment serializes the request, locks the destination teacher profile
   const result = await service.reassignRequest('admin-subject', 'request-1', 'teacher-b', 7);
   assert.equal(result.status, 'assigned');
   assert.equal(result.version, 8);
-  const actorCall = calls.find(call => call.statement.includes("set_config('app.actor_id'"));
-  assert.deepEqual(actorCall.values, ['admin-1']);
+  assert.deepEqual(transactionSubjects, ['admin-subject']);
+  assert.ok(calls.some(call => call.statement.includes('private.current_actor_id()')));
   assert.ok(calls.some(call => call.statement.includes('FOR UPDATE OF u, tp')));
 });
 
@@ -90,7 +91,7 @@ test('stale reassignment is rejected before changing assignment or actor audit c
     ConflictException,
   );
   assert.equal(calls.some(call => call.statement.startsWith('UPDATE talent_review_requests')), false);
-  assert.equal(calls.some(call => call.statement.includes("set_config('app.actor_id'")), false);
+  assert.equal(calls.some(call => call.statement.startsWith('UPDATE talent_review_requests')), false);
 });
 
 test('teacher assignment lookup locks the verified teacher before reading only their assigned requests', async () => {
@@ -147,7 +148,7 @@ test('assignment rejects an inactive or unverified teacher before setting the au
   });
   await assert.rejects(service.assignRequest('admin-subject', 'request-1', 'teacher-b', 2), ForbiddenException);
   assert.equal(calls.some(call => call.statement.startsWith('UPDATE talent_review_requests')), false);
-  assert.equal(calls.some(call => call.statement.includes("set_config('app.actor_id'")), false);
+  assert.equal(calls.some(call => call.statement.startsWith('UPDATE talent_review_requests')), false);
 });
 
 test('reassignment rejects the already assigned teacher without changing request state', async () => {
@@ -162,7 +163,7 @@ test('reassignment rejects the already assigned teacher without changing request
   await assert.rejects(service.reassignRequest('admin-subject', 'request-1', 'teacher-a', 4), BadRequestException);
   assert.equal(calls.some(call => call.statement.includes('FROM users u JOIN teacher_profiles tp')), false);
   assert.equal(calls.some(call => call.statement.startsWith('UPDATE talent_review_requests')), false);
-  assert.equal(calls.some(call => call.statement.includes("set_config('app.actor_id'")), false);
+  assert.equal(calls.some(call => call.statement.startsWith('UPDATE talent_review_requests')), false);
 });
 
 test('technical approval is rejected before database access when either mandatory gate fails', async () => {

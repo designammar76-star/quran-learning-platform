@@ -277,6 +277,37 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
     await classrooms.approveMember(teacher.subject, group.id, studentB.id);
     assert.ok((await messaging.listConversations(studentB.subject)).conversations.some(item => item.classroomId === group.id));
 
+    const privateConversationAccess = await database.transaction(async tx => {
+      const conversation = await tx.query<{ id: string }>(
+        "INSERT INTO conversations (type,student_id,teacher_id) VALUES ('teacher_student_private',$1::uuid,$2::uuid) RETURNING id::text AS id",
+        [studentA.id, teacher.id],
+      );
+      const checks = await tx.query<{
+        actor_id: string;
+        relationship_ok: boolean;
+        student_member_ok: boolean;
+        teacher_member_ok: boolean;
+      }>(
+        "SELECT private.current_actor_id()::text AS actor_id, private.has_active_teacher_student_relationship($1::uuid,$2::uuid) AS relationship_ok, private.can_manage_conversation_member($3::uuid,$1::uuid) AS student_member_ok, private.can_manage_conversation_member($3::uuid,$2::uuid) AS teacher_member_ok",
+        [studentA.id, teacher.id, conversation[0].id],
+      );
+      return { conversationId: conversation[0].id, ...checks[0] };
+    }, studentA.subject);
+    assert.deepEqual(
+      {
+        actor_id: privateConversationAccess.actor_id,
+        relationship_ok: privateConversationAccess.relationship_ok,
+        student_member_ok: privateConversationAccess.student_member_ok,
+        teacher_member_ok: privateConversationAccess.teacher_member_ok,
+      },
+      {
+        actor_id: studentA.id,
+        relationship_ok: true,
+        student_member_ok: true,
+        teacher_member_ok: true,
+      },
+      'Private conversation membership policies must permit the active verified student-teacher pair.',
+    );
     const privateConversation = await messaging.openPrivate(studentA.subject, teacher.id);
     await messaging.sendMessage(studentA.subject, privateConversation.id, 'رسالة خاصة بين الطالب ومعلمه', randomUUID());
     assert.equal((await messaging.listMessages(teacher.subject, privateConversation.id)).messages.at(-1).body, 'رسالة خاصة بين الطالب ومعلمه');
