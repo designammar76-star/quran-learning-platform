@@ -68,7 +68,7 @@
 - CREATEDB
 - INHERIT
 
-ويجب ألا يكون runtime أو worker مالكًا لجداول التطبيق. الترحيل يتحقق من أن مستخدم تنفيذ الترحيل يملك SUPERUSER أو BYPASSRLS؛ هذا مطلوب لأن دوال SECURITY DEFINER تحتاج قراءة البيانات رغم FORCE ROW LEVEL SECURITY. كما يحتاج مستخدم الترحيل صلاحية إنشاء الأدوار عند عدم وجودها.
+ويجب ألا يكون runtime أو worker مالكًا لجداول التطبيق. الترحيل يتحقق من أن مستخدم التنفيذ يملك SUPERUSER، أو يملك معًا BYPASSRLS وCREATEROLE؛ فالأول مطلوب لدوال SECURITY DEFINER عبر FORCE ROW LEVEL SECURITY، والثاني لإنشاء أدوار runtime/worker عند عدم وجودها.
 
 ## 5. متغيرات الاتصال
 
@@ -122,7 +122,7 @@
 
 1. خذ backup وتأكد من إمكانية استعادته.
 2. افحص الجداول والأدوار والمنح والسياسات الموجودة، ولا تفترض أن حالة staging تطابق ملفات migrations.
-3. تحقق من مستخدم الترحيل: SUPERUSER أو BYPASSRLS، وصلاحية إنشاء الأدوار.
+3. تحقق من مستخدم الترحيل: SUPERUSER، أو BYPASSRLS مع CREATEROLE.
 4. جهز كلمات مرور api_login وworker_login خارج المستودع.
 5. جهز DATABASE_URL وDATABASE_MIGRATION_URL وWORKER_DATABASE_URL كلًا بالدور المقصود.
 6. شغّل db:migrate باتصال DATABASE_MIGRATION_URL فقط.
