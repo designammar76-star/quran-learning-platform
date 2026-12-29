@@ -314,7 +314,7 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
     );
     await assert.rejects(
       messaging.openPrivate(studentA.subject, unverifiedTeacher.id),
-      error => error.getStatus() === 403 && error.getResponse().code === 'TEACHER_STUDENT_RELATIONSHIP_REQUIRED',
+      error => error.getStatus() === 404 && error.getResponse().code === 'PRIVATE_CONVERSATION_NOT_FOUND',
     );
 
     const individual = await classrooms.create(teacher.subject, { type: 'individual', title: 'Integration Individual Room', studentId: studentA.id });

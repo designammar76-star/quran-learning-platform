@@ -110,7 +110,7 @@ test('PostgreSQL talent review lifecycle serializes assignment, reassignment, re
         feedback: 'Previous reviewer must no longer be authorized.',
         decision: 'technically_approved',
       }),
-      error => error.getStatus() === 404 && error.getResponse().code === 'TALENT_REVIEW_REQUEST_NOT_FOUND',
+      error => error.getStatus() === 404 && error.getResponse().code === 'TALENT_REVIEW_NOT_FOUND',
     );
 
     const needsResubmission = await service.submitTeacherAssessment(replacementTeacher.subject, created.id, 3, {
