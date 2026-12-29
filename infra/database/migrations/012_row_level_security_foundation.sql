@@ -707,8 +707,16 @@ GRANT SELECT (id, role, status, display_name, created_at, updated_at)
 GRANT INSERT (role, status, display_name, auth_provider, auth_subject)
   ON public.users TO hifzroom_runtime;
 GRANT UPDATE (status, updated_at) ON public.users TO hifzroom_runtime;
-GRANT SELECT, INSERT ON public.student_profiles TO hifzroom_runtime;
-GRANT SELECT, INSERT ON public.teacher_profiles TO hifzroom_runtime;
+REVOKE SELECT, INSERT ON public.student_profiles FROM hifzroom_runtime;
+GRANT SELECT (user_id, age_band, theme_key, created_at)
+  ON public.student_profiles TO hifzroom_runtime;
+GRANT INSERT (user_id, age_band)
+  ON public.student_profiles TO hifzroom_runtime;
+REVOKE SELECT, INSERT ON public.teacher_profiles FROM hifzroom_runtime;
+GRANT SELECT (user_id, verification_status, verified_at, created_at)
+  ON public.teacher_profiles TO hifzroom_runtime;
+GRANT INSERT (user_id, verification_status)
+  ON public.teacher_profiles TO hifzroom_runtime;
 GRANT UPDATE (verification_status, verified_at, verification_notes_private) ON public.teacher_profiles TO hifzroom_runtime;
 GRANT SELECT, INSERT ON public.guardian_consents TO hifzroom_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.classrooms TO hifzroom_runtime;

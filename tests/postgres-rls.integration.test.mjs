@@ -153,6 +153,19 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
         'The runtime role must not read normalized email addresses.',
       );
 
+      await expectDenied(
+        client,
+        'SELECT learning_preferences FROM public.student_profiles WHERE user_id = $1::uuid',
+        [ids[0]],
+        'The runtime role must not read private student learning preferences.',
+      );
+      await expectDenied(
+        client,
+        'SELECT verification_notes_private FROM public.teacher_profiles WHERE user_id = $1::uuid',
+        [ids[0]],
+        'The runtime role must not read private teacher verification notes.',
+      );
+
       const visibleConsentCount = await client.query(
         'SELECT count(*)::int AS count FROM public.guardian_consents',
       );
