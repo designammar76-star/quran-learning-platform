@@ -73,6 +73,15 @@ export async function bootstrapFirstAdmin(options = {}) {
   try {
     client = await pool.connect();
     await client.query('BEGIN');
+    const privileges = await client.query(
+      [
+        'SELECT (rolsuper OR rolbypassrls) AS can_bypass_rls',
+        'FROM pg_roles WHERE rolname = current_user',
+      ].join(' '),
+    );
+    if (!privileges.rows[0]?.can_bypass_rls) {
+      throw new Error('First-admin bootstrap requires a privileged migration connection with SUPERUSER or BYPASSRLS.');
+    }
     await client.query('SELECT pg_advisory_xact_lock($1, $2)', [
       LOCK_CLASS_ID,
       LOCK_OBJECT_ID,

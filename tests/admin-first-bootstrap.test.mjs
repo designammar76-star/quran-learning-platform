@@ -21,6 +21,9 @@ function fakePool({ adminExists = false, identityExists = false } = {}) {
   const client = {
     async query(statement, values = []) {
       calls.push({ statement, values });
+      if (statement.includes('AS can_bypass_rls')) {
+        return { rowCount: 1, rows: [{ can_bypass_rls: true }] };
+      }
       if (statement.includes("SELECT id FROM users WHERE role = 'admin'")) {
         return { rowCount: adminExists ? 1 : 0, rows: adminExists ? [{ id: ADMIN_ID }] : [] };
       }

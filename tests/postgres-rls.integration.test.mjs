@@ -114,6 +114,22 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
         'Legacy app.actor_id must not override the verified transaction identity.',
       );
 
+      await client.query(
+        "SELECT set_config('app.audio_audit_retention_purge', 'true', true)",
+      );
+      await expectDenied(
+        client,
+        'DELETE FROM public.recitation_audio_access_events WHERE false',
+        [],
+        'The runtime role must not delete audit events even when the legacy retention GUC is set.',
+      );
+      await expectDenied(
+        client,
+        "UPDATE public.recitation_audio_access_events SET event_type = event_type WHERE false",
+        [],
+        'The runtime role must not mutate immutable audio audit events.',
+      );
+
       const visibleUsers = await client.query(
         'SELECT id::text AS id FROM public.users ORDER BY id',
       );
@@ -166,6 +182,13 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
     });
 
     await asRole('hifzroom_worker', null, async client => {
+      const workerFlags = await client.query(
+        'SELECT current_user AS role, r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname = current_user',
+      );
+      assert.equal(workerFlags.rows[0].role, 'hifzroom_worker');
+      assert.equal(workerFlags.rows[0].rolsuper, false);
+      assert.equal(workerFlags.rows[0].rolbypassrls, false);
+
       await expectDenied(
         client,
         'SELECT id FROM public.users LIMIT 1',
