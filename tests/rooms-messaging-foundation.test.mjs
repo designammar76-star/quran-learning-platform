@@ -15,7 +15,7 @@ test('classroom service enforces ownership, verified teachers, teaching relation
   const service = await read('../apps/api/src/modules/classrooms/classrooms.service.ts');
   assert.match(service, /private\.is_active_verified_teacher/);
   assert.match(service, /owner_teacher_id = \$2::uuid/);
-  assert.match(service, /rel\.status='active'/);
+  assert.match(service, /rel\.status\s*=\s*'active'/);
   assert.match(service, /INDIVIDUAL_CLASSROOM_FULL/);
   assert.match(service, /async listMyPendingMembers/);
   assert.ok(service.includes("c.owner_teacher_id = $1::uuid AND c.status = 'active'"));
@@ -33,13 +33,20 @@ test('messaging is member-scoped and private chats are limited to active teacher
   assert.match(service, /TEACHER_STUDENT_RELATIONSHIP_REQUIRED/);
   assert.match(service, /private\.is_active_verified_teacher/);
   assert.match(service, /c\.status\s*=\s*'active'/);
-  assert.match(service, /private\.has_active_teacher_student_relationship/);
+  assert.match(service, /private\.is_active_verified_teacher/);
+  assert.match(service, /rel\.status\s*=\s*'active'/);
   assert.match(service, /body.trim\(\)/);
   assert.doesNotMatch(service, /media_asset_id|audio_url|storage_key/);
 });
 
 test('rooms and chat schema indexes support active membership and stable chronological message reads', async () => {
   const migration = await read('../infra/database/migrations/007_rooms_messaging_indexes.sql');
+  const privateMembership = await read('../infra/database/migrations/015_private_conversation_membership_helper.sql');
+  assert.match(privateMembership, /SECURITY DEFINER/);
+  assert.match(privateMembership, /actor_id NOT IN \(p_student_id, p_teacher_id\)/);
+  assert.match(privateMembership, /private\.has_active_teacher_student_relationship\(p_student_id, p_teacher_id\)/);
+  assert.match(privateMembership, /REVOKE ALL ON FUNCTION private\.ensure_private_conversation_members/);
+  assert.match(privateMembership, /GRANT EXECUTE ON FUNCTION private\.ensure_private_conversation_members/);
   assert.match(migration, /conversation_members_active_user_idx/);
   assert.match(migration, /messages_conversation_timeline_idx/);
   assert.match(migration, /classroom_memberships_room_status_idx/);

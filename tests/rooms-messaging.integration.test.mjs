@@ -304,6 +304,8 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
       'Private conversation membership policies must permit the active verified student-teacher pair.',
     );
     const privateConversation = await messaging.openPrivate(studentA.subject, teacher.id);
+    const reopenedPrivateConversation = await messaging.openPrivate(studentA.subject, teacher.id);
+    assert.equal(reopenedPrivateConversation.id, privateConversation.id);
     await messaging.sendMessage(studentA.subject, privateConversation.id, 'رسالة خاصة بين الطالب ومعلمه', randomUUID());
     assert.equal((await messaging.listMessages(teacher.subject, privateConversation.id)).messages.at(-1).body, 'رسالة خاصة بين الطالب ومعلمه');
     await assert.rejects(

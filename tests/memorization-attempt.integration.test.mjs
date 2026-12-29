@@ -44,7 +44,7 @@ test('live memorization attempts are idempotent and only the assigned verified t
     assert.equal(first.id,replay.id);
     assert.equal(first.status,'submitted');
     assert.equal((await memorization.listAssignedAttempts(teacher.subject)).attempts[0].id,first.id);
-    await assert.rejects(memorization.reviewAttempt(otherTeacher.subject,first.id,1,'passed','تم التسميع'),error=>error.getStatus()===403&&error.getResponse().code==='MEMORIZATION_ATTEMPT_NOT_ASSIGNED');
+    await assert.rejects(memorization.reviewAttempt(otherTeacher.subject,first.id,1,'passed','تم التسميع'),error=>error.getStatus()===404&&error.getResponse().code==='MEMORIZATION_ATTEMPT_NOT_FOUND');
     const retry=await memorization.reviewAttempt(teacher.subject,first.id,1,'needs_revision','راجع ضبط الآيات ثم أعد التسميع.');
     assert.equal(retry.status,'needs_revision');
     assert.equal((await journey.listMine(student.subject)).stages[0].status,'needs_revision');

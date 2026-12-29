@@ -96,8 +96,9 @@ test('stale reassignment is rejected before changing assignment or actor audit c
 
 test('teacher assignment lookup locks the verified teacher before reading only their assigned requests', async () => {
   const { service, calls } = createHarness(sql => {
-    if (sql.includes("u.role = 'teacher'")) {
-      assert.match(sql, /FOR UPDATE OF u, tp/);
+    if (sql.includes("private.lock_current_actor('teacher'::user_role")) {
+      assert.match(sql, /ARRAY\['active'\]::account_status\[\]/);
+      assert.match(sql, /true, true/);
       return [{ id: 'teacher-a' }];
     }
     if (sql.includes('FROM talent_review_requests tr JOIN student_profiles')) return [];
@@ -105,7 +106,7 @@ test('teacher assignment lookup locks the verified teacher before reading only t
   });
   const result = await service.listAssignedToTeacher('teacher-a-subject');
   assert.deepEqual(result, { requests: [] });
-  const teacherLockIndex = calls.findIndex(call => call.statement.includes("u.role = 'teacher'"));
+  const teacherLockIndex = calls.findIndex(call => call.statement.includes("private.lock_current_actor('teacher'::user_role"));
   const queueIndex = calls.findIndex(call => call.statement.includes('FROM talent_review_requests tr JOIN student_profiles'));
   assert.ok(teacherLockIndex >= 0 && teacherLockIndex < queueIndex);
   assert.match(calls[queueIndex].statement, /WHERE tr\.assigned_teacher_id = \$1::uuid/);
@@ -117,7 +118,7 @@ test('a previously assigned teacher cannot submit an assessment after reassignme
     if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE')) {
       return [{ id: 'request-1', status: 'assigned', assigned_teacher_id: 'teacher-b', version: 8 }];
     }
-    if (sql.includes("u.role = 'teacher'")) return [{ id: 'teacher-a' }];
+    if (sql.includes("private.lock_current_actor('teacher'::user_role")) return [{ id: 'teacher-a' }];
     throw new Error(`Unexpected SQL after reassignment ownership check: ${sql}`);
   });
   await assert.rejects(
@@ -130,7 +131,7 @@ test('a previously assigned teacher cannot submit an assessment after reassignme
     ForbiddenException,
   );
   const requestLock = calls.findIndex(call => call.statement.includes('FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE'));
-  const teacherLock = calls.findIndex(call => call.statement.includes("u.role = 'teacher'"));
+  const teacherLock = calls.findIndex(call => call.statement.includes("private.lock_current_actor('teacher'::user_role"));
   assert.ok(requestLock >= 0 && requestLock < teacherLock, 'Assessment must lock request before teacher profile.');
   assert.equal(calls.some(call => call.statement.startsWith('INSERT INTO talent_review_assessments')), false);
 });

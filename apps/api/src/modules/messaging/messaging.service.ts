@@ -80,7 +80,10 @@ export class MessagingService {
       let id = inserted[0]?.id;
       if (!id) id = (await tx.query<{ id: string }>("SELECT id::text AS id FROM conversations WHERE type='teacher_student_private' AND student_id=$1::uuid AND teacher_id=$2::uuid", [studentId,teacherId]))[0]?.id;
       if (!id) throw new BadRequestException({ code: 'PRIVATE_CONVERSATION_UNAVAILABLE', message: 'The conversation could not be opened.' });
-      await tx.query('INSERT INTO conversation_members (conversation_id,user_id) VALUES ($1::uuid,$2::uuid),($1::uuid,$3::uuid) ON CONFLICT (conversation_id,user_id) DO UPDATE SET left_at=NULL', [id,studentId,teacherId]);
+      await tx.query(
+        'SELECT private.ensure_private_conversation_members($1::uuid,$2::uuid,$3::uuid)',
+        [id, studentId, teacherId],
+      );
       return { id, type: 'teacher_student_private' };
     }, subject);
   }
