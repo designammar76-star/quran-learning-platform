@@ -68,7 +68,7 @@ CREATE POLICY talent_review_requests_update_lifecycle
       AND status IN ('submitted', 'withdrawn')
     )
     OR (
-      private.is_active_verified_teacher()
+      private.is_active_verified_teacher(private.current_actor_id())
       AND (
         (assigned_teacher_id = private.current_actor_id()
           AND status IN ('technically_approved', 'technically_rejected'))
