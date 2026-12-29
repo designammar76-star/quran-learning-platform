@@ -2,6 +2,10 @@
 -- Runtime requests must enter through DatabaseService's transaction-scoped role/claims bridge.
 -- Migrations are applied by a privileged migration connection; the API must not use that connection in production.
 
+-- Bounded retention scans are ordered by creation time and UUID.
+CREATE INDEX IF NOT EXISTS recitation_audio_access_retention_idx
+  ON public.recitation_audio_access_events(created_at ASC, id ASC);
+
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN

@@ -282,6 +282,28 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
       reusedClient.release();
     }
 
+    // Created after the identity-only assertions so expected row visibility stays unchanged.
+    // A real verified teacher relationship is required by the memorization-audio RLS policy.
+    const teacherSubject = randomUUID();
+    const teacher = await pool.query(
+      [
+        'INSERT INTO public.users (role, status, display_name, auth_provider, auth_subject)',
+        "VALUES ('teacher', 'active', 'RLS Verified Teacher', 'supabase', $1)",
+        'RETURNING id::text AS id',
+      ].join(' '),
+      [teacherSubject],
+    );
+    const teacherId = teacher.rows[0].id;
+    ids.push(teacherId);
+    await pool.query(
+      "INSERT INTO public.teacher_profiles (user_id, verification_status, verified_at) VALUES ($1::uuid, 'approved', now())",
+      [teacherId],
+    );
+    await pool.query(
+      "INSERT INTO public.teacher_student_relationships (student_id, teacher_id, status, started_at) VALUES ($1::uuid, $2::uuid, 'active', now())",
+      [ids[0], teacherId],
+    );
+
     await asRole('hifzroom_worker', null, async client => {
       const workerFlags = await client.query(
         'SELECT current_user AS role, r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname = current_user',
@@ -342,11 +364,11 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
       const asset = await audioClient.query(
         [
           'INSERT INTO public.recitation_audio_assets',
-          '(student_id, purpose, object_key, mime_type, size_bytes, status, progress_id, upload_expires_at, retention_expires_at)',
-          "VALUES ($1::uuid, 'memorization', $2, 'audio/wav', 1024, 'upload_pending', $3::uuid, now() - interval '100 days', now() - interval '100 days')",
+          '(student_id, assigned_teacher_id, purpose, object_key, mime_type, size_bytes, status, progress_id, upload_expires_at, retention_expires_at)',
+          "VALUES ($1::uuid, $2::uuid, 'memorization', $3, 'audio/wav', 1024, 'upload_pending', $4::uuid, now() - interval '100 days', now() - interval '100 days')",
           'RETURNING id::text AS id',
         ].join(' '),
-        [ids[0], 'rls-test/' + randomUUID() + '.wav', progress.rows[0].id],
+        [ids[0], teacherId, 'rls-test/' + randomUUID() + '.wav', progress.rows[0].id],
       );
       audioAssetId = asset.rows[0].id;
       audioAssetIds.push(audioAssetId);
