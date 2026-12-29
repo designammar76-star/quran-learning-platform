@@ -101,6 +101,19 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
       assert.equal(context.rows[0].role, 'hifzroom_runtime');
       assert.equal(context.rows[0].actor_id, ids[0]);
 
+      await client.query(
+        "SELECT set_config('app.actor_id', $1, true)",
+        [ids[1]],
+      );
+      const trustedActor = await client.query(
+        'SELECT private.current_actor_id()::text AS actor_id',
+      );
+      assert.equal(
+        trustedActor.rows[0].actor_id,
+        ids[0],
+        'Legacy app.actor_id must not override the verified transaction identity.',
+      );
+
       const visibleUsers = await client.query(
         'SELECT id::text AS id FROM public.users ORDER BY id',
       );

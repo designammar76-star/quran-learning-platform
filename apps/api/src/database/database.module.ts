@@ -120,7 +120,7 @@ async function createProductionPool(
           'hifzroom-audio-worker',
           'hifzroom_worker_login',
           'hifzroom_worker',
-          false,
+          process.env.AUDIO_UPLOADS_ENABLED === 'true',
         ),
     },
     DatabaseService,
