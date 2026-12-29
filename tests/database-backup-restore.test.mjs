@@ -54,6 +54,15 @@ test('backup and restore retain database ownership and GRANT/REVOKE ACL entries'
   assert.equal(source.includes('--no-owner'), false);
 });
 
+test('PUBLIC helper aggregate uses a scalar COUNT query without an unmatched closing parenthesis', () => {
+  const start = source.indexOf('PUBLIC_HELPER_EXECUTE_COUNT=');
+  const end = source.indexOf('RUNTIME_PUBLIC_SCHEMA_CREATE=', start);
+  assert.ok(start >= 0 && end > start);
+  const statement = source.slice(start, end);
+  assert.ok(statement.includes("acl.privilege_type = 'EXECUTE'"));
+  assert.equal(statement.includes("acl.privilege_type = 'EXECUTE')"), false);
+});
+
 test('restore verification checks runtime/worker ACLs and denies PUBLIC execution of privileged helpers', () => {
   for (const assertion of [
     'has_schema_privilege',

@@ -115,7 +115,7 @@ PUBLIC_TRANSITION_EXECUTE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
 PUBLIC_PURGE_EXECUTE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
   -c "SELECT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl WHERE n.nspname = 'private' AND p.oid = 'private.purge_recitation_audio_access_events(integer, integer)'::regprocedure AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE')::text")"
 PUBLIC_HELPER_EXECUTE_COUNT="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
-  -c "SELECT count(DISTINCT p.proname)::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl WHERE n.nspname = 'private' AND p.proname = ANY (ARRAY['current_actor_id', 'create_platform_account', 'transition_assigned_talent_review_request', 'purge_recitation_audio_access_events']) AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE')")"
+  -c "SELECT count(DISTINCT p.proname)::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl WHERE n.nspname = 'private' AND p.proname = ANY (ARRAY['current_actor_id', 'create_platform_account', 'transition_assigned_talent_review_request', 'purge_recitation_audio_access_events']) AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'")"
 RUNTIME_PUBLIC_SCHEMA_CREATE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
   -c "SELECT has_schema_privilege('hifzroom_runtime', 'public', 'CREATE')::text")"
 RUNTIME_USER_ID_SELECT="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
