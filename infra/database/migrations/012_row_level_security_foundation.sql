@@ -29,7 +29,7 @@ END $$;
 
 -- SECURITY DEFINER policy helpers must be owned by a role that bypasses FORCE RLS.
 -- The privileged migration role owns them; API and worker roles never receive BYPASSRLS.
-DO $
+DO $$
 DECLARE
   migration_role_is_privileged boolean;
 BEGIN
@@ -40,7 +40,7 @@ BEGIN
   IF NOT COALESCE(migration_role_is_privileged, false) THEN
     RAISE EXCEPTION 'Apply this migration using a dedicated migration role with SUPERUSER, or with both BYPASSRLS and CREATEROLE. The migration creates restricted roles and SECURITY DEFINER policy helpers.';
   END IF;
-END $;
+END $$;
 
 -- The API and worker login roles are placeholders until a password is provisioned out of band.
 -- They can SET ROLE into exactly one restricted role and cannot inherit its privileges implicitly.
@@ -630,11 +630,11 @@ FOR EACH ROW EXECUTE FUNCTION public.validate_recitation_audio_asset();
 CREATE OR REPLACE FUNCTION public.prevent_recitation_audio_audit_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $
+AS $$
 BEGIN
   RAISE EXCEPTION 'Recitation audio access events are append-only; deletion requires a separately approved retention procedure.' USING ERRCODE = '42501';
 END;
-$;
+$$;
 
 -- Protect every application table. Tables without an explicit policy remain default-deny.
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
