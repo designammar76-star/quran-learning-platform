@@ -34,3 +34,13 @@ test('database backup/restore verification refuses non-test database names', () 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /database name ends in _test/);
 });
+
+test('database backup/restore verification refuses remote database hosts even when the database name looks like a test database', () => {
+  const result = run({
+    NODE_ENV: 'test',
+    RUN_DATABASE_BACKUP_RESTORE_TESTS: 'true',
+    DATABASE_URL: 'postgresql://quran:secret@db.example.invalid:5432/quran_test',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /PostgreSQL is on a loopback host/);
+});

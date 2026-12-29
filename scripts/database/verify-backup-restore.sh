@@ -9,8 +9,13 @@ fi
 : "${DATABASE_URL:?DATABASE_URL is required for the isolated restore verification.}"
 
 DATABASE_NAME="$(node -e 'const url = new URL(process.argv[1]); process.stdout.write(decodeURIComponent(url.pathname.slice(1)));' "$DATABASE_URL")"
+DATABASE_HOST="$(node -e 'const url = new URL(process.argv[1]); process.stdout.write(url.hostname.toLowerCase());' "$DATABASE_URL")"
 if [[ "$DATABASE_NAME" != *_test ]]; then
   echo "Refusing backup/restore verification unless the database name ends in _test." >&2
+  exit 1
+fi
+if [[ "$DATABASE_HOST" != "127.0.0.1" && "$DATABASE_HOST" != "localhost" && "$DATABASE_HOST" != "::1" ]]; then
+  echo "Refusing backup/restore verification unless PostgreSQL is on a loopback host." >&2
   exit 1
 fi
 
