@@ -21,6 +21,20 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
   const subjects = [randomUUID(), randomUUID()];
   const ids = [];
 
+  async function expectDenied(client, statement, values = [], message = 'Expected PostgreSQL to deny this operation.') {
+    await client.query('SAVEPOINT expected_rls_denial');
+    try {
+      await assert.rejects(
+        client.query(statement, values),
+        error => error.code === '42501',
+        message,
+      );
+    } finally {
+      await client.query('ROLLBACK TO SAVEPOINT expected_rls_denial');
+      await client.query('RELEASE SAVEPOINT expected_rls_denial');
+    }
+  }
+
   async function asRole(role, subject, operation) {
     const client = await pool.connect();
     try {
@@ -108,15 +122,13 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
       );
       assert.equal(update.rowCount, 0, 'Students must not change account lifecycle state.');
 
-      await assert.rejects(
-        client.query(
-          [
-            'INSERT INTO public.users (role, status, display_name, auth_provider, auth_subject)',
-            "VALUES ('student', 'pending', 'Spoofed Subject', 'supabase', $1)",
-          ].join(' '),
-          [subjects[1]],
-        ),
-        error => error.code === '42501',
+      await expectDenied(
+        client,
+        [
+          'INSERT INTO public.users (role, status, display_name, auth_provider, auth_subject)',
+          "VALUES ('student', 'pending', 'Spoofed Subject', 'supabase', $1)",
+        ].join(' '),
+        [subjects[1]],
         'A student must not provision an account for another verified identity.',
       );
 
@@ -128,14 +140,16 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
     });
 
     await asRole('hifzroom_worker', null, async client => {
-      await assert.rejects(
-        client.query('SELECT id FROM public.users LIMIT 1'),
-        error => error.code === '42501',
+      await expectDenied(
+        client,
+        'SELECT id FROM public.users LIMIT 1',
+        [],
         'The audio worker must not read platform user records.',
       );
-      await assert.rejects(
-        client.query('SELECT id FROM public.messages LIMIT 1'),
-        error => error.code === '42501',
+      await expectDenied(
+        client,
+        'SELECT id FROM public.messages LIMIT 1',
+        [],
         'The audio worker must not read classroom messages.',
       );
       const audioRows = await client.query('SELECT id FROM public.recitation_audio_assets LIMIT 1');
@@ -143,9 +157,10 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
     });
 
     await asRole('anon', null, async client => {
-      await assert.rejects(
-        client.query('SELECT id FROM public.users LIMIT 1'),
-        error => error.code === '42501',
+      await expectDenied(
+        client,
+        'SELECT id FROM public.users LIMIT 1',
+        [],
         'The Supabase anon role must not access platform application tables directly.',
       );
     });
