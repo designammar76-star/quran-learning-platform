@@ -1038,9 +1038,18 @@ CREATE POLICY journey_progress_insert_initial ON public.student_journey_progress
   FOR INSERT TO hifzroom_runtime
   WITH CHECK (
     student_id = private.current_actor_id()
-    AND status = 'locked'
     AND approved_by_teacher_id IS NULL
     AND completed_at IS NULL
+    AND EXISTS (
+      SELECT 1
+      FROM public.journey_stages AS stage
+      WHERE stage.id = stage_id
+        AND stage.is_active
+        AND (
+          (stage.stage_number = 1 AND status = 'available')
+          OR (stage.stage_number > 1 AND status = 'locked')
+        )
+    )
   );
 CREATE POLICY journey_progress_update_student ON public.student_journey_progress
   FOR UPDATE TO hifzroom_runtime

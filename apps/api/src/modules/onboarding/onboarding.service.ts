@@ -62,37 +62,35 @@ export class OnboardingService {
     }
 
     return this.database.transaction(async (transaction) => {
-      const inserted = await transaction.query<AccountRow>(
-        [
-          'INSERT INTO users (role, status, display_name, auth_provider, auth_subject)',
-          "VALUES ($1::user_role, 'pending', $2, 'supabase', $3)",
-          'ON CONFLICT DO NOTHING',
-          'RETURNING id::text AS id, role::text AS role, status::text AS account_status',
-        ].join(' '),
-        [input.role, displayName, verifiedSupabaseSubject],
+      await transaction.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended($1::text, 20261229))",
+        [verifiedSupabaseSubject],
       );
 
-      let account = inserted[0];
-      const created = Boolean(account);
+      const identity = await transaction.query<{ subject: string | null }>(
+        'SELECT private.current_subject()::text AS subject',
+        [],
+      );
+      if (identity[0]?.subject !== verifiedSupabaseSubject) {
+        throw new ServiceUnavailableException({
+          code: 'ACCOUNT_IDENTITY_CONTEXT_MISMATCH',
+          message: 'The verified identity context does not match this account request.',
+        });
+      }
 
-      if (!account) {
-        const existing = await transaction.query<AccountRow>(
-          [
-            'SELECT id::text AS id, role::text AS role, status::text AS account_status',
-            "FROM users WHERE id = private.current_actor_id()",
-            'FOR UPDATE',
-          ].join(' '),
-          [],
-        );
+      const existing = await transaction.query<AccountRow>(
+        [
+          'SELECT id::text AS id, role::text AS role, status::text AS account_status',
+          'FROM users WHERE id = private.current_actor_id()',
+          'FOR UPDATE',
+        ].join(' '),
+        [],
+      );
 
-        account = existing[0];
-        if (!account) {
-          throw new ServiceUnavailableException({
-            code: 'ACCOUNT_PROVISIONING_RETRY_REQUIRED',
-            message: 'Account provisioning could not be completed. Please retry.',
-          });
-        }
+      let account = existing[0];
+      const created = !account;
 
+      if (account) {
         if (account.role !== input.role) {
           throw new ConflictException({
             code: 'ACCOUNT_ROLE_CONFLICT',
@@ -100,6 +98,30 @@ export class OnboardingService {
           });
         }
       } else {
+        await transaction.query(
+          [
+            'INSERT INTO users (role, status, display_name, auth_provider, auth_subject)',
+            "VALUES ($1::user_role, 'pending', $2, 'supabase', $3)",
+            'ON CONFLICT DO NOTHING',
+          ].join(' '),
+          [input.role, displayName, verifiedSupabaseSubject],
+        );
+
+        const insertedAccount = await transaction.query<AccountRow>(
+          [
+            'SELECT id::text AS id, role::text AS role, status::text AS account_status',
+            'FROM users WHERE id = private.current_actor_id()',
+            'FOR UPDATE',
+          ].join(' '),
+          [],
+        );
+        account = insertedAccount[0];
+        if (!account || account.role !== input.role) {
+          throw new ServiceUnavailableException({
+            code: 'ACCOUNT_PROVISIONING_RETRY_REQUIRED',
+            message: 'Account provisioning could not be completed. Please retry.',
+          });
+        }
         if (input.role === 'student') {
           await transaction.query(
             'INSERT INTO student_profiles (user_id, age_band) VALUES ($1::uuid, $2)',

@@ -37,6 +37,6 @@ test('production API cannot start without a configured PostgreSQL connection', (
   const database = read('apps/api/src/database/database.module.ts');
   assert.match(database, /NODE_ENV === 'production'/);
   assert.match(database, /createProductionPool\(/);
-  assert.match(database, /createPool\('DATABASE_URL', 'hifzroom-api'/);
-  assert.match(database, /DATABASE_URL is required when NODE_ENV=production/);
+  assert.match(database, /createProductionPool\(\s*'DATABASE_URL'/);
+  assert.match(database, /requiredInProduction && process\.env\.NODE_ENV === 'production'/);
 });

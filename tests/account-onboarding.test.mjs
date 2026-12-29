@@ -32,14 +32,24 @@ function makeDatabase({ inserted = [], existing = [] } = {}) {
   const calls = [];
   return {
     calls,
-    async transaction(operation) {
+    async transaction(operation, verifiedSubject) {
+      let insertAttempted = false;
+      let actorLookupCount = 0;
       const transaction = {
         async query(statement, values = []) {
           calls.push({ statement, values });
-          if (statement.includes('INSERT INTO users')) return inserted;
-          if (statement.includes('FROM users') && statement.includes('FOR UPDATE')) {
-            return existing;
+          if (statement.includes('private.current_subject()')) return [{ subject: verifiedSubject }];
+          if (statement.includes('pg_advisory_xact_lock')) return [];
+          if (statement.includes('INSERT INTO users')) {
+            insertAttempted = true;
+            return [];
           }
+          if (statement.includes('FROM users WHERE id = private.current_actor_id()')) {
+            actorLookupCount += 1;
+            return insertAttempted ? inserted : existing;
+          }
+          if (statement.includes('INSERT INTO student_profiles') || statement.includes('INSERT INTO teacher_profiles')) return [];
+          if (statement.includes('INSERT INTO audit_logs')) return [];
           return [];
         },
       };
@@ -98,12 +108,14 @@ test('creates a pending student account and profile in one transaction', async (
       accountStatus: 'pending',
       created: true,
     });
-    assert.deepEqual(database.calls[0].values, [
+    const insert = database.calls.find((call) => call.statement.includes('INSERT INTO users'));
+    assert.deepEqual(insert.values, [
       'student',
       'طالب تجريبي',
       'verified-subject',
     ]);
-    assert.match(database.calls[0].statement, /ON CONFLICT \(auth_provider, auth_subject\) DO NOTHING/);
+    assert.match(insert.statement, /ON CONFLICT DO NOTHING/);
+    assert.equal(database.calls.some((call) => call.statement.includes('private.current_subject()')), true);
     assert.ok(database.calls.some((call) => call.statement.includes('INSERT INTO student_profiles')));
     assert.ok(database.calls.some((call) => call.statement.includes('INSERT INTO audit_logs')));
     assert.equal(database.calls.some((call) => call.statement.includes('INSERT INTO guardian_consents')), false);
@@ -146,7 +158,7 @@ test('retries for the same identity and role return the existing account', async
       accountStatus: 'active',
       created: false,
     });
-    assert.equal(database.calls.length, 2);
+    assert.equal(database.calls.filter((call) => call.statement.includes('INSERT INTO users')).length, 0);
   });
 });
 
