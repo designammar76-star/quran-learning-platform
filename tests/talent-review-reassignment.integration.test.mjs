@@ -115,15 +115,11 @@ test('PostgreSQL talent review lifecycle serializes assignment, reassignment, re
     );
 
     const reviewerContext = await database.transaction(async tx => {
-      const rows = await tx.query<{
-        actor_id: string;
-        verified_teacher_id: string | null;
-        assigned_to_actor: boolean;
-      }>(
+      const rows = await tx.query(
         [
           'SELECT private.current_actor_id()::text AS actor_id,',
           "private.lock_current_actor('teacher'::user_role, ARRAY['active']::account_status[], true, true)::text AS verified_teacher_id,",
-          'EXISTS (SELECT 1 FROM talent_review_requests tr WHERE tr.id=$1::uuid AND tr.status=\'assigned\' AND tr.assigned_teacher_id=private.current_actor_id()) AS assigned_to_actor',
+          "EXISTS (SELECT 1 FROM talent_review_requests tr WHERE tr.id=$1::uuid AND tr.status='assigned' AND tr.assigned_teacher_id=private.current_actor_id()) AS assigned_to_actor",
         ].join(' '),
         [created.id],
       );

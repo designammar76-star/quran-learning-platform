@@ -67,6 +67,6 @@ test('talent review RLS permits the assigned teacher transition after the databa
 
 test('talent review RLS binds the post-trigger reviewer check to the verified transaction actor', async () => {
   const migration = await read('../infra/database/migrations/016_rls_related_student_lock_and_talent_review_transition.sql');
-  assert.match(migration, /private\.is_active_verified_teacher\(private\.current_actor_id\(\)\)/);
+  assert.match(migration, /private\.lock_current_actor\('teacher'::user_role, ARRAY\['active'\]::account_status\[\], true, true\) IS NOT NULL/);
   assert.match(migration, /assigned_teacher_id IS NULL AND status = 'needs_resubmission'/);
 });
