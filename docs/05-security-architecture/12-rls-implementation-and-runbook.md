@@ -90,8 +90,14 @@
 - جدول users يمنح runtime أعمدة الملف المطلوبة فقط، ولا يمنحه SELECT على auth_subject أو email_normalized.
 - تعيين/مراجعة حالة الحساب وملف المعلم وأعمدة التقدم محصور في أعمدة تحديث محددة.
 - جداول moderation_reports وmedia_assets تبقى دون صلاحيات runtime إلى أن تعتمد ميزاتها وسياساتها.
-- دور worker لا يستطيع قراءة users أو messages أو بيانات الفصول؛ نطاقه محصور في metadata الصوت وسجل الوصول اللازم للاحتفاظ.
+- دور worker لا يستطيع قراءة users أو messages أو بيانات الفصول. يمكنه قراءة/إضافة سجلات الوصول الصوتية لكنه لا يملك DELETE عليها؛ تُقاس السجلات الأقدم من حد الاحتفاظ ولا تُحذف حتى تعتمد آلية منفصلة وصريحة.
 - كل الجداول الـ24 في migration عليها ENABLE ROW LEVEL SECURITY وFORCE ROW LEVEL SECURITY؛ الجدول الذي لا يملك policy مناسبة يبقى default-deny.
+
+### احتفاظ سجلات الصوت
+
+سجلات `recitation_audio_access_events` append-only في التنفيذ الحالي. لا يملك runtime أو worker صلاحية UPDATE/DELETE، كما يرفض trigger أي محاولة تعديل أو حذف حتى إذا ضُبط GUC القديم `app.audio_audit_retention_purge`. يحسب العامل عدد السجلات التي تجاوزت `AUDIO_AUDIT_RETENTION_DAYS` ويعيدها كمؤشر `pendingAuditEvents`، لكنه لا يحذفها.
+
+هذا متعمد إلى حين اعتماد مدة الاحتفاظ القانونية وآلية حذف منفصلة ذات صلاحية ضيقة، ومراجعة أثرها على التدقيق والتحقيقات والنسخ الاحتياطية. لا تعِد منح DELETE للعامل أو استخدام GUC خام لإعادة فتح الحذف.
 
 ## 7. اختبارات القبول
 
