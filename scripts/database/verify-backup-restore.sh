@@ -93,7 +93,7 @@ UNPROTECTED_TABLE_COUNT="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
 REQUIRED_HELPERS="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
   -c "SELECT count(DISTINCT p.proname)::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname = ANY (ARRAY['current_actor_id', 'create_platform_account', 'transition_assigned_talent_review_request'])")"
 
-[[ "$MIGRATION_COUNT" -ge "19" && "$HAS_FINAL_MIGRATION" == "t" ]] || {
+[[ "$MIGRATION_COUNT" -ge "19" && "$HAS_FINAL_MIGRATION" == "true" ]] || {
   echo "Restore verification failed: expected the complete migration history through 019; found $MIGRATION_COUNT records." >&2
   exit 1
 }
