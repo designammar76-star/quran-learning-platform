@@ -8,16 +8,18 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const source = read('apps/api/src/database/database.service.ts');
 
 test('API and worker PostgreSQL pools both register idle-client error listeners', () => {
-  assert.match(source, /this\\.observeIdlePoolErrors\\(this\\.pool,\\s*'API'\\)/);
-  assert.match(source, /this\\.observeIdlePoolErrors\\(this\\.workerPool,\\s*'worker'\\)/);
-  assert.match(source, /pool\\?\\.on\\('error',\\s*\\(\\)\\s*=>\\s*\\{/);
+  assert.ok(source.includes("this.observeIdlePoolErrors(this.pool, 'API');"));
+  assert.ok(source.includes("this.observeIdlePoolErrors(this.workerPool, 'worker');"));
+  assert.ok(source.includes("pool?.on('error', () => {"));
 });
 
 test('idle pool errors are logged without exposing raw driver details', () => {
-  const observer = source.match(/private observeIdlePoolErrors\\([\\s\\S]*?\\n  }/);
-  assert.ok(observer, 'The pool error observer must remain an explicit method.');
-  assert.match(observer[0], /this\\.logger\\.error\\(/);
-  assert.match(observer[0], /idle-client error/);
-  assert.doesNotMatch(observer[0], /logger\\.error\\([^)]*error\\.message/);
-  assert.doesNotMatch(observer[0], /logger\\.error\\([^)]*error\\.stack/);
+  const start = source.indexOf('private observeIdlePoolErrors(');
+  const end = source.indexOf('\n  }', start);
+  assert.ok(start >= 0 && end > start, 'The pool error observer must remain an explicit method.');
+  const observer = source.slice(start, end);
+  assert.ok(observer.includes('this.logger.error('));
+  assert.ok(observer.includes('idle-client error'));
+  assert.equal(observer.includes('error.message'), false);
+  assert.equal(observer.includes('error.stack'), false);
 });
