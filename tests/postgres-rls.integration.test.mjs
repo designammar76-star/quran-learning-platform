@@ -21,6 +21,9 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
   const subjects = [randomUUID(), randomUUID()];
   const ids = [];
   const audioAssetIds = [];
+  let runtimePool;
+  let workerPool;
+  let temporaryRoleCredentials = false;
 
   async function expectDenied(client, statement, values = [], message = 'Expected PostgreSQL to deny this operation.') {
     await client.query('SAVEPOINT expected_rls_denial');
@@ -37,7 +40,13 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
   }
 
   async function asRole(role, subject, operation) {
-    const client = await pool.connect();
+    const rolePool = role === 'hifzroom_runtime'
+      ? runtimePool
+      : role === 'hifzroom_worker'
+        ? workerPool
+        : pool;
+    assert.ok(rolePool, 'The restricted login pool must be initialized before role-specific assertions.');
+    const client = await rolePool.connect();
     try {
       await client.query('BEGIN');
       if (subject) {
@@ -114,6 +123,31 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
       worker_role_member: true,
     }, 'The two production login roles must be members only of their restricted target roles.');
 
+    // Use genuine restricted login sessions, not SET ROLE on the superuser test connection.
+    // Passwords are random, test-scoped, and reset to NOLOGIN during cleanup.
+    const runtimePassword = randomUUID();
+    const workerPassword = randomUUID();
+    temporaryRoleCredentials = true;
+    await pool.query("ALTER ROLE hifzroom_api_login LOGIN PASSWORD '" + runtimePassword + "'");
+    await pool.query("ALTER ROLE hifzroom_worker_login LOGIN PASSWORD '" + workerPassword + "'");
+
+    const runtimeUrl = new URL(connectionString);
+    runtimeUrl.username = 'hifzroom_api_login';
+    runtimeUrl.password = runtimePassword;
+    const workerUrl = new URL(connectionString);
+    workerUrl.username = 'hifzroom_worker_login';
+    workerUrl.password = workerPassword;
+
+    runtimePool = new Pool({ connectionString: runtimeUrl.toString(), max: 4 });
+    workerPool = new Pool({ connectionString: workerUrl.toString(), max: 2 });
+
+    const loginSessions = await Promise.all([
+      runtimePool.query('SELECT session_user::text AS login'),
+      workerPool.query('SELECT session_user::text AS login'),
+    ]);
+    assert.equal(loginSessions[0].rows[0].login, 'hifzroom_api_login');
+    assert.equal(loginSessions[1].rows[0].login, 'hifzroom_worker_login');
+
     const schemaCreatePrivileges = await pool.query(
       [
         "SELECT has_schema_privilege('anon', 'public', 'CREATE') AS anon_create,",
@@ -135,6 +169,15 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
       );
       assert.equal(context.rows[0].role, 'hifzroom_runtime');
       assert.equal(context.rows[0].actor_id, ids[0]);
+
+      const login = await client.query('SELECT session_user::text AS login');
+      assert.equal(login.rows[0].login, 'hifzroom_api_login');
+      await expectDenied(
+        client,
+        'SET LOCAL ROLE hifzroom_worker',
+        [],
+        'The API login must not be able to assume the isolated worker role.',
+      );
 
       await client.query(
         "SELECT set_config('app.actor_id', $1, true)",
@@ -330,6 +373,8 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
       assert.equal(workerFlags.rows[0].role, 'hifzroom_worker');
       assert.equal(workerFlags.rows[0].rolsuper, false);
       assert.equal(workerFlags.rows[0].rolbypassrls, false);
+      const login = await client.query('SELECT session_user::text AS login');
+      assert.equal(login.rows[0].login, 'hifzroom_worker_login');
 
       await expectDenied(
         client,
@@ -372,7 +417,7 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
       "INSERT INTO public.student_journey_progress (student_id, stage_id, status, started_at) VALUES ($1::uuid, $2::uuid, 'in_progress', now()) RETURNING id::text AS id",
       [ids[0], stage.rows[0].id],
     );
-    const audioClient = await pool.connect();
+    const audioClient = await runtimePool.connect();
     let audioAssetId;
     try {
       await audioClient.query('BEGIN');
@@ -380,6 +425,7 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
         "SELECT set_config('request.jwt.claims', $1, true)",
         [JSON.stringify({ sub: subjects[0], role: 'authenticated' })],
       );
+      await audioClient.query('SET LOCAL ROLE hifzroom_runtime');
       const asset = await audioClient.query(
         [
           'INSERT INTO public.recitation_audio_assets',
@@ -462,6 +508,11 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
     if (ids.length) {
       await pool.query('DELETE FROM public.student_profiles WHERE user_id = ANY($1::uuid[])', [ids]);
       await pool.query('DELETE FROM public.users WHERE id = ANY($1::uuid[])', [ids]);
+    }
+    await Promise.all([runtimePool?.end(), workerPool?.end()]);
+    if (temporaryRoleCredentials) {
+      await pool.query('ALTER ROLE hifzroom_api_login NOLOGIN PASSWORD NULL');
+      await pool.query('ALTER ROLE hifzroom_worker_login NOLOGIN PASSWORD NULL');
     }
     await pool.end();
   }
