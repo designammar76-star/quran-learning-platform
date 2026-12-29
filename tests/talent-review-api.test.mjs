@@ -58,19 +58,18 @@ test('admin audit timeline returns the newest bounded window in chronological di
   assert.ok(!service.includes("WHERE e.request_id = $1::uuid ORDER BY e.created_at ASC, e.id ASC LIMIT 100"));
 });
 
-test('talent review RLS permits the assigned teacher transition after the database clears the reviewer', async () => {
-  const migration = await read('../infra/database/migrations/016_rls_related_student_lock_and_talent_review_transition.sql');
-  assert.match(migration, /assigned_teacher_id IS NULL AND status = 'needs_resubmission'/);
-  assert.match(migration, /private\.lock_current_actor\('teacher'::user_role/);
-  assert.match(migration, /assigned_teacher_id = private\.current_actor_id\(\)/);
+test('talent review RLS permits only the assigned verified teacher transition through the resubmission trigger', async () => {
+  const migration = await read('../infra/database/migrations/017_talent_review_transition_policy.sql');
+  assert.match(migration, /private\.is_active_verified_teacher\(private\.current_actor_id\(\)\)/);
+  assert.match(migration, /assigned_teacher_id IS NULL AND\s*status = 'needs_resubmission'/);
+  assert.match(migration, /assigned_teacher_id = private\.current_actor_id\(\)[\s\S]*?status IN \('needs_resubmission', 'technically_approved', 'technically_rejected'\)/);
 });
 
-test('talent review RLS binds the post-trigger reviewer check to the verified transaction actor', async () => {
-  const migration = await read('../infra/database/migrations/016_rls_related_student_lock_and_talent_review_transition.sql');
-  assert.match(migration, /private\.lock_current_actor\('teacher'::user_role, ARRAY\['active'\]::account_status\[\], true, true\) IS NOT NULL/);
-  assert.match(migration, /assigned_teacher_id IS NULL AND status = 'needs_resubmission'/);
-  assert.match(migration, /assigned_teacher_id = private\.current_actor_id\(\)[\s\S]*?status IN \('needs_resubmission', 'technically_approved', 'technically_rejected'\)/);
+test('talent review RLS binds the transition to the verified transaction actor and preserves the final unassigned state', async () => {
+  const migration = await read('../infra/database/migrations/017_talent_review_transition_policy.sql');
+  assert.match(migration, /private\.is_active_verified_teacher\(private\.current_actor_id\(\)\)/);
+  assert.doesNotMatch(migration, /private\.lock_current_actor/);
   const stateMachine = await read('../infra/database/migrations/003_talent_review_requests.sql');
   assert.match(stateMachine, /talent_review_unassigned_states_check/);
-  assert.match(stateMachine, /status NOT IN \('draft', 'submitted', 'needs_resubmission'\) OR assigned_teacher_id IS NULL/);
+  assert.match(stateMachine, /status NOT IN\s*\(\s*'draft',\s*'submitted',\s*'needs_resubmission'\s*\)\s*OR assigned_teacher_id IS NULL/);
 });

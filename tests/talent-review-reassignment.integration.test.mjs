@@ -119,6 +119,7 @@ test('PostgreSQL talent review lifecycle serializes assignment, reassignment, re
         [
           'SELECT private.current_actor_id()::text AS actor_id,',
           "private.lock_current_actor('teacher'::user_role, ARRAY['active']::account_status[], true, true)::text AS verified_teacher_id,",
+          "private.is_active_verified_teacher(private.current_actor_id()) AS active_verified_teacher,",
           "EXISTS (SELECT 1 FROM talent_review_requests tr WHERE tr.id=$1::uuid AND tr.status='assigned' AND tr.assigned_teacher_id=private.current_actor_id()) AS assigned_to_actor",
         ].join(' '),
         [created.id],
@@ -128,6 +129,7 @@ test('PostgreSQL talent review lifecycle serializes assignment, reassignment, re
     assert.deepEqual(reviewerContext, {
       actor_id: replacementTeacher.id,
       verified_teacher_id: replacementTeacher.id,
+      active_verified_teacher: true,
       assigned_to_actor: true,
     }, 'The replacement reviewer must be the verified actor and current assignee before transitioning.');
 
