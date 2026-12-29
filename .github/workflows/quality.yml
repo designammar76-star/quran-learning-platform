@@ -132,7 +132,21 @@ jobs:
           npm run check
           npm test
           npm run build
-          npm run smoke:api
+
+      # The PostgreSQL RLS integration test intentionally restores these roles to NOLOGIN.
+      # Re-enable only the restricted logins for the production-mode smoke process.
+      - name: Provision restricted CI logins for production smoke test
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -c "ALTER ROLE hifzroom_api_login WITH LOGIN PASSWORD 'hifzroom_api_smoke_password' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS" \
+            -c "ALTER ROLE hifzroom_worker_login WITH LOGIN PASSWORD 'hifzroom_worker_smoke_password' NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"
+
+      - name: Run production API smoke test with restricted logins
+        run: npm run smoke:api
+        env:
+          DATABASE_URL: "postgresql://hifzroom_api_login:hifzroom_api_smoke_password@127.0.0.1:5432/quran_test"
+          WORKER_DATABASE_URL: "postgresql://hifzroom_worker_login:hifzroom_worker_smoke_password@127.0.0.1:5432/quran_test"
 
       - name: Bundle native JavaScript
         run: npm run build:mobile:bundle

@@ -115,10 +115,12 @@ test('teacher assignment lookup locks the verified teacher before reading only t
 
 test('a previously assigned teacher cannot submit an assessment after reassignment', async () => {
   const { service, calls } = createHarness(sql => {
-    if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE')) {
+    if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid')) {
       return [{ id: 'request-1', status: 'assigned', assigned_teacher_id: 'teacher-b', version: 8 }];
     }
-    if (sql.includes("private.lock_current_actor('teacher'::user_role")) return [{ id: 'teacher-a' }];
+    if (sql.includes('private.is_active_verified_teacher(private.current_actor_id())')) {
+      return [{ id: 'teacher-a' }];
+    }
     throw new Error(`Unexpected SQL after reassignment ownership check: ${sql}`);
   });
   await assert.rejects(
@@ -130,9 +132,9 @@ test('a previously assigned teacher cannot submit an assessment after reassignme
     }),
     ForbiddenException,
   );
-  const requestLock = calls.findIndex(call => call.statement.includes('FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE'));
-  const teacherLock = calls.findIndex(call => call.statement.includes("private.lock_current_actor('teacher'::user_role"));
-  assert.ok(requestLock >= 0 && requestLock < teacherLock, 'Assessment must lock request before teacher profile.');
+  const requestRead = calls.findIndex(call => call.statement.includes('FROM talent_review_requests WHERE id = $1::uuid'));
+  const teacherCheck = calls.findIndex(call => call.statement.includes('private.is_active_verified_teacher(private.current_actor_id())'));
+  assert.ok(requestRead >= 0 && requestRead < teacherCheck, 'Assessment must read request ownership before checking the verified actor.');
   assert.equal(calls.some(call => call.statement.startsWith('INSERT INTO talent_review_assessments')), false);
 });
 
@@ -181,4 +183,45 @@ test('technical approval is rejected before database access when either mandator
     BadRequestException,
   );
   assert.equal(calls.length, 0);
+});
+
+test('assigned verified teacher submits an assessment through the scoped database transition', async () => {
+  const { service, calls, transactionSubjects } = createHarness(sql => {
+    if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid')) {
+      return [{ id: 'request-1', status: 'assigned', assigned_teacher_id: 'teacher-a', version: 3 }];
+    }
+    if (sql.includes('private.is_active_verified_teacher(private.current_actor_id())')) return [{ id: 'teacher-a' }];
+    if (sql.includes('INSERT INTO talent_review_assessments')) {
+      return [{
+        id: 'assessment-1',
+        request_version: 3,
+        decision: 'needs_resubmission',
+        created_at: new Date('2026-12-29T18:00:00Z'),
+      }];
+    }
+    if (sql.includes('private.transition_assigned_talent_review_request')) {
+      return [{
+        id: 'request-1',
+        status: 'needs_resubmission',
+        version: 4,
+        updated_at: new Date('2026-12-29T18:00:01Z'),
+      }];
+    }
+    throw new Error(`Unexpected SQL in assigned teacher assessment test: ${sql}`);
+  });
+
+  const result = await service.submitTeacherAssessment('teacher-a-subject', 'request-1', 3, {
+    scores: { accuracy: 68, clarity: 72, performance: 70, etiquette: 75 },
+    gates: { makharij: 'fail', tajweed: 'pass' },
+    feedback: 'Please repeat the passage and correct the articulation points.',
+    decision: 'needs_resubmission',
+  });
+
+  assert.equal(result.status, 'needs_resubmission');
+  assert.equal(result.version, 4);
+  assert.deepEqual(transactionSubjects, ['teacher-a-subject']);
+  const insertIndex = calls.findIndex(call => call.statement.includes('INSERT INTO talent_review_assessments'));
+  const transitionIndex = calls.findIndex(call => call.statement.includes('private.transition_assigned_talent_review_request'));
+  assert.ok(insertIndex >= 0 && transitionIndex > insertIndex);
+  assert.deepEqual(calls[transitionIndex].values, ['request-1', 3, 'needs_resubmission']);
 });

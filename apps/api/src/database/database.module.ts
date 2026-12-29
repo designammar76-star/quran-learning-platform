@@ -49,11 +49,12 @@ async function assertRestrictedLogin(
       rolinherit: boolean;
       rolcreatedb: boolean;
       rolcreaterole: boolean;
+      rolreplication: boolean;
       can_set_target_role: boolean;
     }>(
       [
         'SELECT current_user::text AS login_role, r.rolsuper, r.rolbypassrls,',
-        'r.rolinherit, r.rolcreatedb, r.rolcreaterole,',
+        'r.rolinherit, r.rolcreatedb, r.rolcreaterole, r.rolreplication,',
         "pg_has_role(current_user, $1::name, 'MEMBER') AS can_set_target_role",
         'FROM pg_roles r WHERE r.rolname = current_user',
       ].join(' '),
@@ -68,10 +69,11 @@ async function assertRestrictedLogin(
       role.rolinherit ||
       role.rolcreatedb ||
       role.rolcreaterole ||
+      role.rolreplication ||
       !role.can_set_target_role
     ) {
       throw new Error(
-        expectedLogin + ' must be a NOINHERIT, non-superuser, non-BYPASSRLS login with membership in ' + targetRole + '.',
+        expectedLogin + ' must be a NOINHERIT, non-superuser, non-BYPASSRLS, non-REPLICATION login with membership in ' + targetRole + '.',
       );
     }
   } finally {
