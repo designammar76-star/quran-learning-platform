@@ -11,7 +11,7 @@ test('student resubmission is owner-scoped, locked, version-checked and audited'
   assert.match(controller, /@Post\(':requestId\/resubmit'\)/);
   assert.match(service, /WHERE id = \$1::uuid AND student_id = \$2::uuid FOR UPDATE/);
   assert.match(service, /request\.status !== 'needs_resubmission' \|\| request\.version !== expectedVersion/);
-  assert.match(service, /set_config\('app\.actor_id', \$1, true\)/);
+  assert.match(service, /private\.current_actor_id\(\)/);
   assert.match(service, /TALENT_REVIEW_RESUBMISSION_CONFLICT/);
   assert.match(dto, /@IsInt\(\)[\s\S]*@Min\(1\)/);
 });
@@ -20,7 +20,7 @@ test('student request history exposes only the latest assessment feedback for it
   const service = await read('../apps/api/src/modules/talent-reviews/talent-reviews.service.ts');
   assert.match(service, /LEFT JOIN LATERAL/);
   assert.match(service, /WHERE request_id = tr\.id ORDER BY created_at DESC LIMIT 1/);
-  assert.match(service, /WHERE u\.auth_provider = 'supabase' AND u\.auth_subject = \$1/);
+  assert.match(service, /WHERE u\.id = private\.current_actor_id\(\)/);
   assert.match(service, /assessment: r\.assessment_decision \?/);
 });
 

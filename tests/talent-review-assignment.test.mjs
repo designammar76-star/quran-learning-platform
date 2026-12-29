@@ -26,7 +26,7 @@ test('assignment is serialized, version-checked, and attributed to the admin', a
  const s=await read('../apps/api/src/modules/talent-reviews/talent-reviews.service.ts');
  assert.match(s,/FOR UPDATE/);
  assert.match(s,/request\.version !== expectedVersion/);
- assert.match(s,/set_config\('app\.actor_id', \$1, true\)/);
+ assert.match(s,/private\.current_actor_id\(\)/);
  assert.match(s,/status = \\'submitted\\' AND version = \$3/);
  assert.match(s,/VERIFIED_TEACHER_REQUIRED/);
 });

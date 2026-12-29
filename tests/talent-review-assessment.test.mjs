@@ -16,7 +16,7 @@ test('teacher assessment endpoint is role-protected and validates a versioned ma
   assert.match(service, /TALENT_REVIEW_NOT_ASSIGNED_TO_TEACHER/);
   assert.match(service, /request\.version !== expectedVersion/);
   assert.match(service, /TALENT_REVIEW_GATES_NOT_PASSED/);
-  assert.match(service, /set_config\('app\.actor_id', \$1, true\)/);
+  assert.match(service, /private\.current_actor_id\(\)/);
 });
 
 test('database migration enforces current verified assignment, immutable assessments, and gate rule', async () => {

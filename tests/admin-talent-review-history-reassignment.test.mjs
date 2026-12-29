@@ -11,7 +11,7 @@ test('admin reassignment is role protected, serialized, version checked and rest
  assert.match(service, /TALENT_REVIEW_STALE_OR_NOT_REASSIGNABLE/);
  assert.match(service, /TALENT_REVIEW_SAME_TEACHER/);
  assert.match(service, /TALENT_REVIEW_REASSIGNMENT_CONFLICT/);
- assert.match(service, /set_config\('app\.actor_id', \$1, true\)/);
+ assert.match(service, /private\.current_actor_id\(\)/);
  assert.match(service, /UPDATE talent_review_requests SET assigned_teacher_id = \$2::uuid/);
  assert.match(service, /tp\.verification_status = 'approved'/);
 });
