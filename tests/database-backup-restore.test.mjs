@@ -50,8 +50,8 @@ test('database backup/restore verification refuses remote database hosts even wh
 test('backup and restore retain database ownership and GRANT/REVOKE ACL entries', () => {
   assert.ok(source.includes('pg17 pg_dump --format=custom'));
   assert.ok(source.includes('pg17 pg_restore --exit-on-error'));
-  assert.doesNotMatch(source, /--no-acl\\b/);
-  assert.doesNotMatch(source, /--no-owner\\b/);
+  assert.equal(source.includes('--no-acl'), false);
+  assert.equal(source.includes('--no-owner'), false);
 });
 
 test('restore verification checks runtime/worker ACLs and denies PUBLIC execution of privileged helpers', () => {
