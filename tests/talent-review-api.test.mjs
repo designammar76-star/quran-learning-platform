@@ -61,7 +61,7 @@ test('admin audit timeline returns the newest bounded window in chronological di
 test('talent review RLS permits only the assigned verified teacher transition through the resubmission trigger', async () => {
   const migration = await read('../infra/database/migrations/017_talent_review_transition_policy.sql');
   assert.match(migration, /private\.is_active_verified_teacher\(private\.current_actor_id\(\)\)/);
-  assert.match(migration, /assigned_teacher_id IS NULL AND\s*status = 'needs_resubmission'/);
+  assert.match(migration, /assigned_teacher_id IS NULL\s+AND\s+status = 'needs_resubmission'/);
   assert.match(migration, /assigned_teacher_id = private\.current_actor_id\(\)[\s\S]*?status IN \('needs_resubmission', 'technically_approved', 'technically_rejected'\)/);
 });
 
@@ -72,4 +72,15 @@ test('talent review RLS binds the transition to the verified transaction actor a
   const stateMachine = await read('../infra/database/migrations/003_talent_review_requests.sql');
   assert.match(stateMachine, /talent_review_unassigned_states_check/);
   assert.match(stateMachine, /status NOT IN\s*\(\s*'draft',\s*'submitted',\s*'needs_resubmission'\s*\)\s*OR assigned_teacher_id IS NULL/);
+});
+
+test('teacher assessment transitions use a narrowly scoped database function', async () => {
+  const migration = await read('../infra/database/migrations/018_talent_review_assessment_transition_function.sql');
+  const service = await read('../apps/api/src/modules/talent-reviews/talent-reviews.service.ts');
+  assert.match(migration, /SECURITY DEFINER/);
+  assert.match(migration, /private\.lock_current_actor\(/);
+  assert.match(migration, /request_row\.assigned_teacher_id IS DISTINCT FROM actor_id/);
+  assert.match(migration, /p_next_status NOT IN \('needs_resubmission', 'technically_approved', 'technically_rejected'\)/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION private\.transition_assigned_talent_review_request/);
+  assert.match(service, /private\.transition_assigned_talent_review_request\(/);
 });

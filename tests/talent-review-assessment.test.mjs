@@ -30,13 +30,14 @@ test('database migration enforces current verified assignment, immutable assessm
   assert.doesNotMatch(sql, /audio_url|storage_key|media_url|guardian_consent/i);
 });
 
-test('assessment records are appended before the request status is advanced in one transaction', async () => {
+test('assessment records are appended before the scoped request transition in one transaction', async () => {
   const service = await read('../apps/api/src/modules/talent-reviews/talent-reviews.service.ts');
   const insertAt = service.indexOf('INSERT INTO talent_review_assessments');
-  const updateAt = service.indexOf('UPDATE talent_review_requests SET status = $2', insertAt);
-  assert.ok(insertAt >= 0 && updateAt > insertAt);
+  const transitionAt = service.indexOf('private.transition_assigned_talent_review_request', insertAt);
+  assert.ok(insertAt >= 0 && transitionAt > insertAt);
   assert.match(service, /FROM talent_review_requests WHERE id = \$1::uuid FOR UPDATE/);
   assert.match(service, /TALENT_REVIEW_ASSESSMENT_CONFLICT/);
+  assert.doesNotMatch(service, /UPDATE talent_review_requests SET status = \$2/);
 });
 
 test('the former 60 percent threshold remains a proposal, not an enforced final policy', async () => {

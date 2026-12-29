@@ -307,10 +307,10 @@ export class TalentReviewsService {
         feedback, assessment.decision,
       ]);
       const updated = await tx.query<{ id: string; status: string; version: number; updated_at: Date }>([
-        'UPDATE talent_review_requests SET status = $2',
-        'WHERE id = $1::uuid AND assigned_teacher_id = $3::uuid AND status = \'assigned\' AND version = $4',
-        'RETURNING id::text AS id, status, version, updated_at',
-      ].join(' '), [requestId, assessment.decision, teacher.id, expectedVersion]);
+        'SELECT request_id::text AS id, request_status AS status,',
+        'request_version AS version, request_updated_at AS updated_at',
+        'FROM private.transition_assigned_talent_review_request($1::uuid, $2::integer, $3::text)',
+      ].join(' '), [requestId, expectedVersion, assessment.decision]);
       if (!updated[0]) {
         throw new ConflictException({
           code: 'TALENT_REVIEW_ASSESSMENT_CONFLICT',
