@@ -1174,12 +1174,16 @@ CREATE POLICY talent_review_requests_update_lifecycle ON public.talent_review_re
       AND status IN ('submitted', 'withdrawn')
     )
     OR (
-      assigned_teacher_id = private.current_actor_id()
-      AND status IN ('needs_resubmission', 'technically_approved', 'technically_rejected')
-      AND EXISTS (
-        SELECT 1 FROM public.users u
-        WHERE u.id = private.current_actor_id()
-          AND u.role = 'teacher' AND u.status = 'active'
+      private.is_active_verified_teacher()
+      AND (
+        (
+          assigned_teacher_id = private.current_actor_id()
+          AND status IN ('technically_approved', 'technically_rejected')
+        )
+        OR (
+          assigned_teacher_id IS NULL
+          AND status = 'needs_resubmission'
+        )
       )
     )
   );

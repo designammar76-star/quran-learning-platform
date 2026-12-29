@@ -132,7 +132,10 @@ export class ClassroomsService {
       let student: AccountRow | undefined;
       if (input.studentId) {
         const rows = await tx.query<AccountRow>(
-          "SELECT id::text AS id, role::text AS role, status::text AS status FROM users WHERE id = $1::uuid AND role = 'student' FOR UPDATE",
+          [
+            'SELECT id::text AS id, role::text AS role, status::text AS status',
+            'FROM private.lock_related_student_account($1::uuid)',
+          ].join(' '),
           [input.studentId],
         );
         student = rows[0];

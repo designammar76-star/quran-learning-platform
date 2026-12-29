@@ -22,6 +22,11 @@ test('classroom service enforces ownership, verified teachers, teaching relation
   assert.match(service, /membership_status/);
   assert.match(service, /private\.is_active_verified_teacher\(owner\.id\)/);
   assert.match(service, /private\.is_active_verified_teacher/);
+  assert.match(service, /private\.lock_related_student_account/);
+  const migration = await read('../infra/database/migrations/016_rls_related_student_lock_and_talent_review_transition.sql');
+  assert.match(migration, /SECURITY DEFINER/);
+  assert.match(migration, /private\.has_active_teacher_student_relationship\(p_student_id, actor_id\)/);
+  assert.match(migration, /FOR UPDATE/);
 });
 
 test('messaging is member-scoped and private chats are limited to active teacher-student pairs', async () => {
