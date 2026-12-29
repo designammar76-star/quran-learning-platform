@@ -11,7 +11,7 @@ test('student request history is scoped to the authenticated student', async () 
   assert.match(controller, /@AllowStudentTalentReviewRequest\(\)/);
   assert.match(controller, /@Get\('me'\)\s+listMyRequests\(@CurrentAuth\(\) auth: AuthContext\)/);
   assert.match(controller, /listMyRequests\(@CurrentAuth\(\) auth: AuthContext\)\s*\{\s*return this\.talentReviews\.listOwnRequests\(auth\.subject\)/);
-  assert.match(service, /u\.auth_provider = 'supabase' AND u\.auth_subject = \$1/);
+  assert.match(service, /private\.current_actor_id\(\)/);
   assert.match(service, /ORDER BY tr\.created_at DESC LIMIT 50/);
   assert.doesNotMatch(service, /guardian_consent|storage_key|media_url/i);
 });
@@ -25,7 +25,7 @@ test('resubmission validates the UUID, owner, status, and optimistic version', a
   assert.match(controller, /resubmitRequest\(auth\.subject, requestId, input\.expectedVersion\)/);
   assert.match(service, /WHERE id = \$1::uuid AND student_id = \$2::uuid FOR UPDATE/);
   assert.match(service, /request\.status !== 'needs_resubmission' \|\| request\.version !== expectedVersion/);
-  assert.match(service, /set_config\('app\.actor_id', \$1, true\)/);
+  assert.match(service, /private\.current_actor_id\(\)/);
   assert.match(service, /TALENT_REVIEW_RESUBMISSION_CONFLICT/);
 });
 

@@ -14,7 +14,7 @@ test('student can submit and track a private review request without a guardian-c
   assert.match(screen, /لا تُشترط موافقة ولي الأمر لإنشاء طلب المراجعة أو إدخاله إلى الطابور أو بدء التقييم الفني/);
   assert.doesNotMatch(screen, /guardianConsent|guardian_consent|parentalApproval/i);
   assert.match(controller, /@Get\('me'\)\s+listMyRequests\(@CurrentAuth\(\) auth: AuthContext\)/);
-  assert.match(service, /u\.auth_provider = 'supabase' AND u\.auth_subject = \$1/);
+  assert.match(service, /private\.current_actor_id\(\)/);
   assert.doesNotMatch(service, /guardian_consent|guardianConsent/i);
 });
 

@@ -14,7 +14,7 @@ test('memorization approval is teacher-only, versioned, and enforced by database
   assert.match(teacherController, /@Post\(':attemptId\/review'\)/);
   assert.match(service, /MEMORIZATION_ATTEMPT_NOT_ASSIGNED/);
   assert.match(service, /attempt_version !== expectedVersion/);
-  assert.match(service, /set_config\('app.actor_id'/);
+  assert.match(service, /private\.current_actor_id\(\)/);
   assert.match(service, /status='completed',approved_by_teacher_id/);
   assert.match(migration, /Only the assigned active verified teacher may assess this attempt/);
   assert.match(migration, /Journey completion requires a passed attempt approved by the assigned verified teacher/);

@@ -13,15 +13,15 @@ test('classroom routes require authenticated student or teacher platform roles',
 
 test('classroom service enforces ownership, verified teachers, teaching relationships and individual-room capacity', async () => {
   const service = await read('../apps/api/src/modules/classrooms/classrooms.service.ts');
-  assert.match(service, /verification_status = 'approved' AND verified_at IS NOT NULL/);
+  assert.match(service, /private\.is_active_verified_teacher/);
   assert.match(service, /owner_teacher_id = \$2::uuid/);
-  assert.match(service, /teacher_student_relationships rel JOIN teacher_profiles tp/);
+  assert.match(service, /private\.has_active_teacher_student_relationship/);
   assert.match(service, /INDIVIDUAL_CLASSROOM_FULL/);
   assert.match(service, /async listMyPendingMembers/);
   assert.ok(service.includes("c.owner_teacher_id = $1::uuid AND c.status = 'active'"));
   assert.match(service, /membership_status/);
-  assert.match(service, /JOIN teacher_profiles owner_profile/);
-  assert.match(service, /tp.verification_status = 'approved'/);
+  assert.match(service, /private\.is_active_verified_teacher\(owner\.id\)/);
+  assert.match(service, /private\.is_active_verified_teacher/);
 });
 
 test('messaging is member-scoped and private chats are limited to active teacher-student pairs', async () => {
@@ -31,9 +31,9 @@ test('messaging is member-scoped and private chats are limited to active teacher
   assert.match(service, /conversation_members WHERE conversation_id\s*=\s*\$1::uuid AND user_id\s*=\s*\$2::uuid AND left_at\s+IS\s+NULL/);
   assert.match(service, /STUDENT_TEACHER_PAIR_REQUIRED/);
   assert.match(service, /TEACHER_STUDENT_RELATIONSHIP_REQUIRED/);
-  assert.match(service, /verified_teacher\.verification_status\s*=\s*'approved'/);
+  assert.match(service, /private\.is_active_verified_teacher/);
   assert.match(service, /c\.status\s*=\s*'active'/);
-  assert.match(service, /JOIN teacher_profiles verified_teacher/);
+  assert.match(service, /private\.has_active_teacher_student_relationship/);
   assert.match(service, /body.trim\(\)/);
   assert.doesNotMatch(service, /media_asset_id|audio_url|storage_key/);
 });
