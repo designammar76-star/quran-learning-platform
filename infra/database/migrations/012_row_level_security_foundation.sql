@@ -701,7 +701,11 @@ FROM anon, authenticated;
 
 -- Runtime grants are deliberately separated from row policies.
 GRANT USAGE ON SCHEMA public TO hifzroom_runtime;
-GRANT SELECT, INSERT ON public.users TO hifzroom_runtime;
+REVOKE SELECT, INSERT ON public.users FROM hifzroom_runtime;
+GRANT SELECT (id, role, status, display_name, created_at, updated_at)
+  ON public.users TO hifzroom_runtime;
+GRANT INSERT (role, status, display_name, auth_provider, auth_subject)
+  ON public.users TO hifzroom_runtime;
 GRANT UPDATE (status, updated_at) ON public.users TO hifzroom_runtime;
 GRANT SELECT, INSERT ON public.student_profiles TO hifzroom_runtime;
 GRANT SELECT, INSERT ON public.teacher_profiles TO hifzroom_runtime;

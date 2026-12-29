@@ -111,6 +111,19 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
       );
       assert.deepEqual(visibleProfiles.rows.map(row => row.user_id), [ids[0]]);
 
+      await expectDenied(
+        client,
+        'SELECT auth_subject FROM public.users WHERE id = $1::uuid',
+        [ids[0]],
+        'The runtime role must not read Supabase subject identifiers.',
+      );
+      await expectDenied(
+        client,
+        'SELECT email_normalized FROM public.users WHERE id = $1::uuid',
+        [ids[0]],
+        'The runtime role must not read normalized email addresses.',
+      );
+
       const visibleConsentCount = await client.query(
         'SELECT count(*)::int AS count FROM public.guardian_consents',
       );
