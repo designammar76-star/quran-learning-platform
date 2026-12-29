@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +7,7 @@ import test from 'node:test';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = path.join(root, 'scripts/database/verify-backup-restore.sh');
+const source = await readFile(script, 'utf8');
 
 function run(env) {
   return spawnSync('bash', [script], {
@@ -43,4 +45,31 @@ test('database backup/restore verification refuses remote database hosts even wh
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /PostgreSQL is on a loopback host/);
+});
+
+test('backup and restore retain database ownership and GRANT/REVOKE ACL entries', () => {
+  assert.match(source, /pg_dump --format=custom \\
+/);
+  assert.match(source, /pg_restore --exit-on-error \\
+/);
+  assert.doesNotMatch(source, /--no-acl\b/);
+  assert.doesNotMatch(source, /--no-owner\b/);
+});
+
+test('restore verification checks runtime/worker ACLs and denies PUBLIC execution of privileged helpers', () => {
+  for (const assertion of [
+    'has_schema_privilege',
+    'has_function_privilege',
+    'has_column_privilege',
+    'has_table_privilege',
+    'aclexplode',
+    'PUBLIC_TRANSITION_EXECUTE',
+    'PUBLIC_PURGE_EXECUTE',
+    'PUBLIC_HELPER_EXECUTE_COUNT',
+    'UNSAFE_HELPER_OWNER_COUNT',
+    'UNSAFE_ROLE_COUNT',
+    'ROLE_MEMBERSHIPS',
+  ]) {
+    assert.ok(source.includes(assertion), `Missing post-restore security assertion: ${assertion}`);
+  }
 });

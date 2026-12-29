@@ -64,7 +64,9 @@ pg17 pg_dump --version | grep -Eq 'PostgreSQL\) 17([.]|$)' || {
   exit 1
 }
 
-pg17 pg_dump --format=custom --no-owner --no-acl \
+# Preserve object ownership and database ACLs. Roles are cluster-scoped and are
+# already provisioned by the migrations in this same disposable CI cluster.
+pg17 pg_dump --format=custom \
   --dbname="$DATABASE_URL" --file=/backup/hifzroom-database.dump
 
 test -s "$BACKUP_DIRECTORY/hifzroom-database.dump"
@@ -79,7 +81,7 @@ pg17 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
   -c "CREATE DATABASE \"$RESTORE_DATABASE\""
 RESTORE_CREATED=true
 
-pg17 pg_restore --exit-on-error --no-owner --no-acl \
+pg17 pg_restore --exit-on-error \
   --dbname="$RESTORE_URL" /backup/hifzroom-database.dump
 
 MIGRATION_COUNT="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
@@ -91,7 +93,43 @@ RLS_TABLE_COUNT="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
 UNPROTECTED_TABLE_COUNT="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
   -c "SELECT count(*)::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname <> 'schema_migrations' AND NOT (c.relrowsecurity AND c.relforcerowsecurity)")"
 REQUIRED_HELPERS="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
-  -c "SELECT count(DISTINCT p.proname)::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname = ANY (ARRAY['current_actor_id', 'create_platform_account', 'transition_assigned_talent_review_request'])")"
+  -c "SELECT count(DISTINCT p.proname)::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'private' AND p.proname = ANY (ARRAY['current_actor_id', 'create_platform_account', 'transition_assigned_talent_review_request']) AND p.prosecdef")"
+
+# Validate database-level permissions after restore, not just object existence.
+RUNTIME_PRIVATE_SCHEMA_USAGE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT has_schema_privilege('hifzroom_runtime', 'private', 'USAGE')::text")"
+WORKER_PRIVATE_SCHEMA_USAGE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT has_schema_privilege('hifzroom_worker', 'private', 'USAGE')::text")"
+RUNTIME_ACTOR_EXECUTE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT has_function_privilege('hifzroom_runtime', 'private.current_actor_id()', 'EXECUTE')::text")"
+RUNTIME_ACCOUNT_CREATE_EXECUTE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT has_function_privilege('hifzroom_runtime', 'private.create_platform_account(uuid, public.user_role, text, text)', 'EXECUTE')::text")"
+RUNTIME_TRANSITION_EXECUTE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT has_function_privilege('hifzroom_runtime', 'private.transition_assigned_talent_review_request(uuid, integer, text)', 'EXECUTE')::text")"
+RUNTIME_PURGE_EXECUTE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT has_function_privilege('hifzroom_runtime', 'private.purge_recitation_audio_access_events(integer, integer)', 'EXECUTE')::text")"
+WORKER_PURGE_EXECUTE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT has_function_privilege('hifzroom_worker', 'private.purge_recitation_audio_access_events(integer, integer)', 'EXECUTE')::text")"
+PUBLIC_TRANSITION_EXECUTE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl WHERE n.nspname = 'private' AND p.oid = 'private.transition_assigned_talent_review_request(uuid, integer, text)'::regprocedure AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE')::text")"
+PUBLIC_PURGE_EXECUTE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl WHERE n.nspname = 'private' AND p.oid = 'private.purge_recitation_audio_access_events(integer, integer)'::regprocedure AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE')::text")"
+PUBLIC_HELPER_EXECUTE_COUNT="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT count(DISTINCT p.proname)::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) acl WHERE n.nspname = 'private' AND p.proname = ANY (ARRAY['current_actor_id', 'create_platform_account', 'transition_assigned_talent_review_request', 'purge_recitation_audio_access_events']) AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE')")"
+RUNTIME_PUBLIC_SCHEMA_CREATE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT has_schema_privilege('hifzroom_runtime', 'public', 'CREATE')::text")"
+RUNTIME_USER_ID_SELECT="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT has_column_privilege('hifzroom_runtime', 'public.users', 'id', 'SELECT')::text")"
+RUNTIME_USER_AUTH_SUBJECT_SELECT="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT has_column_privilege('hifzroom_runtime', 'public.users', 'auth_subject', 'SELECT')::text")"
+WORKER_AUDIT_DELETE="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT has_table_privilege('hifzroom_worker', 'public.recitation_audio_access_events', 'DELETE')::text")"
+UNSAFE_ROLE_COUNT="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT count(*)::text FROM pg_roles WHERE rolname = ANY (ARRAY['hifzroom_runtime', 'hifzroom_worker', 'hifzroom_api_login', 'hifzroom_worker_login']) AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls OR rolinherit)")"
+UNSAFE_HELPER_OWNER_COUNT="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT count(DISTINCT p.oid)::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace JOIN pg_roles owner_role ON owner_role.oid = p.proowner WHERE n.nspname = 'private' AND p.proname = ANY (ARRAY['current_actor_id', 'create_platform_account', 'transition_assigned_talent_review_request']) AND NOT (owner_role.rolsuper OR owner_role.rolbypassrls)")"
+ROLE_MEMBERSHIPS="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
+  -c "SELECT (pg_has_role('hifzroom_api_login', 'hifzroom_runtime', 'MEMBER') AND pg_has_role('hifzroom_worker_login', 'hifzroom_worker', 'MEMBER'))::text")"
 
 [[ "$MIGRATION_COUNT" -ge "19" && "$HAS_FINAL_MIGRATION" == "true" ]] || {
   echo "Restore verification failed: expected the complete migration history through 019; found $MIGRATION_COUNT records." >&2
@@ -102,8 +140,28 @@ REQUIRED_HELPERS="$(pg17 psql "$RESTORE_URL" -Atq -v ON_ERROR_STOP=1 \
   exit 1
 }
 [[ "$REQUIRED_HELPERS" == "3" ]] || {
-  echo "Restore verification failed: required security helper functions are missing." >&2
+  echo "Restore verification failed: expected 3 SECURITY DEFINER helpers; found $REQUIRED_HELPERS." >&2
+  exit 1
+}
+[[ "$RUNTIME_PRIVATE_SCHEMA_USAGE" == "true" && "$WORKER_PRIVATE_SCHEMA_USAGE" == "true" ]] || {
+  echo "Restore verification failed: restricted roles lost private schema USAGE grants." >&2
+  exit 1
+}
+[[ "$RUNTIME_ACTOR_EXECUTE" == "true" && "$RUNTIME_ACCOUNT_CREATE_EXECUTE" == "true" && "$RUNTIME_TRANSITION_EXECUTE" == "true" && "$RUNTIME_PURGE_EXECUTE" == "false" && "$WORKER_PURGE_EXECUTE" == "true" ]] || {
+  echo "Restore verification failed: runtime/worker function EXECUTE grants do not match the least-privilege policy." >&2
+  exit 1
+}
+[[ "$PUBLIC_TRANSITION_EXECUTE" == "false" && "$PUBLIC_PURGE_EXECUTE" == "false" && "$PUBLIC_HELPER_EXECUTE_COUNT" == "0" ]] || {
+  echo "Restore verification failed: a restricted SECURITY DEFINER helper is executable by PUBLIC." >&2
+  exit 1
+}
+[[ "$RUNTIME_PUBLIC_SCHEMA_CREATE" == "false" && "$RUNTIME_USER_ID_SELECT" == "true" && "$RUNTIME_USER_AUTH_SUBJECT_SELECT" == "false" ]] || {
+  echo "Restore verification failed: runtime schema or user-column grants do not match the least-privilege policy." >&2
+  exit 1
+}
+[[ "$WORKER_AUDIT_DELETE" == "false" && "$UNSAFE_ROLE_COUNT" == "0" && "$UNSAFE_HELPER_OWNER_COUNT" == "0" && "$ROLE_MEMBERSHIPS" == "true" ]] || {
+  echo "Restore verification failed: worker table access, restricted role attributes, or login-role memberships are unsafe." >&2
   exit 1
 }
 
-echo "PostgreSQL restore verified: migrations=$MIGRATION_COUNT force_rls_tables=$RLS_TABLE_COUNT unprotected_tables=$UNPROTECTED_TABLE_COUNT security_helpers=$REQUIRED_HELPERS"
+echo "PostgreSQL restore verified: migrations=$MIGRATION_COUNT force_rls_tables=$RLS_TABLE_COUNT unprotected_tables=$UNPROTECTED_TABLE_COUNT security_helpers=$REQUIRED_HELPERS acl_checks=passed role_checks=passed"
