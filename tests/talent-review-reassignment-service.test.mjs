@@ -187,7 +187,7 @@ test('technical approval is rejected before database access when either mandator
 
 test('assigned verified teacher submits an assessment through the scoped database transition', async () => {
   const { service, calls, transactionSubjects } = createHarness(sql => {
-    if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid FOR UPDATE')) {
+    if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid')) {
       return [{ id: 'request-1', status: 'assigned', assigned_teacher_id: 'teacher-a', version: 3 }];
     }
     if (sql.includes("private.lock_current_actor('teacher'::user_role")) return [{ id: 'teacher-a' }];

@@ -32,15 +32,18 @@ test('database migration enforces current verified assignment, immutable assessm
 
 test('assessment records are appended before the scoped request transition in one transaction', async () => {
   const service = await read('../apps/api/src/modules/talent-reviews/talent-reviews.service.ts');
-  const insertAt = service.indexOf('INSERT INTO talent_review_assessments');
-  const transitionAt = service.indexOf('private.transition_assigned_talent_review_request', insertAt);
+  const assessmentStart = service.indexOf('async submitTeacherAssessment(');
+  const assessmentEnd = service.indexOf('private async resolveStudent', assessmentStart);
+  const assessmentService = service.slice(assessmentStart, assessmentEnd);
+  const insertAt = assessmentService.indexOf('INSERT INTO talent_review_assessments');
+  const transitionAt = assessmentService.indexOf('private.transition_assigned_talent_review_request', insertAt);
   assert.ok(insertAt >= 0 && transitionAt > insertAt);
-  assert.match(service, /FROM talent_review_requests WHERE id = \$1::uuid'/);
-  assert.doesNotMatch(service, /FROM talent_review_requests WHERE id = \$1::uuid FOR UPDATE/);
+  assert.match(assessmentService, /FROM talent_review_requests WHERE id = \$1::uuid'/);
+  assert.doesNotMatch(assessmentService, /FROM talent_review_requests WHERE id = \$1::uuid FOR UPDATE/);
   const transitionMigration = await read('../infra/database/migrations/018_talent_review_assessment_transition_function.sql');
   assert.match(transitionMigration, /FROM public\.talent_review_requests AS request[\s\S]*?FOR UPDATE/);
-  assert.match(service, /TALENT_REVIEW_ASSESSMENT_CONFLICT/);
-  assert.doesNotMatch(service, /UPDATE talent_review_requests SET status = \$2/);
+  assert.match(assessmentService, /TALENT_REVIEW_ASSESSMENT_CONFLICT/);
+  assert.doesNotMatch(assessmentService, /UPDATE talent_review_requests SET status = \$2/);
 });
 
 test('the former 60 percent threshold remains a proposal, not an enforced final policy', async () => {
