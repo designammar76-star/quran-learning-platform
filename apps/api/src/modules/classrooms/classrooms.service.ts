@@ -12,7 +12,7 @@ export class ClassroomsService {
 
   private async account(tx: DatabaseTransaction, subject: string, role: 'student' | 'teacher'): Promise<AccountRow> {
     const rows = await tx.query<AccountRow>(
-      "SELECT id::text AS id, role::text AS role, status::text AS status FROM users WHERE auth_provider = 'supabase' AND auth_subject = $1 LIMIT 1",
+      "SELECT id::text AS id, role::text AS role, status::text AS status FROM users WHERE id = private.current_actor_id() LIMIT 1",
       [subject],
     );
     const account = rows[0];
@@ -32,8 +32,8 @@ export class ClassroomsService {
   async listMine(subject: string) {
     return this.database.transaction(async tx => {
       const identity = await tx.query<AccountRow>(
-        "SELECT id::text AS id, role::text AS role, status::text AS status FROM users WHERE auth_provider = 'supabase' AND auth_subject = $1 LIMIT 1",
-        [subject],
+        "SELECT id::text AS id, role::text AS role, status::text AS status FROM users WHERE id = private.current_actor_id() LIMIT 1",
+        [],
       );
       const account = identity[0];
       if (!account || account.status !== 'active' || !['student', 'teacher'].includes(account.role)) {

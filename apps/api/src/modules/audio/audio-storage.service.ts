@@ -115,8 +115,8 @@ export class AudioStorageService {
 
   private async actor(tx: DatabaseTransaction, subject: string, role: 'student'|'teacher'): Promise<Actor> {
     const rows = await tx.query<Actor>(
-      "SELECT id::text AS id,role::text AS role,status::text AS status FROM users WHERE auth_provider='supabase' AND auth_subject=$1 AND role=$2 AND status='active' LIMIT 1",
-      [subject,role],
+      "SELECT id::text AS id,role::text AS role,status::text AS status FROM users WHERE id=private.current_actor_id() AND role=$1 AND status='active' LIMIT 1",
+      [role],
     );
     if (!rows[0]) throw new ForbiddenException({ code:'AUDIO_ACCOUNT_NOT_ELIGIBLE', message:'An active platform account is required.' });
     if (role === 'teacher') {
@@ -294,7 +294,7 @@ export class AudioStorageService {
   async createPlaybackUrl(subject: string, assetId: string) {
     this.configuration();
     return this.database.transaction(async tx => {
-      const actorRows = await tx.query<Actor>("SELECT id::text AS id,role::text AS role,status::text AS status FROM users WHERE auth_provider='supabase' AND auth_subject=$1 AND role IN ('student','teacher') AND status='active' LIMIT 1",[subject]);
+      const actorRows = await tx.query<Actor>("SELECT id::text AS id,role::text AS role,status::text AS status FROM users WHERE id=private.current_actor_id() AND role IN ('student','teacher') AND status='active' LIMIT 1",[]);
       const actor = actorRows[0];
       if (!actor) throw new ForbiddenException({code:'AUDIO_ACCOUNT_NOT_ELIGIBLE',message:'An active platform account is required.'});
       if (actor.role === 'teacher') {

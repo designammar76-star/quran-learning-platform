@@ -76,10 +76,10 @@ export class PlatformAccessGuard implements CanActivate {
         'FROM users u',
         'LEFT JOIN student_profiles sp ON sp.user_id = u.id',
         'LEFT JOIN teacher_profiles tp ON tp.user_id = u.id',
-        "WHERE u.auth_provider = 'supabase' AND u.auth_subject = $1",
+        "WHERE u.id = private.current_actor_id()",
         'LIMIT 1',
       ].join(' '),
-      [subject], subject);
+      [], subject);
 
     const account = rows[0];
     if (!account) {

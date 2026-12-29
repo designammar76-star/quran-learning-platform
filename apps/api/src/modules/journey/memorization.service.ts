@@ -16,8 +16,8 @@ export class MemorizationService {
 
   private async student(tx: DatabaseTransaction, subject: string): Promise<ActorRow> {
     const rows = await tx.query<ActorRow>(
-      "SELECT u.id::text AS id FROM users u JOIN student_profiles sp ON sp.user_id=u.id WHERE u.auth_provider='supabase' AND u.auth_subject=$1 AND u.role='student' AND u.status='active' FOR UPDATE OF u",
-      [subject],
+      "SELECT u.id::text AS id FROM users u JOIN student_profiles sp ON sp.user_id=u.id WHERE u.id=private.current_actor_id() AND u.role='student' AND u.status='active' FOR UPDATE OF u",
+      [],
     );
     if (!rows[0]) throw new ForbiddenException({ code: 'ACTIVE_STUDENT_REQUIRED', message: 'An active student account is required.' });
     return rows[0];
@@ -25,8 +25,8 @@ export class MemorizationService {
 
   private async teacher(tx: DatabaseTransaction, subject: string): Promise<ActorRow> {
     const rows = await tx.query<ActorRow>(
-      "SELECT u.id::text AS id FROM users u JOIN teacher_profiles tp ON tp.user_id=u.id WHERE u.auth_provider='supabase' AND u.auth_subject=$1 AND u.role='teacher' AND u.status='active' AND tp.verification_status='approved' AND tp.verified_at IS NOT NULL FOR UPDATE OF u,tp",
-      [subject],
+      "SELECT u.id::text AS id FROM users u JOIN teacher_profiles tp ON tp.user_id=u.id WHERE u.id=private.current_actor_id() AND u.role='teacher' AND u.status='active' AND tp.verification_status='approved' AND tp.verified_at IS NOT NULL FOR UPDATE OF u,tp",
+      [],
     );
     if (!rows[0]) throw new ForbiddenException({ code: 'VERIFIED_TEACHER_REQUIRED', message: 'An active verified teacher account is required.' });
     return rows[0];

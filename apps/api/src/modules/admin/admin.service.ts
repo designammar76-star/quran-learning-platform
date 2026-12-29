@@ -48,10 +48,10 @@ export class AdminService {
     const rows = await transaction.query<AdminRow>(
       [
         'SELECT id::text AS id, role::text AS role, status::text AS account_status',
-        "FROM users WHERE auth_provider = 'supabase' AND auth_subject = $1",
+        "FROM users WHERE id = private.current_actor_id()",
         'FOR UPDATE',
       ].join(' '),
-      [verifiedSubject],
+      [],
     );
     const actor = rows[0];
 
