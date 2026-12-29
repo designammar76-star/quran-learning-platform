@@ -10,7 +10,10 @@ test('API liveness and readiness are separate health contracts', () => {
   const health = read('apps/api/src/modules/health/health.controller.ts');
   assert.match(health, /@Get\(\)/);
   assert.match(health, /@Get\('ready'\)/);
-  assert.match(health, /database\.query\('SELECT 1'\)/);
+  assert.match(health, /database\.healthCheck\(\)/);
+  const database = read('apps/api/src/database/database.service.ts');
+  assert.match(database, /async healthCheck\(\): Promise<void>/);
+  assert.match(database, /await this\.pool\.query\('SELECT 1'\)/);
   assert.match(health, /SUPABASE_URL/);
   assert.match(health, /SUPABASE_PUBLISHABLE_KEY/);
   assert.match(health, /status: 'ready'/);

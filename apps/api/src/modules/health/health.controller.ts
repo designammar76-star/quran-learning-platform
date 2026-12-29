@@ -26,7 +26,7 @@ export class HealthController {
     checks: { database: string; authentication: string };
     timestamp: string;
   }> {
-    await this.database.query('SELECT 1');
+    await this.database.healthCheck();
 
     const authenticationConfigured = Boolean(
       process.env.SUPABASE_URL?.trim() &&

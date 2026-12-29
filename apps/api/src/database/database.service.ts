@@ -59,6 +59,27 @@ export class DatabaseService implements OnModuleDestroy {
     );
   }
 
+  // Public readiness exposes no application data: it probes only the API
+  // connection with SELECT 1 and does not create an actor context.
+  async healthCheck(): Promise<void> {
+    if (!this.pool) {
+      throw new ServiceUnavailableException({
+        code: 'DATABASE_NOT_CONFIGURED',
+        message: 'The platform database is not configured.',
+      });
+    }
+
+    try {
+      await this.pool.query('SELECT 1');
+    } catch {
+      this.logger.warn('Database readiness probe failed.');
+      throw new ServiceUnavailableException({
+        code: 'DATABASE_UNAVAILABLE',
+        message: 'The database is temporarily unavailable.',
+      });
+    }
+  }
+
   async workerTransaction<Result>(
     operation: (transaction: DatabaseTransaction) => Promise<Result>,
   ): Promise<Result> {
