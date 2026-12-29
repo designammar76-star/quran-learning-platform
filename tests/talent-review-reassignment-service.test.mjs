@@ -190,7 +190,7 @@ test('assigned verified teacher submits an assessment through the scoped databas
     if (sql.includes('FROM talent_review_requests WHERE id = $1::uuid')) {
       return [{ id: 'request-1', status: 'assigned', assigned_teacher_id: 'teacher-a', version: 3 }];
     }
-    if (sql.includes("private.lock_current_actor('teacher'::user_role")) return [{ id: 'teacher-a' }];
+    if (sql.includes('private.is_active_verified_teacher(private.current_actor_id())')) return [{ id: 'teacher-a' }];
     if (sql.includes('INSERT INTO talent_review_assessments')) {
       return [{
         id: 'assessment-1',
