@@ -278,16 +278,11 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
     assert.ok((await messaging.listConversations(studentB.subject)).conversations.some(item => item.classroomId === group.id));
 
     const privateConversationAccess = await database.transaction(async tx => {
-      const conversation = await tx.query<{ id: string }>(
+      const conversation = await tx.query(
         "INSERT INTO conversations (type,student_id,teacher_id) VALUES ('teacher_student_private',$1::uuid,$2::uuid) RETURNING id::text AS id",
         [studentA.id, teacher.id],
       );
-      const checks = await tx.query<{
-        actor_id: string;
-        relationship_ok: boolean;
-        student_member_ok: boolean;
-        teacher_member_ok: boolean;
-      }>(
+      const checks = await tx.query(
         "SELECT private.current_actor_id()::text AS actor_id, private.has_active_teacher_student_relationship($1::uuid,$2::uuid) AS relationship_ok, private.can_manage_conversation_member($3::uuid,$1::uuid) AS student_member_ok, private.can_manage_conversation_member($3::uuid,$2::uuid) AS teacher_member_ok",
         [studentA.id, teacher.id, conversation[0].id],
       );

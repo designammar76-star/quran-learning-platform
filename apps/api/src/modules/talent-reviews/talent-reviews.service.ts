@@ -331,12 +331,11 @@ export class TalentReviewsService {
   }
 
   private async resolveStudent(tx: DatabaseTransaction, subject: string): Promise<OwnerRow> {
-    const rows = await tx.query<OwnerRow>([
-      'SELECT u.id::text AS id FROM users u JOIN student_profiles sp ON sp.user_id = u.id',
-      "WHERE u.id = private.current_actor_id() AND u.role = 'student' AND u.status IN ('pending', 'active')",
-      'FOR UPDATE OF u',
-    ].join(' '), []);
-    if (!rows[0]) throw new NotFoundException({ code: 'STUDENT_ACCOUNT_NOT_FOUND', message: 'A complete, eligible student account is required.' });
+    const rows = await tx.query<OwnerRow>(
+      "SELECT private.lock_current_actor('student'::user_role, ARRAY['pending','active']::account_status[], true, false)::text AS id",
+      [],
+    );
+    if (!rows[0]?.id) throw new NotFoundException({ code: 'STUDENT_ACCOUNT_NOT_FOUND', message: 'A complete, eligible student account is required.' });
     return rows[0];
   }
 
@@ -350,13 +349,11 @@ export class TalentReviewsService {
   }
 
   private async resolveVerifiedTeacher(tx: DatabaseTransaction, subject: string): Promise<OwnerRow> {
-    const rows = await tx.query<OwnerRow>([
-      'SELECT u.id::text AS id FROM users u JOIN teacher_profiles tp ON tp.user_id = u.id',
-      "WHERE u.id = private.current_actor_id() AND u.role = 'teacher' AND u.status = 'active'",
-      "AND tp.verification_status = 'approved' AND tp.verified_at IS NOT NULL",
-      'FOR UPDATE OF u, tp',
-    ].join(' '), []);
-    if (!rows[0]) throw new ForbiddenException({ code: 'VERIFIED_TEACHER_REQUIRED', message: 'An active, verified teacher account is required.' });
+    const rows = await tx.query<OwnerRow>(
+      "SELECT private.lock_current_actor('teacher'::user_role, ARRAY['active']::account_status[], true, true)::text AS id",
+      [],
+    );
+    if (!rows[0]?.id) throw new ForbiddenException({ code: 'VERIFIED_TEACHER_REQUIRED', message: 'An active, verified teacher account is required.' });
     return rows[0];
   }
 }

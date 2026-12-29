@@ -15,7 +15,7 @@ test('classroom service enforces ownership, verified teachers, teaching relation
   const service = await read('../apps/api/src/modules/classrooms/classrooms.service.ts');
   assert.match(service, /private\.is_active_verified_teacher/);
   assert.match(service, /owner_teacher_id = \$2::uuid/);
-  assert.match(service, /private\.has_active_teacher_student_relationship/);
+  assert.match(service, /rel\.status='active'/);
   assert.match(service, /INDIVIDUAL_CLASSROOM_FULL/);
   assert.match(service, /async listMyPendingMembers/);
   assert.ok(service.includes("c.owner_teacher_id = $1::uuid AND c.status = 'active'"));

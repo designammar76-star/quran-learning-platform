@@ -47,7 +47,7 @@ export class JourneyService {
     return this.database.transaction(async tx => {
       const student = await this.student(tx);
       await this.ensureProgress(tx, student.id);
-      const stageRows = await tx.query<{ id: string; stage_number: number }>('SELECT id::text AS id, stage_number FROM journey_stages WHERE stage_number = $1 AND is_active = true FOR UPDATE', [stageNumber]);
+      const stageRows = await tx.query<{ id: string; stage_number: number }>('SELECT id::text AS id, stage_number FROM journey_stages WHERE stage_number = $1 AND is_active = true', [stageNumber]);
       const stage = stageRows[0];
       if (!stage) throw new NotFoundException({ code: 'JOURNEY_STAGE_NOT_FOUND', message: 'The journey stage was not found.' });
       if (stageNumber > 1) {

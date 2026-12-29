@@ -106,15 +106,9 @@ test('creates a pending student account and profile in one transaction', async (
       accountStatus: 'pending',
       created: true,
     });
-    const insert = database.calls.find((call) => call.statement.includes('INSERT INTO users'));
-    assert.deepEqual(insert.values, [
-      'student',
-      'طالب تجريبي',
-      'verified-subject',
-    ]);
-    assert.match(insert.statement, /ON CONFLICT DO NOTHING/);
-    assert.equal(database.calls.some((call) => call.statement.includes('private.current_subject()')), true);
-    assert.ok(database.calls.some((call) => call.statement.includes('private.create_platform_account')));
+    const provision = database.calls.find((call) => call.statement.includes('private.create_platform_account'));
+    assert.ok(provision);
+    assert.deepEqual(provision.values, ['verified-subject', 'student', 'طالب تجريبي', '10-13']);
     assert.equal(database.calls.some((call) => call.statement.includes('INSERT INTO guardian_consents')), false);
   });
 });

@@ -120,6 +120,12 @@ jobs:
       - name: Apply PostgreSQL migrations
         run: npm run db:migrate
 
+      - name: Grant CI login access to restricted database roles
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 \
+            -c "GRANT hifzroom_runtime, hifzroom_worker TO quran"
+
       - name: Run validation, security, type, regression, and build gates
         run: |
           set -euo pipefail
