@@ -148,6 +148,23 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
     assert.equal(loginSessions[0].rows[0].login, 'hifzroom_api_login');
     assert.equal(loginSessions[1].rows[0].login, 'hifzroom_worker_login');
 
+    const restrictedRoleAttributes = await pool.query(
+      [
+        'SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls, rolinherit',
+        'FROM pg_roles WHERE rolname = ANY($1::text[]) ORDER BY rolname',
+      ].join(' '),
+      [['hifzroom_api_login', 'hifzroom_worker_login', 'hifzroom_runtime', 'hifzroom_worker']],
+    );
+    assert.equal(restrictedRoleAttributes.rows.length, 4, 'All restricted database roles must exist.');
+    for (const role of restrictedRoleAttributes.rows) {
+      assert.equal(role.rolsuper, false, role.rolname + ' must not be SUPERUSER.');
+      assert.equal(role.rolcreatedb, false, role.rolname + ' must not have CREATEDB.');
+      assert.equal(role.rolcreaterole, false, role.rolname + ' must not have CREATEROLE.');
+      assert.equal(role.rolreplication, false, role.rolname + ' must not have REPLICATION.');
+      assert.equal(role.rolbypassrls, false, role.rolname + ' must not have BYPASSRLS.');
+      assert.equal(role.rolinherit, false, role.rolname + ' must be NOINHERIT.');
+    }
+
     const schemaCreatePrivileges = await pool.query(
       [
         "SELECT has_schema_privilege('anon', 'public', 'CREATE') AS anon_create,",
