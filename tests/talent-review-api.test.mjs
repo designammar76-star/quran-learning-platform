@@ -74,13 +74,17 @@ test('talent review RLS binds the transition to the verified transaction actor a
   assert.match(stateMachine, /status NOT IN\s*\(\s*'draft',\s*'submitted',\s*'needs_resubmission'\s*\)\s*OR assigned_teacher_id IS NULL/);
 });
 
-test('teacher assessment transitions use a narrowly scoped database function', async () => {
-  const migration = await read('../infra/database/migrations/018_talent_review_assessment_transition_function.sql');
+test('teacher assessment transitions use a scoped function and require the matching immutable assessment', async () => {
+  const migration = await read('../infra/database/migrations/019_talent_review_transition_hardening.sql');
   const service = await read('../apps/api/src/modules/talent-reviews/talent-reviews.service.ts');
   assert.match(migration, /SECURITY DEFINER/);
   assert.match(migration, /private\.lock_current_actor\(/);
   assert.match(migration, /request_row\.assigned_teacher_id IS DISTINCT FROM actor_id/);
-  assert.match(migration, /p_next_status NOT IN \('needs_resubmission', 'technically_approved', 'technically_rejected'\)/);
+  assert.match(migration, /assessment\.teacher_id = actor_id/);
+  assert.match(migration, /assessment\.request_version = p_expected_version/);
+  assert.match(migration, /assessment\.decision = p_next_status/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION private\.transition_assigned_talent_review_request/);
+  assert.match(migration, /USING \(\s*student_id = private\.current_actor_id\(\)\s*OR private\.is_admin\(\)/);
+  assert.doesNotMatch(migration, /assigned_teacher_id = private\.current_actor_id\(\)/);
   assert.match(service, /private\.transition_assigned_talent_review_request\(/);
 });

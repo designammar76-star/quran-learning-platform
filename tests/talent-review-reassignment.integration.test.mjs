@@ -133,6 +133,25 @@ test('PostgreSQL talent review lifecycle serializes assignment, reassignment, re
       assigned_to_actor: true,
     }, 'The replacement reviewer must be the verified actor and current assignee before transitioning.');
 
+    const directTeacherUpdate = await database.transaction(async tx => tx.query(
+      [
+        "UPDATE talent_review_requests SET status = 'needs_resubmission'",
+        "WHERE id = $1::uuid AND assigned_teacher_id = $2::uuid AND status = 'assigned' AND version = $3",
+        'RETURNING id::text AS id',
+      ].join(' '),
+      [created.id, replacementTeacher.id, 3],
+    ), replacementTeacher.subject);
+    assert.equal(directTeacherUpdate.length, 0, 'Teachers must not update talent-review requests directly through the runtime role.');
+
+    const unbackedTransition = await database.transaction(async tx => tx.query(
+      [
+        'SELECT request_id::text AS id',
+        'FROM private.transition_assigned_talent_review_request($1::uuid, $2::integer, $3::text)',
+      ].join(' '),
+      [created.id, 3, 'needs_resubmission'],
+    ), replacementTeacher.subject);
+    assert.equal(unbackedTransition.length, 0, 'A transition without a matching immutable assessment must be rejected.');
+
     const needsResubmission = await service.submitTeacherAssessment(replacementTeacher.subject, created.id, 3, {
       scores: { accuracy: 68, clarity: 72, performance: 70, etiquette: 75 },
       gates: { makharij: 'fail', tajweed: 'pass' },
