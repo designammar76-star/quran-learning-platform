@@ -194,6 +194,71 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
       assert.equal(flags.rows[0].rolbypassrls, false);
     });
 
+    const concurrentActors = await Promise.all(
+      subjects.map(subject =>
+        asRole('hifzroom_runtime', subject, async client => {
+          const actor = await client.query(
+            'SELECT private.current_actor_id()::text AS actor_id',
+          );
+          const visible = await client.query(
+            'SELECT id::text AS id FROM public.users ORDER BY id',
+          );
+          return { actorId: actor.rows[0].actor_id, visibleIds: visible.rows.map(row => row.id) };
+        }),
+      ),
+    );
+    assert.equal(concurrentActors[0].actorId, ids[0]);
+    assert.deepEqual(concurrentActors[0].visibleIds, [ids[0]]);
+    assert.equal(concurrentActors[1].actorId, ids[1]);
+    assert.deepEqual(concurrentActors[1].visibleIds, [ids[1]]);
+
+    // Reuse one physical connection across commit and rollback boundaries.
+    // Transaction-local claims must never bleed from one authenticated request to the next.
+    const reusedClient = await pool.connect();
+    try {
+      await reusedClient.query('BEGIN');
+      await reusedClient.query(
+        "SELECT set_config('request.jwt.claims', $1, true)",
+        [JSON.stringify({ sub: subjects[0], role: 'authenticated' })],
+      );
+      await reusedClient.query('SET LOCAL ROLE hifzroom_runtime');
+      const firstActor = await reusedClient.query(
+        'SELECT private.current_actor_id()::text AS actor_id',
+      );
+      assert.equal(firstActor.rows[0].actor_id, ids[0]);
+      await reusedClient.query('COMMIT');
+
+      await reusedClient.query('BEGIN');
+      await reusedClient.query(
+        "SELECT set_config('request.jwt.claims', $1, true)",
+        [JSON.stringify({ sub: subjects[1], role: 'authenticated' })],
+      );
+      await reusedClient.query('SET LOCAL ROLE hifzroom_runtime');
+      const secondActor = await reusedClient.query(
+        'SELECT private.current_actor_id()::text AS actor_id',
+      );
+      assert.equal(secondActor.rows[0].actor_id, ids[1]);
+      const secondVisible = await reusedClient.query(
+        'SELECT id::text AS id FROM public.users ORDER BY id',
+      );
+      assert.deepEqual(secondVisible.rows.map(row => row.id), [ids[1]]);
+      await reusedClient.query('ROLLBACK');
+
+      await reusedClient.query('BEGIN');
+      await reusedClient.query(
+        "SELECT set_config('request.jwt.claims', $1, true)",
+        [JSON.stringify({ sub: subjects[0], role: 'authenticated' })],
+      );
+      await reusedClient.query('SET LOCAL ROLE hifzroom_runtime');
+      const afterRollback = await reusedClient.query(
+        'SELECT private.current_actor_id()::text AS actor_id',
+      );
+      assert.equal(afterRollback.rows[0].actor_id, ids[0]);
+      await reusedClient.query('COMMIT');
+    } finally {
+      reusedClient.release();
+    }
+
     await asRole('hifzroom_worker', null, async client => {
       const workerFlags = await client.query(
         'SELECT current_user AS role, r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname = current_user',
