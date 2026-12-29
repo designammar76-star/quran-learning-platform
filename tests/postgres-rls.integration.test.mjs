@@ -20,6 +20,7 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
   const pool = new Pool({ connectionString, max: 4 });
   const subjects = [randomUUID(), randomUUID()];
   const ids = [];
+  const audioAssetIds = [];
 
   async function expectDenied(client, statement, values = [], message = 'Expected PostgreSQL to deny this operation.') {
     await client.query('SAVEPOINT expected_rls_denial');
@@ -137,6 +138,13 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
         'DELETE FROM public.recitation_audio_access_events WHERE false',
         [],
         'The runtime role must not delete audit events even when the legacy retention GUC is set.',
+      );
+
+      await expectDenied(
+        client,
+        'SELECT private.purge_recitation_audio_access_events($1::integer, $2::integer)',
+        [90, 100],
+        'The API runtime must not execute the privileged audio audit retention procedure.',
       );
       await expectDenied(
         client,
@@ -306,6 +314,78 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
         [],
         'The audio worker must not delete append-only audit events, even with the legacy purge GUC.',
       );
+
+      const noOpPurge = await client.query(
+        'SELECT private.purge_recitation_audio_access_events($1::integer, $2::integer)::int AS deleted',
+        [90, 100],
+      );
+      assert.equal(noOpPurge.rows[0].deleted, 0, 'The restricted worker procedure should safely return zero when no events have expired.');
+    });
+
+    // Exercise the only supported audit deletion path end to end.
+    const stage = await pool.query(
+      'SELECT id::text AS id FROM public.journey_stages WHERE stage_number = 1 ORDER BY id LIMIT 1',
+    );
+    assert.ok(stage.rows[0]?.id, 'The first memorization stage must be seeded.');
+    const progress = await pool.query(
+      "INSERT INTO public.student_journey_progress (student_id, stage_id, status, started_at) VALUES ($1::uuid, $2::uuid, 'in_progress', now()) RETURNING id::text AS id",
+      [ids[0], stage.rows[0].id],
+    );
+    const audioClient = await pool.connect();
+    let audioAssetId;
+    try {
+      await audioClient.query('BEGIN');
+      await audioClient.query(
+        "SELECT set_config('request.jwt.claims', $1, true)",
+        [JSON.stringify({ sub: subjects[0], role: 'authenticated' })],
+      );
+      const asset = await audioClient.query(
+        [
+          'INSERT INTO public.recitation_audio_assets',
+          '(student_id, purpose, object_key, mime_type, size_bytes, status, progress_id, upload_expires_at, retention_expires_at)',
+          "VALUES ($1::uuid, 'memorization', $2, 'audio/wav', 1024, 'upload_pending', $3::uuid, now() - interval '100 days', now() - interval '100 days')",
+          'RETURNING id::text AS id',
+        ].join(' '),
+        [ids[0], 'rls-test/' + randomUUID() + '.wav', progress.rows[0].id],
+      );
+      audioAssetId = asset.rows[0].id;
+      audioAssetIds.push(audioAssetId);
+      await audioClient.query('COMMIT');
+    } catch (error) {
+      await audioClient.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      audioClient.release();
+    }
+
+    await asRole('hifzroom_worker', null, async client => {
+      const markedDeleted = await client.query(
+        "UPDATE public.recitation_audio_assets SET status = 'deleted', deleted_at = now(), updated_at = now() WHERE id = $1::uuid RETURNING id",
+        [audioAssetId],
+      );
+      assert.equal(markedDeleted.rowCount, 1);
+      await client.query(
+        [
+          'INSERT INTO public.recitation_audio_access_events (asset_id, actor_user_id, event_type, created_at)',
+          "VALUES ($1::uuid, NULL, 'retention_purge', now() - interval '100 days')",
+        ].join(' '),
+        [audioAssetId],
+      );
+      const purge = await client.query(
+        'SELECT private.purge_recitation_audio_access_events($1::integer, $2::integer)::int AS deleted',
+        [90, 10],
+      );
+      assert.equal(purge.rows[0].deleted, 1, 'The worker procedure must delete only expired audit events.');
+      const remaining = await client.query(
+        'SELECT count(*)::int AS count FROM public.recitation_audio_access_events WHERE asset_id = $1::uuid',
+        [audioAssetId],
+      );
+      assert.equal(remaining.rows[0].count, 0);
+      const metadata = await client.query(
+        'DELETE FROM public.recitation_audio_assets WHERE id = $1::uuid RETURNING id',
+        [audioAssetId],
+      );
+      assert.equal(metadata.rowCount, 1, 'Deleted audio metadata becomes eligible only after its audit history expires.');
     });
 
     await asRole('anon', null, async client => {
@@ -317,6 +397,27 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
       );
     });
   } finally {
+    if (audioAssetIds.length) {
+      const cleanup = await pool.connect();
+      try {
+        await cleanup.query('BEGIN');
+        await cleanup.query("SELECT set_config('app.audio_audit_retention_purge', 'true', true)");
+        await cleanup.query(
+          'DELETE FROM public.recitation_audio_access_events WHERE asset_id = ANY($1::uuid[])',
+          [audioAssetIds],
+        );
+        await cleanup.query(
+          'DELETE FROM public.recitation_audio_assets WHERE id = ANY($1::uuid[])',
+          [audioAssetIds],
+        );
+        await cleanup.query('COMMIT');
+      } catch (error) {
+        await cleanup.query('ROLLBACK').catch(() => undefined);
+        throw error;
+      } finally {
+        cleanup.release();
+      }
+    }
     if (ids.length) {
       await pool.query('DELETE FROM public.student_profiles WHERE user_id = ANY($1::uuid[])', [ids]);
       await pool.query('DELETE FROM public.users WHERE id = ANY($1::uuid[])', [ids]);

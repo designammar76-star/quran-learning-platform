@@ -359,15 +359,15 @@ export class AudioStorageService {
         await this.audit(tx,asset.id,null,'retention_purge');
         deleted += 1;
       }
-      const expiredAudit = await tx.query<{count:string}>(
-        'SELECT count(*)::text AS count FROM recitation_audio_access_events WHERE created_at <= now() - make_interval(days => $1)',
-        [this.auditRetentionDays],
+      const expiredAudit = await tx.query<{deleted:number|string}>(
+        'SELECT private.purge_recitation_audio_access_events($1::integer, $2::integer)::int AS deleted',
+        [this.auditRetentionDays, limit],
       );
-      const pendingAuditEvents = Number(expiredAudit[0]?.count ?? 0);
+      const deletedAuditEvents = Number(expiredAudit[0]?.deleted ?? 0);
       const purgedMetadata = await tx.query<{id:string}>(
         "DELETE FROM recitation_audio_assets asset WHERE asset.status='deleted' AND asset.retention_expires_at<=now() AND NOT EXISTS (SELECT 1 FROM recitation_audio_access_events event WHERE event.asset_id=asset.id) RETURNING asset.id::text AS id",
       );
-      return {deleted,pendingAuditEvents,purgedMetadata:purgedMetadata.length,skipped:false as const};
+      return {deleted,deletedAuditEvents,purgedMetadata:purgedMetadata.length,skipped:false as const};
     });
   }
 }
