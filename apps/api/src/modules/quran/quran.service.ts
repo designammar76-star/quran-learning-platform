@@ -21,7 +21,7 @@ export class QuranService {
     return {
       surahs: rows.map(row => ({
         number: row.number,
-        name: row.arabic_name,
+        arabicName: row.arabic_name,
         verseCount: row.verse_count,
         sourceVersion: row.source_version,
       })),

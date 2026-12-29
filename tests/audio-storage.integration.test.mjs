@@ -59,7 +59,7 @@ test('S3-compatible private audio upload, FFprobe validation, playback and delet
   const studentId=randomUUID(),teacherId=randomUUID(),progressId=randomUUID();
   let asset=null;
   const executeTransaction = async operation => operation({query:async(statement,values=[])=>{
-    if(statement.includes("FROM users WHERE auth_provider='supabase'")) return [{id:studentId,role:'student',status:'active'}];
+    if(statement.includes('WHERE id=private.current_actor_id() AND role=$1')) return [{id:studentId,role:'student',status:'active'}];
     if(statement.includes('SELECT COUNT(*)::text AS count FROM recitation_audio_assets')) return [{count:'0'}];
     if(statement.includes('FROM student_journey_progress p JOIN journey_stages')) return [{id:progressId}];
     if(statement.includes('SELECT rel.teacher_id::text AS id FROM teacher_student_relationships')) return [{id:teacherId}];

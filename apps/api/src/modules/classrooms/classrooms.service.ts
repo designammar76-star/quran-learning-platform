@@ -13,7 +13,7 @@ export class ClassroomsService {
   private async account(tx: DatabaseTransaction, subject: string, role: 'student' | 'teacher'): Promise<AccountRow> {
     const rows = await tx.query<AccountRow>(
       "SELECT id::text AS id, role::text AS role, status::text AS status FROM users WHERE id = private.current_actor_id() LIMIT 1",
-      [subject],
+      [],
     );
     const account = rows[0];
     if (!account || account.status !== 'active' || account.role !== role) {
