@@ -47,6 +47,25 @@ test('first-admin bootstrap requires UUID-bound explicit operator confirmation',
   const input = readBootstrapInput(environment());
   assert.equal(input.subject, SUBJECT);
   assert.equal(input.displayName, 'First Platform Admin');
+  assert.equal(input.databaseUrl, environment().DATABASE_URL);
+  const production = environment({
+    NODE_ENV: 'production',
+    DATABASE_URL: 'postgresql://hifzroom_api_login:runtime@db.example:5432/postgres',
+    DATABASE_MIGRATION_URL: 'postgresql://postgres:migration@db.example:5432/postgres',
+  });
+  assert.equal(readBootstrapInput(production).databaseUrl, production.DATABASE_MIGRATION_URL);
+  assert.throws(
+    () => readBootstrapInput({ ...production, DATABASE_MIGRATION_URL: production.DATABASE_URL }),
+    /different from the API runtime role/,
+  );
+  assert.throws(
+    () => readBootstrapInput({
+      ...production,
+      DATABASE_MIGRATION_URL: '',
+      DATABASE_BOOTSTRAP_URL: '',
+    }),
+    /DATABASE_MIGRATION_URL/,
+  );
   assert.throws(
     () => readBootstrapInput(environment({ BOOTSTRAP_ADMIN_CONFIRM: 'yes' })),
     /Explicit confirmation does not match/,

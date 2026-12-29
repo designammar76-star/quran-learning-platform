@@ -15,7 +15,23 @@ function required(environment, name) {
 }
 
 export function readBootstrapInput(environment = process.env) {
-  const databaseUrl = required(environment, 'DATABASE_URL');
+  const databaseUrl = (() => {
+    const configured = environment.DATABASE_BOOTSTRAP_URL?.trim()
+      || environment.DATABASE_MIGRATION_URL?.trim()
+      || (environment.NODE_ENV === 'production' ? '' : environment.DATABASE_URL?.trim());
+    if (!configured) {
+      throw new Error('DATABASE_MIGRATION_URL (or DATABASE_BOOTSTRAP_URL) is required for production first-admin bootstrap.');
+    }
+    if (environment.NODE_ENV === 'production') {
+      const runtimeUrl = required(environment, 'DATABASE_URL');
+      const runtime = new URL(runtimeUrl);
+      const bootstrap = new URL(configured);
+      if (runtime.username === bootstrap.username) {
+        throw new Error('First-admin bootstrap must use a privileged connection different from the API runtime role.');
+      }
+    }
+    return configured;
+  })();
   const subject = required(environment, 'BOOTSTRAP_ADMIN_SUPABASE_SUBJECT');
   const displayName = required(environment, 'BOOTSTRAP_ADMIN_DISPLAY_NAME');
   const confirmation = required(environment, 'BOOTSTRAP_ADMIN_CONFIRM');
@@ -32,7 +48,7 @@ export function readBootstrapInput(environment = process.env) {
 
   const parsed = new URL(databaseUrl);
   if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
-    throw new Error('DATABASE_URL must use the postgres or postgresql protocol.');
+    throw new Error('The bootstrap database URL must use the postgres or postgresql protocol.');
   }
 
   return { databaseUrl, subject, displayName };
