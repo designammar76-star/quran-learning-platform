@@ -79,8 +79,7 @@ export class PlatformAccessGuard implements CanActivate {
         "WHERE u.auth_provider = 'supabase' AND u.auth_subject = $1",
         'LIMIT 1',
       ].join(' '),
-      [subject],
-    , subject);
+      [subject], subject);
 
     const account = rows[0];
     if (!account) {

@@ -86,8 +86,7 @@ export class AdminService {
           'AND gc.verified_at IS NOT NULL AND gc.revoked_at IS NULL)',
           'ORDER BY u.created_at ASC LIMIT $1',
         ].join(' '),
-        [limit],
-      , verifiedAdminSubject),
+        [limit], verifiedAdminSubject),
       this.database.query(
         [
           'SELECT u.id::text AS id, u.display_name AS "displayName",',
@@ -98,8 +97,7 @@ export class AdminService {
           "AND tp.verification_status <> 'approved'",
           'ORDER BY u.created_at ASC LIMIT $1',
         ].join(' '),
-        [limit],
-      , verifiedAdminSubject),
+        [limit], verifiedAdminSubject),
     ]);
 
     return { students, teachers };
