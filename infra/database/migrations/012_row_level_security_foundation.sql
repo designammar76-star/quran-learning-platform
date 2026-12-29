@@ -418,6 +418,63 @@ $$;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA private FROM PUBLIC;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA private TO hifzroom_runtime;
 
+-- Retention deletion is exposed as one narrow SECURITY DEFINER operation.
+-- The worker has no table DELETE privilege; only this function can purge expired events.
+CREATE OR REPLACE FUNCTION private.purge_recitation_audio_access_events(
+  p_retention_days integer,
+  p_batch_size integer
+)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public, private
+AS $$
+DECLARE
+  deleted_count integer := 0;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_roles AS login_role
+    WHERE login_role.rolname = session_user
+      AND login_role.rolsuper
+  ) AND NOT pg_has_role(session_user, 'hifzroom_worker', 'MEMBER') THEN
+    RAISE EXCEPTION 'Only the restricted audio retention worker may purge expired access events.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_retention_days IS NULL OR p_retention_days < 1 OR p_retention_days > 3650 THEN
+    RAISE EXCEPTION 'Audio audit retention must be between 1 and 3650 days.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  IF p_batch_size IS NULL OR p_batch_size < 1 OR p_batch_size > 500 THEN
+    RAISE EXCEPTION 'Audio audit purge batch size must be between 1 and 500.'
+      USING ERRCODE = '22023';
+  END IF;
+
+  PERFORM set_config('app.audio_audit_retention_purge', 'true', true);
+
+  WITH expired AS (
+    SELECT event.id
+    FROM public.recitation_audio_access_events AS event
+    WHERE event.created_at <= now() - make_interval(days => p_retention_days)
+    ORDER BY event.created_at ASC, event.id ASC
+    LIMIT p_batch_size
+  )
+  DELETE FROM public.recitation_audio_access_events AS event
+  USING expired
+  WHERE event.id = expired.id;
+
+  GET DIAGNOSTICS deleted_count = ROW_COUNT;
+  RETURN deleted_count;
+END;
+$$;
+
+GRANT USAGE ON SCHEMA private TO hifzroom_worker;
+REVOKE ALL ON FUNCTION private.purge_recitation_audio_access_events(integer, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.purge_recitation_audio_access_events(integer, integer) FROM hifzroom_runtime;
+GRANT EXECUTE ON FUNCTION private.purge_recitation_audio_access_events(integer, integer) TO hifzroom_worker;
+
 -- Replace raw app.actor_id attribution with the Supabase subject carried by the
 -- verified request context and mapped to the internal platform user.
 CREATE OR REPLACE FUNCTION public.record_talent_review_event()
@@ -632,7 +689,17 @@ RETURNS trigger
 LANGUAGE plpgsql
 AS $$
 BEGIN
-  RAISE EXCEPTION 'Recitation audio access events are append-only; deletion requires a separately approved retention procedure.' USING ERRCODE = '42501';
+  IF TG_OP = 'DELETE'
+     AND current_setting('app.audio_audit_retention_purge', TRUE) = 'true'
+     AND EXISTS (
+       SELECT 1
+       FROM pg_catalog.pg_roles AS role_flags
+       WHERE role_flags.rolname = current_user
+         AND (role_flags.rolsuper OR role_flags.rolbypassrls)
+     ) THEN
+    RETURN OLD;
+  END IF;
+  RAISE EXCEPTION 'Recitation audio access events are append-only outside the restricted retention function.' USING ERRCODE = '42501';
 END;
 $$;
 
