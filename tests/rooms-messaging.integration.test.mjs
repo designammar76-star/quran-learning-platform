@@ -340,7 +340,7 @@ test('PostgreSQL classroom and messaging lifecycle enforces membership, teacher 
     );
     await assert.rejects(
       classrooms.requestJoin(outsider.subject, group.id),
-      error => error.getStatus() === 403 && error.getResponse().code === 'TEACHER_STUDENT_RELATIONSHIP_REQUIRED',
+      error => error.getStatus() === 404 && error.getResponse().code === 'CLASSROOM_NOT_FOUND',
     );
   } finally {
     try {

@@ -39,7 +39,8 @@ test('PostgreSQL talent review lifecycle serializes assignment, reassignment, re
   const { DatabaseService } = apiRequire(path.join(root, 'apps/api/src/database/database.service.ts'));
   const { TalentReviewsService } = apiRequire(path.join(root, 'apps/api/src/modules/talent-reviews/talent-reviews.service.ts'));
   const pool = new Pool({ connectionString, max: 8 });
-  const service = new TalentReviewsService(new DatabaseService(pool));
+  const database = new DatabaseService(pool);
+  const service = new TalentReviewsService(database);
   const createdUserIds = [];
   const requestIds = [];
 
@@ -112,6 +113,27 @@ test('PostgreSQL talent review lifecycle serializes assignment, reassignment, re
       }),
       error => error.getStatus() === 404 && error.getResponse().code === 'TALENT_REVIEW_NOT_FOUND',
     );
+
+    const reviewerContext = await database.transaction(async tx => {
+      const rows = await tx.query<{
+        actor_id: string;
+        verified_teacher_id: string | null;
+        assigned_to_actor: boolean;
+      }>(
+        [
+          'SELECT private.current_actor_id()::text AS actor_id,',
+          "private.lock_current_actor('teacher'::user_role, ARRAY['active']::account_status[], true, true)::text AS verified_teacher_id,",
+          'EXISTS (SELECT 1 FROM talent_review_requests tr WHERE tr.id=$1::uuid AND tr.status=\'assigned\' AND tr.assigned_teacher_id=private.current_actor_id()) AS assigned_to_actor',
+        ].join(' '),
+        [created.id],
+      );
+      return rows[0];
+    }, replacementTeacher.subject);
+    assert.deepEqual(reviewerContext, {
+      actor_id: replacementTeacher.id,
+      verified_teacher_id: replacementTeacher.id,
+      assigned_to_actor: true,
+    }, 'The replacement reviewer must be the verified actor and current assignee before transitioning.');
 
     const needsResubmission = await service.submitTeacherAssessment(replacementTeacher.subject, created.id, 3, {
       scores: { accuracy: 68, clarity: 72, performance: 70, etiquette: 75 },

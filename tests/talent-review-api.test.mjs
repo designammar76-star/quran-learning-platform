@@ -61,7 +61,7 @@ test('admin audit timeline returns the newest bounded window in chronological di
 test('talent review RLS permits the assigned teacher transition after the database clears the reviewer', async () => {
   const migration = await read('../infra/database/migrations/016_rls_related_student_lock_and_talent_review_transition.sql');
   assert.match(migration, /assigned_teacher_id IS NULL AND status = 'needs_resubmission'/);
-  assert.match(migration, /private\.is_active_verified_teacher\(\)/);
+  assert.match(migration, /private\.lock_current_actor\('teacher'::user_role/);
   assert.match(migration, /assigned_teacher_id = private\.current_actor_id\(\)/);
 });
 
