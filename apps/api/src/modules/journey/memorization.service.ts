@@ -63,7 +63,6 @@ export class MemorizationService {
       ].join(' '), [student.id]);
       if (!reviewers[0]) throw new ForbiddenException({ code: 'ACTIVE_VERIFIED_TEACHER_REQUIRED', message: 'An active verified teacher relationship is required before submitting a live recitation.' });
 
-      await tx.query("SELECT set_config('app.actor_id',$1,true)", [student.id]);
       const inserted = await tx.query<AttemptRow>([
         "INSERT INTO memorization_attempts (progress_id,student_id,teacher_id,status,idempotency_key)",
         "VALUES ($1::uuid,$2::uuid,$3::uuid,'submitted',$4::uuid)",
@@ -132,7 +131,6 @@ export class MemorizationService {
       if (attempt.status !== 'submitted' || attempt.attempt_version !== expectedVersion) {
         throw new ConflictException({ code: 'MEMORIZATION_ATTEMPT_STALE', message: 'The attempt has changed or has already been assessed.' });
       }
-      await tx.query("SELECT set_config('app.actor_id',$1,true)", [teacher.id]);
       const updated = await tx.query<{ status: string; attempt_version: number; reviewed_at: Date }>(
         'UPDATE memorization_attempts SET status=$2,teacher_feedback=$3 WHERE id=$1::uuid AND status=\'submitted\' AND attempt_version=$4 RETURNING status,attempt_version,reviewed_at',
         [attemptId, decision, normalizedFeedback, expectedVersion],

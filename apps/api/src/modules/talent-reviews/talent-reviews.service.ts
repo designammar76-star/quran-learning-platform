@@ -65,7 +65,6 @@ export class TalentReviewsService {
       if (request.status !== 'needs_resubmission' || request.version !== expectedVersion) {
         throw new ConflictException({ code: 'TALENT_REVIEW_NOT_RESUBMITTABLE', message: 'The request is no longer awaiting resubmission or has changed.' });
       }
-      await tx.query("SELECT set_config('app.actor_id', $1, true)", [student.id]);
       const updated = await tx.query<RequestRow>([
         "UPDATE talent_review_requests SET status = 'submitted'",
         'WHERE id = $1::uuid AND student_id = $2::uuid AND status = \'needs_resubmission\' AND version = $3',
@@ -80,7 +79,6 @@ export class TalentReviewsService {
   async createRequest(subject: string) {
     return this.database.transaction(async tx => {
       const student = await this.resolveStudent(tx, subject);
-      await tx.query("SELECT set_config('app.actor_id', $1, true)", [student.id]);
       const rows = await tx.query<RequestRow>([
         'INSERT INTO talent_review_requests (student_id, status) VALUES ($1::uuid, \'submitted\')',
         "ON CONFLICT (student_id) WHERE status IN ('draft', 'submitted', 'assigned', 'needs_resubmission', 'technically_approved', 'publication_pending') DO NOTHING",
@@ -152,7 +150,6 @@ export class TalentReviewsService {
         throw new ForbiddenException({ code: 'VERIFIED_TEACHER_REQUIRED', message: 'Only active, verified teachers can receive talent review requests.' });
       }
 
-      await tx.query("SELECT set_config('app.actor_id', $1, true)", [adminId]);
       const updated = await tx.query<RequestRow>([
         "UPDATE talent_review_requests SET assigned_teacher_id = $2::uuid, status = 'assigned'",
         'WHERE id = $1::uuid AND status = \'submitted\' AND version = $3',
@@ -215,7 +212,6 @@ export class TalentReviewsService {
       const teacher = teachers[0];
       if (!teacher) throw new NotFoundException({ code: 'VERIFIED_TEACHER_NOT_FOUND', message: 'The selected teacher account was not found.' });
       if (teacher.account_status !== 'active' || teacher.verification_status !== 'approved' || !teacher.verified_at) throw new ForbiddenException({ code: 'VERIFIED_TEACHER_REQUIRED', message: 'Only active, verified teachers can receive talent review requests.' });
-      await tx.query("SELECT set_config('app.actor_id', $1, true)", [adminId]);
       const updated = await tx.query<RequestRow>(['UPDATE talent_review_requests SET assigned_teacher_id = $2::uuid', "WHERE id = $1::uuid AND status = 'assigned' AND version = $3", 'RETURNING id::text AS id, status, assigned_at, version, updated_at'].join(' '), [requestId, teacherId, expectedVersion]);
       if (!updated[0]) throw new ConflictException({ code: 'TALENT_REVIEW_REASSIGNMENT_CONFLICT', message: 'The request changed during reassignment. Refresh and retry.' });
       const row = updated[0];
@@ -295,7 +291,6 @@ export class TalentReviewsService {
         });
       }
 
-      await tx.query("SELECT set_config('app.actor_id', $1, true)", [teacher.id]);
       const inserted = await tx.query<{
         id: string; request_version: number; decision: string; created_at: Date;
       }>([
