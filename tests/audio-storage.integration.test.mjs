@@ -58,23 +58,25 @@ test('S3-compatible private audio upload, FFprobe validation, playback and delet
   const {AudioStorageService}=apiRequire(path.join(root,'apps/api/src/modules/audio/audio-storage.service.ts'));
   const studentId=randomUUID(),teacherId=randomUUID(),progressId=randomUUID();
   let asset=null;
+  const executeTransaction = async operation => operation({query:async(statement,values=[])=>{
+    if(statement.includes("FROM users WHERE auth_provider='supabase'")) return [{id:studentId,role:'student',status:'active'}];
+    if(statement.includes('SELECT COUNT(*)::text AS count FROM recitation_audio_assets')) return [{count:'0'}];
+    if(statement.includes('FROM student_journey_progress p JOIN journey_stages')) return [{id:progressId}];
+    if(statement.includes('SELECT rel.teacher_id::text AS id FROM teacher_student_relationships')) return [{id:teacherId}];
+    if(statement.includes('INSERT INTO recitation_audio_assets')) {
+      asset={id:values[0],student_id:values[1],assigned_teacher_id:values[2],purpose:values[3],object_key:values[4],mime_type:values[5],size_bytes:values[6],status:'upload_pending',progress_id:values[7],talent_review_request_id:values[8],upload_expires_at:values[9],retention_expires_at:values[10]};
+      return [];
+    }
+    if(statement.includes('SELECT * FROM recitation_audio_assets')) return asset?[{...asset}]:[];
+    if(statement.includes("SET status='ready'")) {asset.status='ready';asset.duration_seconds=1;return [];}
+    if(statement.includes("SET status='deletion_pending'")) {asset.status='deletion_pending';return [];}
+    if(statement.includes("SET status='deleted'")) {asset.status='deleted';return [];}
+    return [];
+  }});
   const db={
     query:async()=>[],
-    transaction:async operation=>operation({query:async(statement,values=[])=>{
-      if(statement.includes("FROM users WHERE auth_provider='supabase'")) return [{id:studentId,role:'student',status:'active'}];
-      if(statement.includes('SELECT COUNT(*)::text AS count FROM recitation_audio_assets')) return [{count:'0'}];
-      if(statement.includes('FROM student_journey_progress p JOIN journey_stages')) return [{id:progressId}];
-      if(statement.includes('SELECT rel.teacher_id::text AS id FROM teacher_student_relationships')) return [{id:teacherId}];
-      if(statement.includes('INSERT INTO recitation_audio_assets')) {
-        asset={id:values[0],student_id:values[1],assigned_teacher_id:values[2],purpose:values[3],object_key:values[4],mime_type:values[5],size_bytes:values[6],status:'upload_pending',progress_id:values[7],talent_review_request_id:values[8],upload_expires_at:values[9],retention_expires_at:values[10]};
-        return [];
-      }
-      if(statement.includes('SELECT * FROM recitation_audio_assets')) return asset?[{...asset}]:[];
-      if(statement.includes("SET status='ready'")) {asset.status='ready';asset.duration_seconds=1;return [];}
-      if(statement.includes("SET status='deletion_pending'")) {asset.status='deletion_pending';return [];}
-      if(statement.includes("SET status='deleted'")) {asset.status='deleted';return [];}
-      return [];
-    }}),
+    transaction:executeTransaction,
+    workerTransaction:executeTransaction,
   };
   const audio=new AudioStorageService(db);
   const sampleRate=8000, samples=sampleRate;

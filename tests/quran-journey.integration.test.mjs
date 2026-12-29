@@ -45,7 +45,7 @@ test('PostgreSQL Quran catalog and journey progress are seeded, account-scoped a
     const studentA = await createUser('student', 'Journey Student A');
     const studentB = await createUser('student', 'Journey Student B');
     const teacher = await createUser('teacher', 'Journey Teacher');
-    const catalog = await quran.listSurahs();
+    const catalog = await quran.listSurahs(studentA.subject);
     assert.equal(catalog.surahs.length, 114);
     assert.equal(catalog.surahs[0].arabicName, 'الفاتحة');
     assert.equal(catalog.surahs[113].arabicName, 'الناس');

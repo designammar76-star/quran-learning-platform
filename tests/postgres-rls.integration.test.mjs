@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const enabled = process.env.RUN_DATABASE_INTEGRATION_TESTS === 'true';
+
+test('PostgreSQL RLS isolates student rows and denies Data API and worker access to platform data', {
+  skip: !enabled,
+}, async () => {
+  const connectionString = process.env.DATABASE_URL;
+  assert.ok(connectionString, 'DATABASE_URL is required for the RLS integration test.');
+  assert.match(new URL(connectionString).pathname, /test/i, 'Refusing to run against a non-test database.');
+
+  const apiRequire = createRequire(path.join(root, 'apps/api/package.json'));
+  const { Pool } = apiRequire('pg');
+  const pool = new Pool({ connectionString, max: 4 });
+  const subjects = [randomUUID(), randomUUID()];
+  const ids = [];
+
+  async function asRole(role, subject, operation) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      if (subject) {
+        await client.query(
+          "SELECT set_config('request.jwt.claims', $1, true)",
+          [JSON.stringify({ sub: subject, role: 'authenticated' })],
+        );
+      }
+      await client.query('SET LOCAL ROLE ' + role);
+      const result = await operation(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  try {
+    for (let i = 0; i < subjects.length; i += 1) {
+      const user = await pool.query(
+        [
+          'INSERT INTO users (role, status, display_name, auth_provider, auth_subject)',
+          "VALUES ('student', 'active', $1, 'supabase', $2)",
+          'RETURNING id::text AS id',
+        ].join(' '),
+        ['RLS Isolation Student ' + (i + 1), subjects[i]],
+      );
+      ids.push(user.rows[0].id);
+      await pool.query(
+        "INSERT INTO student_profiles (user_id, age_band) VALUES ($1::uuid, '10-13')",
+        [user.rows[0].id],
+      );
+    }
+
+    const tableSecurity = await pool.query(
+      [
+        'SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity',
+        'FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace',
+        "WHERE n.nspname = 'public' AND c.relname = ANY($1::text[])",
+      ].join(' '),
+      [[
+        'users', 'student_profiles', 'teacher_profiles', 'guardian_consents',
+        'classrooms', 'teacher_student_relationships', 'classroom_memberships',
+        'conversations', 'conversation_members', 'media_assets', 'messages',
+        'quran_surahs', 'journey_stages', 'student_journey_progress',
+        'memorization_attempts', 'tasks', 'task_assignments', 'moderation_reports',
+        'audit_logs', 'talent_review_requests', 'talent_review_events',
+        'talent_review_assessments', 'recitation_audio_assets',
+        'recitation_audio_access_events',
+      ]],
+    );
+    assert.equal(tableSecurity.rows.length, 24, 'All application tables must be covered by the RLS migration.');
+    assert.ok(tableSecurity.rows.every(row => row.relrowsecurity && row.relforcerowsecurity));
+
+    await asRole('hifzroom_runtime', subjects[0], async client => {
+      const context = await client.query(
+        'SELECT current_user AS role, private.current_actor_id()::text AS actor_id',
+      );
+      assert.equal(context.rows[0].role, 'hifzroom_runtime');
+      assert.equal(context.rows[0].actor_id, ids[0]);
+
+      const visibleUsers = await client.query(
+        'SELECT id::text AS id FROM public.users ORDER BY id',
+      );
+      assert.deepEqual(visibleUsers.rows.map(row => row.id), [ids[0]]);
+
+      const visibleProfiles = await client.query(
+        'SELECT user_id::text AS user_id FROM public.student_profiles ORDER BY user_id',
+      );
+      assert.deepEqual(visibleProfiles.rows.map(row => row.user_id), [ids[0]]);
+
+      const visibleConsentCount = await client.query(
+        'SELECT count(*)::int AS count FROM public.guardian_consents',
+      );
+      assert.equal(visibleConsentCount.rows[0].count, 0);
+
+      const update = await client.query(
+        "UPDATE public.users SET status = 'suspended' WHERE id = $1::uuid RETURNING id",
+        [ids[0]],
+      );
+      assert.equal(update.rowCount, 0, 'Students must not change account lifecycle state.');
+
+      await assert.rejects(
+        client.query(
+          [
+            'INSERT INTO public.users (role, status, display_name, auth_provider, auth_subject)',
+            "VALUES ('student', 'pending', 'Spoofed Subject', 'supabase', $1)",
+          ].join(' '),
+          [subjects[1]],
+        ),
+        error => error.code === '42501',
+        'A student must not provision an account for another verified identity.',
+      );
+
+      const flags = await client.query(
+        'SELECT r.rolsuper, r.rolbypassrls FROM pg_roles r WHERE r.rolname = current_user',
+      );
+      assert.equal(flags.rows[0].rolsuper, false);
+      assert.equal(flags.rows[0].rolbypassrls, false);
+    });
+
+    await asRole('hifzroom_worker', null, async client => {
+      await assert.rejects(
+        client.query('SELECT id FROM public.users LIMIT 1'),
+        error => error.code === '42501',
+        'The audio worker must not read platform user records.',
+      );
+      await assert.rejects(
+        client.query('SELECT id FROM public.messages LIMIT 1'),
+        error => error.code === '42501',
+        'The audio worker must not read classroom messages.',
+      );
+      const audioRows = await client.query('SELECT id FROM public.recitation_audio_assets LIMIT 1');
+      assert.equal(audioRows.rowCount, 0);
+    });
+
+    await asRole('anon', null, async client => {
+      await assert.rejects(
+        client.query('SELECT id FROM public.users LIMIT 1'),
+        error => error.code === '42501',
+        'The Supabase anon role must not access platform application tables directly.',
+      );
+    });
+  } finally {
+    if (ids.length) {
+      await pool.query('DELETE FROM public.student_profiles WHERE user_id = ANY($1::uuid[])', [ids]);
+      await pool.query('DELETE FROM public.users WHERE id = ANY($1::uuid[])', [ids]);
+    }
+    await pool.end();
+  }
+});
