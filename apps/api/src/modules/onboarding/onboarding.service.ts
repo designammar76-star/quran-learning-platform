@@ -66,7 +66,7 @@ export class OnboardingService {
         [
           'INSERT INTO users (role, status, display_name, auth_provider, auth_subject)',
           "VALUES ($1::user_role, 'pending', $2, 'supabase', $3)",
-          'ON CONFLICT (auth_provider, auth_subject) DO NOTHING',
+          'ON CONFLICT DO NOTHING',
           'RETURNING id::text AS id, role::text AS role, status::text AS account_status',
         ].join(' '),
         [input.role, displayName, verifiedSupabaseSubject],

@@ -10,8 +10,11 @@ interface JourneyRow {
 @Injectable()
 export class JourneyService {
   constructor(private readonly database: DatabaseService) {}
-  private async student(tx: DatabaseTransaction, subject: string): Promise<StudentAccount> {
-    const rows = await tx.query<StudentAccount>("SELECT id::text AS id, role::text AS role, status::text AS status FROM users WHERE auth_provider = 'supabase' AND auth_subject = $1 LIMIT 1", [subject]);
+  private async student(tx: DatabaseTransaction): Promise<StudentAccount> {
+    const rows = await tx.query<StudentAccount>(
+      "SELECT id::text AS id, role::text AS role, status::text AS status FROM users WHERE id = private.current_actor_id() LIMIT 1",
+      [],
+    );
     const account = rows[0];
     if (!account || account.role !== 'student' || account.status !== 'active') throw new ForbiddenException({ code: 'STUDENT_ACCOUNT_REQUIRED', message: 'An active student account is required.' });
     return account;
@@ -26,7 +29,7 @@ export class JourneyService {
   }
   async listMine(subject: string) {
     return this.database.transaction(async tx => {
-      const student = await this.student(tx, subject);
+      const student = await this.student(tx);
       await this.ensureProgress(tx, student.id);
       const rows = await tx.query<JourneyRow>([
         'SELECT stage.stage_number, surah.number AS surah_number, surah.arabic_name, surah.verse_count, progress.status::text AS status, progress.updated_at, latest.status AS latest_attempt_status, latest.submitted_at AS latest_attempt_submitted_at, latest.teacher_feedback AS latest_attempt_feedback',
@@ -42,7 +45,7 @@ export class JourneyService {
   async startStage(subject: string, stageNumber: number) {
     if (!Number.isInteger(stageNumber) || stageNumber < 1 || stageNumber > 114) throw new NotFoundException({ code: 'JOURNEY_STAGE_NOT_FOUND', message: 'The journey stage was not found.' });
     return this.database.transaction(async tx => {
-      const student = await this.student(tx, subject);
+      const student = await this.student(tx);
       await this.ensureProgress(tx, student.id);
       const stageRows = await tx.query<{ id: string; stage_number: number }>('SELECT id::text AS id, stage_number FROM journey_stages WHERE stage_number = $1 AND is_active = true FOR UPDATE', [stageNumber]);
       const stage = stageRows[0];

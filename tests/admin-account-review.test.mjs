@@ -57,7 +57,7 @@ function makeDatabase(options = {}) {
       return operation({
         async query(statement, values = []) {
           calls.push({ statement, values });
-          if (statement.includes('FROM users WHERE auth_provider')) {
+          if (statement.includes('FROM users WHERE id = private.current_actor_id()')) {
             return options.adminRows ?? [{ id: ADMIN_ID, role: 'admin', account_status: 'active' }];
           }
           if (statement.includes('LEFT JOIN student_profiles')) {
@@ -257,7 +257,7 @@ test('admin can list pending review queues without retrieving identity documents
   await withReviewEnabled('true', async () => {
     const database = makeDatabase();
     const service = new AdminService(database);
-    const result = await service.listPendingReviews(25);
+    const result = await service.listPendingReviews('verified-admin-subject', 25);
     assert.equal(result.students[0].id, STUDENT_ID);
     assert.equal(result.teachers[0].id, TEACHER_ID);
     assert.equal(database.calls.length, 2);
@@ -272,7 +272,7 @@ test('admin review queue rejects unbounded page sizes', async () => {
   await withReviewEnabled('true', async () => {
     const service = new AdminService(makeDatabase());
     await assert.rejects(
-      service.listPendingReviews(101),
+      service.listPendingReviews('verified-admin-subject', 101),
       (error) => error.getStatus() === 400 &&
         error.getResponse().code === 'INVALID_REVIEW_PAGE_SIZE',
     );
