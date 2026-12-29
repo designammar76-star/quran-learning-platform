@@ -29,8 +29,8 @@
 **أدلة CI المتاحة:**
 
 - GitHub Actions run 356 على SHA `41923a50135f1dd69ed43edf568d23531bd61481`: نجح 227/227 اختبارًا، وفحوص الجودة والبناء وAPI production smoke وnative JavaScript bundling.
-- لم يُطلب APK في هذا التشغيل.
-- PR #22 وPR #23 ما زالا مفتوحين؛ لا يعني نجاح CI دمجهما.
+- GitHub Actions run 364 على SHA `7e727d0668104c5f4929b660084c10f117535072` في فرع `feat/database-backup-restore-verification`: نجح بالكامل. نجح تحقق backup/restore في قاعدة معزولة، بما في ذلك ملكية الكائنات وACLs، وفحوص migration 019 وRLS/FORCE RLS للجداول الـ24 وصلاحيات الدوال الحساسة؛ كما نجح API production smoke باستخدام login roles مقيدة وتجميع native JavaScript.
+- تم تجاوز جميع خطوات APK في run 364 وفق سياسة التأجيل. PR #22 ما زال مفتوحًا، وPR #23 مفتوح بحالة Draft ويستهدف فرع PR #22؛ نجاح CI لا يعني دمج أي منهما.
 - لم يُنفذ أي migration على Supabase الإنتاجي، ولم تُضبط أسرار اتصال الإنتاج أو إعدادات الشبكة.
 
 ## 2. تدفق هوية API
