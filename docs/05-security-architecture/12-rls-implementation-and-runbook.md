@@ -1,65 +1,75 @@
 # 12. تنفيذ RLS ودليل التشغيل الآمن
 
-**الحالة:** تنفيذ أولي على فرع منفصل؛ غير مدموج وغير مطبق على Supabase الإنتاجي.  
-**نطاق التنفيذ:** ترحيل PostgreSQL رقم 012، أدوار runtime/migrator/worker، سياق هوية داخل المعاملة، واختبارات عزل بدور محدود.
+**الحالة:** تنفيذ PostgreSQL موجود على فروع تطوير منفصلة وطلبات السحب مفتوحة؛ لم يُدمج ولم يُطبق على Supabase الإنتاجي.  
+**النطاق:** migrations 012–019، أدوار runtime/migrator/worker، سياق الهوية داخل المعاملة، اختبارات عزل PostgreSQL، ومسار استعادة قاعدة البيانات في CI.
 
 ## 1. الحالة الحالية
 
-يوجد تنفيذ أولي في الفرع:
+يتوزع التنفيذ على الفروع التالية:
 
-- الفرع: feat/postgres-rls-foundation
-- الترحيل: infra/database/migrations/012_row_level_security_foundation.sql
-- الاختبار: tests/postgres-rls.integration.test.mjs
-- طبقة الاتصال: apps/api/src/database/database.service.ts وdatabase.module.ts
+- الأساس: `feat/postgres-rls-foundation` — migration 012 وما يتصل به.
+- إصلاح انتقالات مراجعة المواهب: `feat/rls-talent-review-policy-fix` — migrations 017–019، ضمن PR #22 المفتوح.
+- تحقق النسخ والاستعادة: `feat/database-backup-restore-verification` — PR #23 المفتوح، مبني على PR #22.
 
-يطبق الترحيل RLS وFORCE RLS على 24 جدولًا، ويضيف سياسات allow/deny ومساعدات تحقق داخل schema خاصة، ويفصل صلاحيات اتصال API عن عامل الصوت. هذا يصف الكود الموجود في الفرع فقط، ولا يثبت تشغيله على مشروع Supabase الحقيقي.
+تسلسل الترحيلات الأمنية:
 
-**لم يحدث حتى الآن:**
-- لم يُنفذ الترحيل على قاعدة Supabase الإنتاجية.
-- لم تُنشأ كلمات مرور أدوار الإنتاج ولم تُخزن أي أسرار.
-- لم يُغير DATABASE_URL أو إعدادات شبكة Supabase.
-- لم يُدمج فرع التنفيذ أو طلبات السحب المفتوحة.
-- لم يثبت نجاح CI بعد التعديلات الأخيرة؛ تشغيلات GitHub Actions الأخيرة فشلت قبل تخصيص runner ولم تتضمن خطوات أو سجلات تنفيذ. هذا ليس نتيجة اختبار SQL أو TypeScript.
+| Migration | المسؤولية |
+|---|---|
+| 012 | الأدوار والمنح وRLS وFORCE RLS وسياسات الجداول ومساعدات التفويض |
+| 013 | إنشاء حساب onboarding محدود وإدخال تقدم المرحلة الابتدائية |
+| 014 | قفل حساب الطالب المرتبط ضمن عملية المعلم الموثق |
+| 015 | إدارة عضوية المحادثة الخاصة عبر helper محدود |
+| 016 | قفل الطالب المرتبط وتصحيح انتقالات طلبات المواهب |
+| 017 | سياسة انتقال حالة طلب المواهب بعد trigger إعادة الإسناد |
+| 018 | دالة انتقال محدودة لتقييم المعلم |
+| 019 | فرض مسار SECURITY DEFINER كطريق انتقال المعلم الوحيد |
+
+تطبق migration 012 خاصيتي ENABLE ROW LEVEL SECURITY وFORCE ROW LEVEL SECURITY على 24 جدول تطبيق. وتغطي اختبارات PostgreSQL عزل المستخدمين، صلاحيات الدورين المقيدين، المحادثات، الحفظ، المواهب، والتسجيلات الصوتية.
+
+**أدلة CI المتاحة:**
+
+- GitHub Actions run 356 على SHA `41923a50135f1dd69ed43edf568d23531bd61481`: نجح 227/227 اختبارًا، وفحوص الجودة والبناء وAPI production smoke وnative JavaScript bundling.
+- لم يُطلب APK في هذا التشغيل.
+- PR #22 وPR #23 ما زالا مفتوحين؛ لا يعني نجاح CI دمجهما.
+- لم يُنفذ أي migration على Supabase الإنتاجي، ولم تُضبط أسرار اتصال الإنتاج أو إعدادات الشبكة.
 
 ## 2. تدفق هوية API
 
-التدفق الحالي داخل التطبيق:
-
 1. يستقبل SupabaseAuthGuard رمز Bearer من الطلب.
-2. يتحقق من الهوية عبر Supabase Auth endpoint، ويرفض الرمز غير الصحيح أو المنتهي.
-3. يضع UUID الذي أعاده مزود الهوية في AuthContext.subject.
+2. يتحقق من الهوية عبر Supabase Auth endpoint ويرفض الرمز غير الصحيح أو المنتهي.
+3. يمرر UUID الموثق في AuthContext.subject.
 4. تمرر الخدمة subject إلى DatabaseService.query أو DatabaseService.transaction.
-5. تبدأ DatabaseService معاملة PostgreSQL وتضع claim محليًا للمعاملة فقط.
-6. تنفذ SET LOCAL ROLE hifzroom_runtime.
-7. تستخرج دوال RLS هوية الحساب الداخلية عبر private.current_actor_id()، التي تربط claim بسجل users.
+5. تبدأ DatabaseService معاملة PostgreSQL وتضع `request.jwt.claims` محليًا للمعاملة فقط.
+6. تنفذ `SET LOCAL ROLE hifzroom_runtime`.
+7. تستخرج دوال RLS هوية الحساب الداخلية عبر `private.current_actor_id()`، التي تربط subject بسجل users.
 
-النقطة الأساسية: لا تستقبل دوال الخدمات student_id أو teacher_id من العميل باعتبارها هوية منفذة. القيم التي يمررها العميل تبقى معرفات موارد، وتتحقق السياسات من ملكيتها وعلاقتها بهوية المعاملة.
+لا تقبل الخدمات student_id أو teacher_id من العميل باعتبارهما هوية منفذة. تبقى معرفات الموارد مدخلات، وتتحقق السياسات من ملكيتها وعلاقاتها بهوية المعاملة.
 
-لا يستخدم التنفيذ الجديد app.actor_id لإثبات هوية الفاعل. أزيلت تعيينات GUC القديمة من خدمات الحفظ والمواهب، كما يختبر مسار RLS أن ضبط app.actor_id يدويًا لا يغير نتيجة private.current_actor_id().
+أزيل اعتماد خدمات الحفظ والمواهب على `app.actor_id` لإثبات هوية الفاعل. ويختبر RLS أن ضبط GUC القديم يدويًا لا يغير نتيجة `private.current_actor_id()`.
 
 ## 3. الحد الأمني المتبقي
 
-يجب فهم هذا الحد بدقة قبل أي إطلاق إنتاجي:
+يجب فهم هذا الحد قبل أي إطلاق إنتاجي:
 
 - API يتحقق من Supabase identity قبل تمرير subject.
-- لكن API نفسه يضع request.jwt.claims في اتصال PostgreSQL.
-- دور hifzroom_runtime يستطيع تنفيذ set_config على GUC، ولذلك يمكن لعملية API مخترقة أو SQL injection يعمل بصلاحية هذا الدور أن يضع subject آخر.
-- لا تتحقق PostgreSQL في هذا التصميم من توقيع JWT الأصلي بصورة مستقلة؛ التحقق يحدث في SupabaseAuthGuard قبل دخول قاعدة البيانات.
-- لذلك RLS هنا دفاع إضافي ضد أخطاء الاستعلامات وتجاوزات منطق التطبيق المعتادة، وليس حدًا مستقلًا يصمد أمام اختراق كامل لعملية API أو تنفيذ SQL تعسفي بصلاحية runtime.
+- API نفسه يضع `request.jwt.claims` في اتصال PostgreSQL.
+- دور `hifzroom_runtime` يستطيع تنفيذ `set_config` على GUC؛ لذلك يمكن لعملية API مخترقة أو SQL injection يعمل بصلاحية هذا الدور وضع subject آخر.
+- PostgreSQL لا يتحقق في هذا التصميم من توقيع JWT الأصلي بصورة مستقلة؛ التحقق يحدث في SupabaseAuthGuard قبل دخول قاعدة البيانات.
+- لذلك RLS دفاع إضافي ضد أخطاء الاستعلامات وتجاوزات منطق التطبيق المعتادة، وليس حدًا مستقلًا يصمد أمام اختراق كامل لعملية API أو تنفيذ SQL تعسفي بصلاحية runtime.
 
-**بوابة إنتاج إلزامية:** لا تعتبر عزل RLS مكتملًا ضد نموذج التهديد الكامل حتى يُعتمد سياق هوية موثوق لا يستطيع دور runtime انتحاله، مثل تمرير JWT إلى بوابة موثوقة تتحقق من توقيعه قبل وضع claims في PostgreSQL، أو خدمة توقيع/تحقق مستقلة لا تثق في subject المرسل من API وحده. لا تنقل مفتاح توقيع إلى API runtime ثم تدعي أن المشكلة حُلّت؛ امتلاك API للمفتاح يعيد نفس حد الثقة.
+**بوابة إنتاج إلزامية:** لا تعتبر عزل RLS مكتملًا ضد نموذج التهديد الكامل حتى يُعتمد سياق هوية موثوق لا يستطيع runtime انتحاله، مثل بوابة موثوقة تتحقق من JWT قبل تمرير claims إلى PostgreSQL، أو خدمة تحقق مستقلة لا تثق في subject المرسل من API وحده. لا تنقل مفتاح توقيع إلى API runtime ثم تدعي أن المشكلة حُلّت؛ امتلاك API للمفتاح يعيد حد الثقة نفسه.
 
 ## 4. أدوار PostgreSQL
 
 | الدور | LOGIN | الاستخدام |
 |---|---:|---|
-| hifzroom_api_login | نعم بعد تهيئة سر خارجية | اتصال تطبيق API، ويمكنه SET ROLE إلى hifzroom_runtime فقط |
+| hifzroom_api_login | نعم بعد تهيئة سر خارجية | اتصال API، ويمكنه SET ROLE إلى hifzroom_runtime فقط |
 | hifzroom_runtime | لا | سياسات صفوف وعمليات API المسموحة |
 | hifzroom_worker_login | نعم بعد تهيئة سر خارجية | اتصال عامل الاحتفاظ، ويمكنه SET ROLE إلى hifzroom_worker فقط |
-| hifzroom_worker | لا | عمليات metadata وسجل الصوت المرتبطة بالاحتفاظ |
+| hifzroom_worker | لا | عمليات metadata والصوت والاحتفاظ المحددة |
 | مستخدم المهاجر | حسب إعداد البيئة | إنشاء الأدوار والوظائف والسياسات والترحيلات؛ اتصال مميز منفصل |
 
-الأدوار hifzroom_api_login وhifzroom_worker_login تُنشأ في الترحيل بحالة NOLOGIN. يجب تفعيل LOGIN وتعيين كلمات مرورها خارج Git، باستخدام أداة آمنة مثل أمر psql التفاعلي \password. لا تكتب كلمات المرور في migration أو .env.example أو المستودع.
+ينشئ الترحيل login roles بحالة NOLOGIN. يجب تفعيل LOGIN وتعيين كلمات المرور خارج Git، باستخدام أداة آمنة مثل `psql \\password`. لا تكتب كلمات المرور في migrations أو `.env.example` أو المستودع.
 
 يجب ألا يكون api_login أو worker_login:
 - SUPERUSER
@@ -68,87 +78,94 @@
 - CREATEDB
 - INHERIT
 
-ويجب ألا يكون runtime أو worker مالكًا لجداول التطبيق. الترحيل يتحقق من أن مستخدم التنفيذ يملك SUPERUSER، أو يملك معًا BYPASSRLS وCREATEROLE؛ فالأول مطلوب لدوال SECURITY DEFINER عبر FORCE ROW LEVEL SECURITY، والثاني لإنشاء أدوار runtime/worker عند عدم وجودها.
+ويجب ألا يكون runtime أو worker مالكًا لجداول التطبيق. يحتاج مستخدم الترحيل صلاحية SUPERUSER أو BYPASSRLS مع CREATEROLE بحسب فحوص migration.
 
 ## 5. متغيرات الاتصال
 
 | المتغير | المستهلك | الدور المتوقع |
 |---|---|---|
 | DATABASE_URL | API runtime | hifzroom_api_login |
-| DATABASE_MIGRATION_URL | scripts/migrate.mjs وعمليات الإدارة المميزة | مستخدم ترحيل منفصل يملك الصلاحية المطلوبة |
+| DATABASE_MIGRATION_URL | scripts/migrate.mjs وعمليات الإدارة | مستخدم ترحيل منفصل |
 | WORKER_DATABASE_URL | Pool عامل الصوت | hifzroom_worker_login |
-| DATABASE_BOOTSTRAP_URL | اختياري لأمر إنشاء أول مسؤول | اتصال مميز مختلف عن API runtime |
+| DATABASE_BOOTSTRAP_URL | إنشاء أول مسؤول عند الحاجة | اتصال مميز مختلف عن API runtime |
 
-في الإنتاج يرفض المهاجر استخدام نفس اسم مستخدم DATABASE_URL وDATABASE_MIGRATION_URL. ويتحقق DatabaseModule عند بدء API من اسم دور runtime، وخصائصه، وعضويته في الدور المقصود. وإذا فُعّلت AUDIO_UPLOADS_ENABLED في الإنتاج، يصبح WORKER_DATABASE_URL مطلوبًا كي لا تعمل الرفوعات دون اتصال عامل الاحتفاظ.
+في الإنتاج يرفض المهاجر استخدام نفس اسم مستخدم DATABASE_URL وDATABASE_MIGRATION_URL. ويتحقق DatabaseModule عند بدء API من اسم دور الاتصال وخصائصه وعضويته. وإذا فُعّلت AUDIO_UPLOADS_ENABLED في الإنتاج، يصبح WORKER_DATABASE_URL مطلوبًا.
 
-يستخدم أمر إنشاء أول مسؤول DATABASE_BOOTSTRAP_URL عند توفيره، أو DATABASE_MIGRATION_URL في الإنتاج. في التطوير والاختبارات يمكنه استخدام DATABASE_URL. لا تستخدم اتصال API المحدود لتنفيذ bootstrap.
+في CI تُستخدم أدوار اختبار مؤقتة وكلمات مرور غير إنتاجية؛ لا تُنسخ هذه القيم إلى إعدادات الإنتاج.
 
-## 6. سياسة المنح
+## 6. سياسة المنح والاحتفاظ الصوتي
 
 - لا تمنح anon أو authenticated صلاحيات مباشرة على جداول التطبيق التي يديرها API.
 - تمنح hifzroom_runtime عمليات محددة على الجداول التي تستهلكها الخدمات.
-- جدول users يمنح runtime أعمدة الملف المطلوبة فقط، ولا يمنحه SELECT على auth_subject أو email_normalized.
-- تعيين/مراجعة حالة الحساب وملف المعلم وأعمدة التقدم محصور في أعمدة تحديث محددة.
-- جداول moderation_reports وmedia_assets تبقى دون صلاحيات runtime إلى أن تعتمد ميزاتها وسياساتها.
-- دور worker لا يستطيع قراءة users أو messages أو بيانات الفصول. يمكنه قراءة/إضافة سجلات الوصول الصوتية لكنه لا يملك DELETE عليها؛ تُقاس السجلات الأقدم من حد الاحتفاظ ولا تُحذف حتى تعتمد آلية منفصلة وصريحة.
-- كل الجداول الـ24 في migration عليها ENABLE ROW LEVEL SECURITY وFORCE ROW LEVEL SECURITY؛ الجدول الذي لا يملك policy مناسبة يبقى default-deny.
+- لا يملك runtime قراءة `auth_subject` أو `email_normalized` من users.
+- جداول `moderation_reports` و`media_assets` تبقى دون صلاحيات runtime إلى أن تعتمد ميزاتها وسياساتها.
+- لا يستطيع worker قراءة users أو messages أو بيانات الفصول.
+- كل جداول التطبيق الـ24 عليها ENABLE ROW LEVEL SECURITY وFORCE ROW LEVEL SECURITY؛ الجدول الذي لا يملك policy مناسبة يبقى default-deny.
 
 ### احتفاظ سجلات الصوت
 
-سجلات `recitation_audio_access_events` append-only في التنفيذ الحالي. لا يملك runtime أو worker صلاحية UPDATE/DELETE، كما يرفض trigger أي محاولة تعديل أو حذف حتى إذا ضُبط GUC القديم `app.audio_audit_retention_purge`. يحسب العامل عدد السجلات التي تجاوزت `AUDIO_AUDIT_RETENTION_DAYS` ويعيدها كمؤشر `pendingAuditEvents`، لكنه لا يحذفها.
+سجلات `recitation_audio_access_events` محمية من UPDATE/DELETE المباشر بواسطة الصلاحيات والسياسات والمحفز. لا يملك runtime أو worker صلاحية DELETE المباشرة على سجل الأحداث.
 
-هذا متعمد إلى حين اعتماد مدة الاحتفاظ القانونية وآلية حذف منفصلة ذات صلاحية ضيقة، ومراجعة أثرها على التدقيق والتحقيقات والنسخ الاحتياطية. لا تعِد منح DELETE للعامل أو استخدام GUC خام لإعادة فتح الحذف.
+توجد دالة ضيقة `private.purge_recitation_audio_access_events` بصلاحية SECURITY DEFINER، ولا تمنح EXECUTE إلا إلى `hifzroom_worker`. تتحقق الدالة من هوية دور worker، وتتحقق من مدة الاحتفاظ وحجم الدفعة، ثم تحذف السجلات المنتهية فقط. وتضبط GUC الداخلي أثناء تنفيذ الدالة؛ لا يُعد ضبط GUC من اتصال عادي تصريحًا بالحذف.
 
-## 7. اختبارات القبول
+يستدعي `AudioStorageService.purgeExpired()` هذه الدالة ضمن `workerTransaction`، إلى جانب حذف كائنات الصوت المنتهية وتحديث metadata. يعمل AudioRetentionWorker حاليًا ضمن عملية API نفسها، لكنه يستخدم Pool واتصال قاعدة بيانات منفصلين بدور worker. فصل العملية التشغيلية نفسها يبقى قرارًا مرتبطًا بنموذج التهديد.
 
-الاختبار tests/postgres-rls.integration.test.mjs يُشغل ضمن بيئة CI التي توفر PostgreSQL مستقلًا مع RUN_DATABASE_INTEGRATION_TESTS=true. يغطي:
+## 7. اختبارات القبول ونتائج CI
+
+الاختبار `tests/postgres-rls.integration.test.mjs` يعمل على PostgreSQL مستقل في CI مع `RUN_DATABASE_INTEGRATION_TESTS=true`. ويغطي:
 
 - تشغيل RLS وFORCE RLS على جميع الجداول الـ24.
 - عزل طالب عن بيانات طالب آخر.
-- منع تحديث الطالب لحالة حسابه.
-- منع الطالب من إنشاء حساب لsubject مختلف.
-- منع runtime من قراءة auth_subject وemail_normalized.
+- منع تحديث الطالب لحالة حسابه أو إنشاء حساب لهوية أخرى.
+- منع runtime من قراءة auth_subject وemail_normalized والحقول الخاصة.
 - إثبات أن app.actor_id لا يغير هوية المعاملة.
 - منع worker من قراءة users وmessages.
 - منع anon من قراءة جداول التطبيق.
+- استخدام اتصالات فعلية مؤقتة بدوري hifzroom_api_login وhifzroom_worker_login، لا الاكتفاء بـ SET ROLE على اتصال superuser.
+- التحقق من أن كل login يستطيع افتراض دوره المقيد فقط.
+- اختبار اتصال Pool عبر حدود commit وrollback لمنع تسرب claims بين الطلبات.
+- اختبار حذف سجل التدقيق المنتهي عبر دالة worker المحددة، مع منع DELETE المباشر.
 
-تُنفذ اختبارات المنع داخل SAVEPOINT حتى لا يؤدي خطأ PostgreSQL المتوقع إلى إجهاض بقية المعاملة.
+تستخدم اختبارات المنع SAVEPOINT حتى لا يؤدي الخطأ المتوقع إلى إجهاض بقية المعاملة. تعيد الاختبارات login roles إلى NOLOGIN بعد الانتهاء؛ لذلك يعيد workflow تفعيل اتصالات CI المقيدة قبل production smoke test.
 
-الاختبار يستخدم SET LOCAL ROLE داخل قاعدة CI، وهو يثبت سلوك السياسات تحت الدور الفعلي، لكنه لا يثبت بعد نجاح اتصال مستقل بكلمات مرور hifzroom_api_login وhifzroom_worker_login. يجب إضافة/تشغيل اختبار نشر staging لهذين الاتصالين بعد تهيئة الأسرار.
+نجح run 356 بنتيجة 227/227 اختبارًا. ويظل ذلك دليلًا على PostgreSQL/CI، وليس دليلًا على تشغيل RLS في Supabase الإنتاجي أو على استقلال تحقق JWT عن عملية API.
 
 ## 8. إجراءات نشر staging
 
-لا تنتقل إلى Supabase الإنتاج قبل إتمام هذه الخطوات على مشروع staging منفصل:
+لا تنتقل إلى Supabase الإنتاج قبل إتمام الخطوات التالية على مشروع staging منفصل:
 
-1. خذ backup وتأكد من إمكانية استعادته.
-2. افحص الجداول والأدوار والمنح والسياسات الموجودة، ولا تفترض أن حالة staging تطابق ملفات migrations.
-3. تحقق من مستخدم الترحيل: SUPERUSER، أو BYPASSRLS مع CREATEROLE.
+1. خذ backup وتأكد من إمكانية استعادته فعليًا.
+2. افحص الجداول والأدوار والمنح والسياسات الموجودة؛ لا تفترض أن staging يطابق ملفات migrations.
+3. تحقق من صلاحيات مستخدم الترحيل.
 4. جهز كلمات مرور api_login وworker_login خارج المستودع.
-5. جهز DATABASE_URL وDATABASE_MIGRATION_URL وWORKER_DATABASE_URL كلًا بالدور المقصود.
+5. جهز DATABASE_URL وDATABASE_MIGRATION_URL وWORKER_DATABASE_URL بالدور المقصود.
 6. شغّل db:migrate باتصال DATABASE_MIGRATION_URL فقط.
-7. تحقق من وجود 24 جدولًا عليها RLS وFORCE RLS ومن عدم امتلاك runtime/worker خاصية BYPASSRLS أو SUPERUSER.
-8. اختبر student A وstudent B ومعلمًا مرتبطًا وغير مرتبط ومسؤولًا وعامل الصوت.
+7. تحقق من RLS وFORCE RLS على كل جداول التطبيق ومن خصائص أدوار runtime/worker.
+8. اختبر طالبين ومعلمًا مرتبطًا وآخر غير مرتبط ومسؤولًا وعامل الصوت.
 9. اختبر API عبر الخدمات الحقيقية، لا استعلامات الاختبار وحدها.
 10. اختبر رفع/تشغيل/حذف الصوت ودورة الاحتفاظ في bucket خاص.
-11. سجل نتائج الاختبارات ونسخة الترحيل ومستخدم التنفيذ ونتيجة rollback التجريبي.
+11. اختبر backup/restore لقاعدة البيانات ونسخ الوسائط وفق آلية المزود.
+12. سجل نتائج الاختبارات ونسخة الترحيل ومستخدم التنفيذ ونتيجة rollback التجريبي.
 
 لا تجعل CI يستخدم أي عنوان اتصال أو سر إنتاجي.
 
 ## 9. التراجع والاستجابة
 
-- كل migration تُعامل كملف غير قابل للتعديل بعد تطبيقه على بيئة دائمة؛ التعديلات اللاحقة تكون migration جديدة.
+- كل migration ملف غير قابل للتعديل بعد تطبيقه على بيئة دائمة؛ التعديلات اللاحقة تكون migration جديدة.
 - إذا فشل تطبيق migration داخل معاملته، يتولى migrator rollback للمعاملة النشطة.
 - إذا نجح التطبيق ثم فشلت خدمة، أوقف نشر API أولًا ولا تمنح runtime صلاحيات أوسع كحل سريع.
 - ارجع إلى snapshot/backup مع خطة استعادة متفق عليها أو أنشئ migration تصحيحية أمامية بعد مراجعة أثرها.
 - لا تستخدم DROP POLICY أو تعطيل RLS أو منح BYPASSRLS إلى runtime لإخفاء الفشل.
-- لا تعد تشغيل Workflow فاشل بلا runner logs قبل معرفة سبب عدم تخصيص runner.
+- لا تعد تشغيل Workflow فاشل بلا تشخيص؛ افحص job logs وحدد الخطوة والسبب أولًا.
 
 ## 10. الأعمال المتبقية قبل الإنتاج
 
-1. حل بوابة الهوية المستقلة أو قبول حد الثقة الحالي بقرار أمني موثق من مالك النظام.
-2. إثبات تشغيل migration 012 على PostgreSQL CI حديث بعد آخر تعديل، ثم على staging.
-3. إثبات اتصالات login roles المستقلة بكلمات مرور خارجية.
-4. مراجعة كل استعلام وخدمة تحت الدور المحدود، وإضافة اختبارات CRUD وBOLA لكل جدول.
-5. اعتماد مدد الاحتفاظ الصوتي والتدقيق، ومراجعة صلاحيات worker المرتبطة بالحذف.
-6. فصل worker في عملية تشغيل مستقلة إذا كان نموذج التهديد يتطلب ألا يملك API نفسه بيانات اعتماده.
-7. عدم تطبيق أي ترحيل على Supabase الإنتاجي قبل اجتياز جميع البوابات وموافقة الإطلاق.
+1. حسم بوابة الهوية المستقلة أو قبول حد الثقة الحالي بقرار أمني موثق من مالك النظام.
+2. تطبيق migrations على staging بعد backup ومراجعة schema الحالية.
+3. تهيئة أسرار login roles الإنتاجية خارج Git والتحقق من الاتصالات الفعلية.
+4. استكمال مصفوفة CRUD/BOLA لكل مسار وجدول مستخدم، مع بقاء الجداول غير المستخدمة default-deny.
+5. اعتماد مدد الاحتفاظ الصوتي والتدقيق قانونيًا وتشغيليًا.
+6. اعتماد نسخ Object Storage واستعادتها واختبارها بجانب نسخ PostgreSQL.
+7. تحديد RPO/RTO ومراقبة النسخ والاستعادة والتنبيه عند الفشل.
+8. حسم ما إذا كان worker يحتاج عملية تشغيل مستقلة عن API.
+9. عدم تطبيق أي migration على Supabase الإنتاجي قبل اجتياز البوابات وموافقة الإطلاق.
