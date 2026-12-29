@@ -26,7 +26,17 @@ export class DatabaseService implements OnModuleDestroy {
   constructor(
     @Inject(DATABASE_POOL) private readonly pool: Pool | null,
     @Inject(DATABASE_WORKER_POOL) private readonly workerPool: Pool | null,
-  ) {}
+  ) {
+    this.observeIdlePoolErrors(this.pool, 'API');
+    this.observeIdlePoolErrors(this.workerPool, 'worker');
+  }
+
+  private observeIdlePoolErrors(pool: Pool | null, poolName: 'API' | 'worker'): void {
+    pool?.on('error', () => {
+      // Do not log raw driver errors because they may contain internal connection details.
+      this.logger.error(`${poolName} PostgreSQL pool reported an idle-client error.`);
+    });
+  }
 
   async query<Row extends QueryResultRow>(
     statement: string,
