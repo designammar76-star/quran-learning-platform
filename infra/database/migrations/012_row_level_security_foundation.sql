@@ -2,6 +2,21 @@
 -- Runtime requests must enter through DatabaseService's transaction-scoped role/claims bridge.
 -- Migrations are applied by a privileged migration connection; the API must not use that connection in production.
 
+-- SECURITY DEFINER policy helpers must be owned by a role that bypasses FORCE RLS.
+-- The privileged migration role owns them; API and worker roles never receive BYPASSRLS.
+DO $$
+DECLARE
+  migration_role_is_privileged boolean;
+BEGIN
+  SELECT rolsuper OR (rolbypassrls AND rolcreaterole)
+    INTO migration_role_is_privileged
+  FROM pg_roles
+  WHERE rolname = current_user;
+  IF NOT COALESCE(migration_role_is_privileged, false) THEN
+    RAISE EXCEPTION 'Apply this migration using a dedicated migration role with SUPERUSER, or with both BYPASSRLS and CREATEROLE. The migration creates restricted roles and SECURITY DEFINER policy helpers.';
+  END IF;
+END $$;
+
 -- Bounded retention scans are ordered by creation time and UUID.
 CREATE INDEX IF NOT EXISTS recitation_audio_access_retention_idx
   ON public.recitation_audio_access_events(created_at ASC, id ASC);
@@ -31,20 +46,6 @@ BEGIN
   END IF;
 END $$;
 
--- SECURITY DEFINER policy helpers must be owned by a role that bypasses FORCE RLS.
--- The privileged migration role owns them; API and worker roles never receive BYPASSRLS.
-DO $$
-DECLARE
-  migration_role_is_privileged boolean;
-BEGIN
-  SELECT rolsuper OR (rolbypassrls AND rolcreaterole)
-    INTO migration_role_is_privileged
-  FROM pg_roles
-  WHERE rolname = current_user;
-  IF NOT COALESCE(migration_role_is_privileged, false) THEN
-    RAISE EXCEPTION 'Apply this migration using a dedicated migration role with SUPERUSER, or with both BYPASSRLS and CREATEROLE. The migration creates restricted roles and SECURITY DEFINER policy helpers.';
-  END IF;
-END $$;
 
 -- The API and worker login roles are placeholders until a password is provisioned out of band.
 -- They can SET ROLE into exactly one restricted role and cannot inherit its privileges implicitly.
