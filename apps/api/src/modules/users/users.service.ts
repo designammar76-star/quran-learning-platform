@@ -58,9 +58,9 @@ export class UsersService {
       'private.has_verified_guardian_consent(u.id) AS guardian_consent_verified',
       'FROM users u LEFT JOIN student_profiles sp ON sp.user_id = u.id',
       'LEFT JOIN teacher_profiles tp ON tp.user_id = u.id',
-      "WHERE u.auth_provider = 'supabase' AND u.auth_subject = $1 LIMIT 1",
+      "WHERE u.id = private.current_actor_id() LIMIT 1",
     ].join(' ');
-    const rows = await this.database.query<CurrentAccountRow>(statement, [subject], subject);
+    const rows = await this.database.query<CurrentAccountRow>(statement, [], subject);
     const row = rows[0];
     if (!row) {
       throw new NotFoundException({

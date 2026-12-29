@@ -39,9 +39,9 @@ export class TalentReviewsService {
       'FROM talent_review_requests tr JOIN users u ON u.id = tr.student_id',
       'LEFT JOIN LATERAL (SELECT accuracy_score, clarity_score, performance_score, etiquette_score, makharij_gate, tajweed_gate, feedback, decision, created_at',
       'FROM talent_review_assessments WHERE request_id = tr.id ORDER BY created_at DESC LIMIT 1) ta ON TRUE',
-      "WHERE u.auth_provider = 'supabase' AND u.auth_subject = $1",
+      "WHERE u.id = private.current_actor_id()",
       'ORDER BY tr.created_at DESC LIMIT 50',
-    ].join(' '), [subject]);
+    ].join(' '), [], subject);
     return { requests: rows.map(r => ({
       id: r.id, status: r.status, submittedAt: r.submitted_at, assignedAt: r.assigned_at,
       withdrawnAt: r.withdrawn_at, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at,
@@ -338,18 +338,18 @@ export class TalentReviewsService {
   private async resolveStudent(tx: DatabaseTransaction, subject: string): Promise<OwnerRow> {
     const rows = await tx.query<OwnerRow>([
       'SELECT u.id::text AS id FROM users u JOIN student_profiles sp ON sp.user_id = u.id',
-      "WHERE u.auth_provider = 'supabase' AND u.auth_subject = $1 AND u.role = 'student' AND u.status IN ('pending', 'active')",
+      "WHERE u.id = private.current_actor_id() AND u.role = 'student' AND u.status IN ('pending', 'active')",
       'FOR UPDATE OF u',
-    ].join(' '), [subject]);
+    ].join(' '), []);
     if (!rows[0]) throw new NotFoundException({ code: 'STUDENT_ACCOUNT_NOT_FOUND', message: 'A complete, eligible student account is required.' });
     return rows[0];
   }
 
   private async resolveAdmin(tx: DatabaseTransaction, subject: string): Promise<string> {
     const rows = await tx.query<OwnerRow>([
-      "SELECT id::text AS id FROM users WHERE auth_provider = 'supabase' AND auth_subject = $1 AND role = 'admin' AND status = 'active'",
+      "SELECT id::text AS id FROM users WHERE id = private.current_actor_id() AND role = 'admin' AND status = 'active'",
       'FOR UPDATE',
-    ].join(' '), [subject]);
+    ].join(' '), []);
     if (!rows[0]) throw new ForbiddenException({ code: 'ACTIVE_ADMIN_REQUIRED', message: 'An active platform administrator is required.' });
     return rows[0].id;
   }
@@ -357,10 +357,10 @@ export class TalentReviewsService {
   private async resolveVerifiedTeacher(tx: DatabaseTransaction, subject: string): Promise<OwnerRow> {
     const rows = await tx.query<OwnerRow>([
       'SELECT u.id::text AS id FROM users u JOIN teacher_profiles tp ON tp.user_id = u.id',
-      "WHERE u.auth_provider = 'supabase' AND u.auth_subject = $1 AND u.role = 'teacher' AND u.status = 'active'",
+      "WHERE u.id = private.current_actor_id() AND u.role = 'teacher' AND u.status = 'active'",
       "AND tp.verification_status = 'approved' AND tp.verified_at IS NOT NULL",
       'FOR UPDATE OF u, tp',
-    ].join(' '), [subject]);
+    ].join(' '), []);
     if (!rows[0]) throw new ForbiddenException({ code: 'VERIFIED_TEACHER_REQUIRED', message: 'An active, verified teacher account is required.' });
     return rows[0];
   }

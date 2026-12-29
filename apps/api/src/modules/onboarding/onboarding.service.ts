@@ -79,10 +79,10 @@ export class OnboardingService {
         const existing = await transaction.query<AccountRow>(
           [
             'SELECT id::text AS id, role::text AS role, status::text AS account_status',
-            "FROM users WHERE auth_provider = 'supabase' AND auth_subject = $1",
+            "FROM users WHERE id = private.current_actor_id()",
             'FOR UPDATE',
           ].join(' '),
-          [verifiedSupabaseSubject],
+          [],
         );
 
         account = existing[0];

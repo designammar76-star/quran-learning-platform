@@ -22,7 +22,7 @@ function encodeCursor(row?: { cursor_created_at: string; id: string }): string |
 export class MessagingService {
   constructor(private readonly database: DatabaseService) {}
   private async account(tx: DatabaseTransaction, subject: string): Promise<AccountRow> {
-    const rows = await tx.query<AccountRow>("SELECT id::text AS id, role::text AS role, status::text AS status FROM users WHERE auth_provider='supabase' AND auth_subject=$1 LIMIT 1", [subject]);
+    const rows = await tx.query<AccountRow>("SELECT id::text AS id, role::text AS role, status::text AS status FROM users WHERE id=private.current_actor_id() LIMIT 1", []);
     const account = rows[0];
     if (!account || account.status !== 'active' || !['student','teacher'].includes(account.role)) throw new ForbiddenException({ code: 'MESSAGING_ACCOUNT_NOT_ELIGIBLE', message: 'An active student or teacher account is required.' });
     if (account.role === 'teacher') {
