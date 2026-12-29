@@ -216,6 +216,16 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
       );
       const audioRows = await client.query('SELECT id FROM public.recitation_audio_assets LIMIT 1');
       assert.equal(audioRows.rowCount, 0);
+
+      await client.query(
+        "SELECT set_config('app.audio_audit_retention_purge', 'true', true)",
+      );
+      await expectDenied(
+        client,
+        'DELETE FROM public.recitation_audio_access_events WHERE false',
+        [],
+        'The audio worker must not delete append-only audit events, even with the legacy purge GUC.',
+      );
     });
 
     await asRole('anon', null, async client => {

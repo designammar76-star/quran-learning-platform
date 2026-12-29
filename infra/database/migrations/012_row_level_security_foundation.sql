@@ -627,16 +627,11 @@ FOR EACH ROW EXECUTE FUNCTION public.validate_recitation_audio_asset();
 CREATE OR REPLACE FUNCTION public.prevent_recitation_audio_audit_mutation()
 RETURNS trigger
 LANGUAGE plpgsql
-AS $$
+AS $
 BEGIN
-  IF TG_OP = 'DELETE'
-     AND current_user = 'hifzroom_worker'
-     AND current_setting('app.audio_audit_retention_purge', TRUE) = 'true' THEN
-    RETURN OLD;
-  END IF;
-  RAISE EXCEPTION 'Recitation audio access events are immutable outside the restricted retention worker.' USING ERRCODE = '42501';
+  RAISE EXCEPTION 'Recitation audio access events are append-only; deletion requires a separately approved retention procedure.' USING ERRCODE = '42501';
 END;
-$$;
+$;
 
 -- Protect every application table. Tables without an explicit policy remain default-deny.
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
@@ -750,7 +745,8 @@ GRANT USAGE ON SCHEMA public TO hifzroom_worker;
 GRANT SELECT ON public.recitation_audio_assets TO hifzroom_worker;
 GRANT UPDATE (status, deleted_at, updated_at) ON public.recitation_audio_assets TO hifzroom_worker;
 GRANT DELETE ON public.recitation_audio_assets TO hifzroom_worker;
-GRANT SELECT, INSERT, DELETE ON public.recitation_audio_access_events TO hifzroom_worker;
+GRANT SELECT, INSERT ON public.recitation_audio_access_events TO hifzroom_worker;
+REVOKE DELETE ON public.recitation_audio_access_events FROM hifzroom_worker;
 
 -- users
 CREATE POLICY users_select_self_or_admin ON public.users
@@ -1228,8 +1224,7 @@ CREATE POLICY recitation_audio_events_worker_insert ON public.recitation_audio_a
       )
     )
   );
-CREATE POLICY recitation_audio_events_worker_delete ON public.recitation_audio_access_events
-  FOR DELETE TO hifzroom_worker USING (created_at <= now() - interval '1 day');
+DROP POLICY IF EXISTS recitation_audio_events_worker_delete ON public.recitation_audio_access_events;
 
 -- No runtime access to legacy generic media assets or moderation reports.
 REVOKE ALL ON public.media_assets, public.moderation_reports FROM hifzroom_runtime;
