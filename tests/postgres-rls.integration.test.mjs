@@ -95,6 +95,25 @@ test('PostgreSQL RLS isolates student rows and denies Data API and worker access
     assert.equal(tableSecurity.rows.length, 24, 'All application tables must be covered by the RLS migration.');
     assert.ok(tableSecurity.rows.every(row => row.relrowsecurity && row.relforcerowsecurity));
 
+    const retentionIndex = await pool.query(
+      [
+        "SELECT indexname FROM pg_indexes",
+        "WHERE schemaname = 'public' AND indexname = 'recitation_audio_access_retention_idx'",
+      ].join(' '),
+    );
+    assert.equal(retentionIndex.rowCount, 1, 'Expired audio audit scans must have the bounded-retention index.');
+
+    const loginMembership = await pool.query(
+      [
+        "SELECT pg_has_role('hifzroom_api_login', 'hifzroom_runtime', 'MEMBER') AS api_runtime_member,",
+        "pg_has_role('hifzroom_worker_login', 'hifzroom_worker', 'MEMBER') AS worker_role_member",
+      ].join(' '),
+    );
+    assert.deepEqual(loginMembership.rows[0], {
+      api_runtime_member: true,
+      worker_role_member: true,
+    }, 'The two production login roles must be members only of their restricted target roles.');
+
     const schemaCreatePrivileges = await pool.query(
       [
         "SELECT has_schema_privilege('anon', 'public', 'CREATE') AS anon_create,",
