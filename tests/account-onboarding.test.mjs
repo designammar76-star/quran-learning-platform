@@ -38,18 +38,16 @@ function makeDatabase({ inserted = [], existing = [] } = {}) {
       const transaction = {
         async query(statement, values = []) {
           calls.push({ statement, values });
-          if (statement.includes('private.current_subject()')) return [{ subject: verifiedSubject }];
-          if (statement.includes('pg_advisory_xact_lock')) return [];
-          if (statement.includes('INSERT INTO users')) {
-            insertAttempted = true;
-            return [];
+          if (statement.includes('private.create_platform_account')) {
+            const row = (inserted[0] ?? existing[0]);
+            if (!row) return [];
+            return [{
+              account_id: row.id,
+              account_role: row.role,
+              account_status: row.account_status,
+              was_created: Boolean(inserted[0]),
+            }];
           }
-          if (statement.includes('FROM users WHERE id = private.current_actor_id()')) {
-            actorLookupCount += 1;
-            return insertAttempted ? inserted : existing;
-          }
-          if (statement.includes('INSERT INTO student_profiles') || statement.includes('INSERT INTO teacher_profiles')) return [];
-          if (statement.includes('INSERT INTO audit_logs')) return [];
           return [];
         },
       };
@@ -116,8 +114,7 @@ test('creates a pending student account and profile in one transaction', async (
     ]);
     assert.match(insert.statement, /ON CONFLICT DO NOTHING/);
     assert.equal(database.calls.some((call) => call.statement.includes('private.current_subject()')), true);
-    assert.ok(database.calls.some((call) => call.statement.includes('INSERT INTO student_profiles')));
-    assert.ok(database.calls.some((call) => call.statement.includes('INSERT INTO audit_logs')));
+    assert.ok(database.calls.some((call) => call.statement.includes('private.create_platform_account')));
     assert.equal(database.calls.some((call) => call.statement.includes('INSERT INTO guardian_consents')), false);
   });
 });
@@ -134,11 +131,9 @@ test('creates teachers in draft state and never activates them', async () => {
     assert.equal(result.accountStatus, 'pending');
     assert.equal(result.role, 'teacher');
     assert.equal(result.created, true);
-    const profileInsert = database.calls.find((call) =>
-      call.statement.includes('INSERT INTO teacher_profiles'),
-    );
-    assert.ok(profileInsert);
-    assert.match(profileInsert.statement, /'draft'/);
+    const provision = database.calls.find((call) => call.statement.includes('private.create_platform_account'));
+    assert.ok(provision);
+    assert.deepEqual(provision.values, ['teacher-subject', 'teacher', 'معلم تجريبي', null]);
   });
 });
 
