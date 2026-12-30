@@ -12,6 +12,7 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+      semver-major-days: 30
     groups:
       production-minor-patch:
         applies-to: version-updates
