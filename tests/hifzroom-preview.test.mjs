@@ -75,9 +75,13 @@ test('authentication uses Supabase email signup and native secure session storag
   assert.match(provider, /parseAuthCallbackUrl\(url\)/);
   assert.match(provider, /emailRedirectTo: AUTH_CALLBACK_URL/);
   assert.match(client, /flowType: 'pkce'/);
+  const storageAdapter = read('apps/mobile/src/auth/native-auth-storage-adapter.ts');
   assert.match(storage, /react-native-keychain/);
-  assert.match(storage, /setGenericPassword/);
-  assert.match(storage, /resetGenericPassword/);
+  assert.match(storage, /createNativeAuthStorage\\(Keychain\\)/);
+  assert.match(storageAdapter, /getGenericPassword/);
+  assert.match(storageAdapter, /setGenericPassword/);
+  assert.match(storageAdapter, /resetGenericPassword/);
+  assert.match(storageAdapter, /com\\.hifzroom\\.auth\\./);
   assert.doesNotMatch(provider + client + storage, /expo-secure-store|expo-router|EXPO_PUBLIC_/);
 });
 
