@@ -20,6 +20,7 @@ import type {
 } from '../api/platform-account';
 import { hasPlatformApiRuntimeConfig, hasSupabaseRuntimeConfig, MOBILE_RUNTIME_CONFIG } from '../config/runtime-config';
 import { bindSupabaseAppLifecycle, supabase } from './supabase-client';
+import { createAuthCallbackDeduplicator } from './auth-callback-deduplicator';
 
 export type AccountFlowState =
   | 'checking'
@@ -44,6 +45,7 @@ type AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const authCallbackDeduplicator = createAuthCallbackDeduplicator(64);
 
 function allowedOtpType(value: string | null): value is EmailOtpType {
   return value === 'signup' ||
@@ -135,19 +137,23 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
 
         const code = parsed.searchParams.get('code');
         if (code) {
-          const { error } = await supabaseClient.auth.exchangeCodeForSession(code);
-          if (error) throw error;
+          await authCallbackDeduplicator.run('pkce:' + code, async () => {
+            const { error } = await supabaseClient.auth.exchangeCodeForSession(code);
+            if (error) throw error;
+          });
           return;
         }
 
         const tokenHash = parsed.searchParams.get('token_hash');
         const type = parsed.searchParams.get('type');
         if (tokenHash && allowedOtpType(type)) {
-          const { error } = await supabaseClient.auth.verifyOtp({
-            token_hash: tokenHash,
-            type,
+          await authCallbackDeduplicator.run('otp:' + type + ':' + tokenHash, async () => {
+            const { error } = await supabaseClient.auth.verifyOtp({
+              token_hash: tokenHash,
+              type,
+            });
+            if (error) throw error;
           });
-          if (error) throw error;
         }
       } catch {
         setAccountFlowState('unavailable');
