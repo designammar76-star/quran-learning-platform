@@ -58,6 +58,159 @@ jobs:
         with:
           category: "/language:javascript-typescript-actions"
 
+  analyze_android:
+    name: Analyze native Android Java and Kotlin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out source without persisting credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Determine whether native Android analysis is required
+        id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! -f apps/mobile/android/gradlew || ! -f apps/mobile/android/app/build.gradle ]]; then
+            echo "required=false" >> "$GITHUB_OUTPUT"
+            echo "Native Android Gradle project is not present in this revision."
+            exit 0
+          fi
+
+          if [[ "$EVENT_NAME" == "schedule" || "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "required=true" >> "$GITHUB_OUTPUT"
+            echo "Full native Android analysis requested by scheduled/manual run."
+            exit 0
+          fi
+
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            BASE_SHA="$(git rev-parse HEAD^ 2>/dev/null || true)"
+          fi
+
+          if [[ -z "$BASE_SHA" ]]; then
+            changed_files="$(git ls-files)"
+          else
+            changed_files="$(git diff --name-only "${BASE_SHA}...HEAD")"
+          fi
+
+          if grep -Eq '^(apps/mobile/android/.*\.(kt|java|gradle|gradle\.kts|properties)|apps/mobile/android/gradle/wrapper/.*|apps/mobile/android/gradlew|apps/mobile/package\.json|package\.json|package-lock\.json|scripts/native/.*)$' <<< "$changed_files"; then
+            echo "required=true" >> "$GITHUB_OUTPUT"
+            echo "Android source, Gradle configuration, or native build inputs changed."
+          else
+            echo "required=false" >> "$GITHUB_OUTPUT"
+            echo "No Android source or native build inputs changed; skipping Gradle analysis."
+          fi
+
+      - name: Set up Node.js for React Native autolinking
+        if: steps.scope.outputs.required == 'true'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+          package-manager-cache: false
+
+      - name: Install locked workspace dependencies
+        if: steps.scope.outputs.required == 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Set up Java 17 and Gradle cache
+        if: steps.scope.outputs.required == 'true'
+        uses: actions/setup-java@60d2c8e17ef7d5b15559388ab6e3266c0092e942
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: apps/mobile/android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Install the pinned Android SDK toolchain
+        if: steps.scope.outputs.required == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDK_MANAGER=""
+
+          for candidate in "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager; do
+            if [[ -x "$candidate" ]]; then
+              SDK_MANAGER="$candidate"
+              break
+            fi
+          done
+
+          if [[ -z "$SDK_MANAGER" ]]; then
+            echo "Android SDK manager was not found under $SDK_ROOT/cmdline-tools." >&2
+            exit 1
+          fi
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+          set +o pipefail
+          yes | "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+          set -o pipefail
+
+          "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --channel=3 --list > "$RUNNER_TEMP/android-sdk-packages.txt"
+          if ! grep -Fq "platforms;android-37.0" "$RUNNER_TEMP/android-sdk-packages.txt"; then
+            echo "Required Android SDK package platforms;android-37.0 is unavailable." >&2
+            grep -E "platforms;android-37|build-tools;37" "$RUNNER_TEMP/android-sdk-packages.txt" || true
+            exit 1
+          fi
+
+          "$SDK_MANAGER" --sdk_root="$SDK_ROOT" --channel=3 --install \
+            "platform-tools" \
+            "platforms;android-37.0" \
+            "build-tools;37.0.0" \
+            "ndk;28.2.13676358"
+
+          test -d "$SDK_ROOT/platforms/android-37.0"
+          test -x "$SDK_ROOT/build-tools/37.0.0/aapt"
+          test -d "$SDK_ROOT/ndk/28.2.13676358"
+
+      - name: Prepare native Android project
+        if: steps.scope.outputs.required == 'true'
+        run: |
+          set -euo pipefail
+          test -f scripts/native/bootstrap-android-project.sh
+          bash scripts/native/bootstrap-android-project.sh
+          test -x node_modules/hermes-compiler/hermesc/linux64-bin/hermesc
+
+      - name: Initialize CodeQL for Java and Kotlin
+        if: steps.scope.outputs.required == 'true'
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: java-kotlin
+          build-mode: manual
+          queries: security-extended
+
+      - name: Compile Android Java and Kotlin sources without packaging an APK
+        if: steps.scope.outputs.required == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd apps/mobile/android
+          ./gradlew --no-daemon --stacktrace \
+            :app:compileDebugKotlin \
+            :app:compileDebugJavaWithJavac
+
+      - name: Perform CodeQL analysis for Java and Kotlin
+        if: steps.scope.outputs.required == 'true'
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          category: "/language:java-kotlin"
+
   workflow_audit:
     name: Audit GitHub Actions workflows
     runs-on: ubuntu-latest
