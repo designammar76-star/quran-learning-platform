@@ -2,39 +2,172 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+import { EventEmitter } from 'node:events';
 
 const root = process.cwd();
-const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-const source = read('apps/api/src/database/database.service.ts');
+const apiRequire = createRequire(path.join(root, 'apps/api/package.json'));
+const ts = apiRequire('typescript');
+const source = fs.readFileSync(path.join(root, 'apps/api/src/database/database.service.ts'), 'utf8');
+const logs = [];
 
-test('API and worker PostgreSQL pools both register idle-client error listeners', () => {
-  assert.ok(source.includes("this.observeIdlePoolErrors(this.pool, 'API');"));
-  assert.ok(source.includes("this.observeIdlePoolErrors(this.workerPool, 'worker');"));
-  assert.ok(source.includes("pool?.on('error', () => {"));
+class HttpException extends Error {}
+class ServiceUnavailableException extends HttpException {
+  constructor(response) {
+    super(response.message);
+    this.response = response;
+  }
+}
+class TestLogger {
+  error(message) { logs.push({ level: 'error', message }); }
+  warn(message) { logs.push({ level: 'warn', message }); }
+}
+
+function loadDatabaseService() {
+  const compiled = ts.transpileModule(source, {
+    reportDiagnostics: true,
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      experimentalDecorators: true,
+      emitDecoratorMetadata: false,
+      esModuleInterop: true,
+    },
+  });
+  const errors = (compiled.diagnostics ?? []).filter((item) => item.category === ts.DiagnosticCategory.Error);
+  assert.equal(errors.length, 0, 'DatabaseService must transpile without TypeScript errors.');
+
+  const module = { exports: {} };
+  const mockedRequire = (specifier) => {
+    if (specifier === '@nestjs/common') {
+      return {
+        HttpException,
+        Inject: () => () => undefined,
+        Injectable: () => (target) => target,
+        Logger: TestLogger,
+        ServiceUnavailableException,
+      };
+    }
+    if (specifier === './database.constants') {
+      return { DATABASE_POOL: Symbol('DATABASE_POOL'), DATABASE_WORKER_POOL: Symbol('DATABASE_WORKER_POOL') };
+    }
+    if (specifier === 'pg') return {};
+    return apiRequire(specifier);
+  };
+
+  new Function('require', 'module', 'exports', compiled.outputText)(mockedRequire, module, module.exports);
+  return module.exports.DatabaseService;
+}
+
+class FakeClient extends EventEmitter {
+  constructor({ failOn } = {}) {
+    super();
+    this.queries = [];
+    this.released = false;
+    this.listenersAtRelease = null;
+    this.failOn = failOn;
+  }
+
+  async query(statement) {
+    this.queries.push(statement);
+    if (statement === this.failOn) {
+      const error = new Error('postgres://private-user:database-secret@internal-db');
+      this.emit('error', error);
+      throw error;
+    }
+    return { rows: [] };
+  }
+
+  release() {
+    this.listenersAtRelease = this.listenerCount('error');
+    this.released = true;
+  }
+}
+
+class FakePool extends EventEmitter {
+  constructor(client) {
+    super();
+    this.client = client;
+  }
+
+  async connect() { return this.client; }
+  async query() { return { rows: [{ '?column?': 1 }] }; }
+  async end() {}
+}
+
+const SUBJECT = '123e4567-e89b-42d3-a456-426614174000';
+
+test('API and worker idle-pool errors are observed without logging raw driver details', () => {
+  logs.length = 0;
+  const DatabaseService = loadDatabaseService();
+  const apiPool = new FakePool(new FakeClient());
+  const workerPool = new FakePool(new FakeClient());
+  new DatabaseService(apiPool, workerPool);
+
+  apiPool.emit('error', new Error('postgres://private-user:secret@db.internal/app'));
+  workerPool.emit('error', new Error('password=worker-secret host=internal-db'));
+
+  assert.deepEqual(logs.map(({ message }) => message), [
+    'API PostgreSQL pool reported an idle-client error.',
+    'worker PostgreSQL pool reported an idle-client error.',
+  ]);
+  assert.equal(logs.some(({ message }) => /secret|private-user|internal-db|password/i.test(message)), false);
 });
 
-test('checked-out transaction clients have an error listener until they are returned to the pool', () => {
-  assert.ok(source.includes("client.on('error', listener);"));
-  assert.ok(source.includes("return () => client.removeListener('error', listener);"));
+test('checked-out API and worker clients handle errors and detach listeners before release', async () => {
+  logs.length = 0;
+  const DatabaseService = loadDatabaseService();
 
-  const connected = source.indexOf('client = await pool.connect();');
-  const listenerAttached = source.indexOf('removeClientErrorListener = this.observeCheckedOutClientErrors(client, role);');
-  const transactionStarted = source.indexOf("await client.query('BEGIN');");
-  assert.ok(connected >= 0 && connected < listenerAttached && listenerAttached < transactionStarted);
+  for (const role of ['API', 'worker']) {
+    const client = new FakeClient();
+    const pool = new FakePool(client);
+    const service = new DatabaseService(role === 'API' ? pool : null, role === 'worker' ? pool : null);
+    const secretError = new Error('postgres://checked-out:secret@db.internal');
 
-  const listenerRemoved = source.indexOf('removeClientErrorListener?.();');
-  const clientReleased = source.indexOf('client?.release();');
-  assert.ok(listenerRemoved >= 0 && listenerRemoved < clientReleased);
+    const result = role === 'API'
+      ? await service.transaction(async () => {
+          assert.equal(client.listenerCount('error'), 1, 'listener must be attached before operation starts');
+          client.emit('error', secretError);
+          return 'api-ok';
+        }, SUBJECT)
+      : await service.workerTransaction(async () => {
+          assert.equal(client.listenerCount('error'), 1, 'listener must be attached before operation starts');
+          client.emit('error', secretError);
+          return 'worker-ok';
+        });
+
+    assert.equal(result, `${role.toLowerCase()}-ok`);
+    assert.equal(client.released, true);
+    assert.equal(client.listenersAtRelease, 0, 'listener must be removed before client.release()');
+    assert.equal(client.listenerCount('error'), 0);
+  }
+
+  assert.deepEqual(logs.map(({ message }) => message), [
+    'API PostgreSQL client reported a connection error.',
+    'worker PostgreSQL client reported a connection error.',
+  ]);
+  assert.equal(logs.some(({ message }) => /secret|db.internal/i.test(message)), false);
 });
 
-test('pool and checked-out client errors are logged without exposing raw driver details', () => {
-  const start = source.indexOf('private observeIdlePoolErrors(');
-  const end = source.indexOf('\n  async query<', start);
-  assert.ok(start >= 0 && end > start, 'Database pool observers must remain explicit methods.');
-  const observers = source.slice(start, end);
-  assert.ok(observers.includes('this.logger.error('));
-  assert.ok(observers.includes('idle-client error'));
-  assert.ok(observers.includes('connection error'));
-  assert.equal(observers.includes('error.message'), false);
-  assert.equal(observers.includes('error.stack'), false);
+test('connection failure during commit rolls back and cleans up without exposing details', async () => {
+  logs.length = 0;
+  const DatabaseService = loadDatabaseService();
+  const client = new FakeClient({ failOn: 'COMMIT' });
+  const pool = new FakePool(client);
+  const service = new DatabaseService(pool, null);
+
+  await assert.rejects(
+    service.transaction(async () => 'operation-result', SUBJECT),
+    (error) => error instanceof ServiceUnavailableException && error.response.code === 'DATABASE_UNAVAILABLE',
+  );
+
+  assert.ok(client.queries.includes('ROLLBACK'));
+  assert.equal(client.released, true);
+  assert.equal(client.listenersAtRelease, 0);
+  assert.equal(client.listenerCount('error'), 0);
+  assert.deepEqual(logs, [
+    { level: 'error', message: 'API PostgreSQL client reported a connection error.' },
+    { level: 'warn', message: 'hifzroom_runtime database transaction failed.' },
+  ]);
+  assert.equal(logs.some(({ message }) => /secret|internal-db|private-user/i.test(message)), false);
 });
