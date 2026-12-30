@@ -126,6 +126,9 @@ test('AuthProvider routes PKCE codes and OTP hashes through the shared deduplica
     path.join(root, 'apps/mobile/src/auth/auth-provider.tsx'),
     'utf8',
   );
-  assert.match(source, /authCallbackDeduplicator\.run\('pkce:' \+ code/);
-  assert.match(source, /authCallbackDeduplicator\.run\('otp:' \+ type \+ ':' \+ tokenHash/);
+  assert.match(source, /parseAuthCallbackUrl\(url\)/);
+  assert.match(source, /authCallbackDeduplicator\.run\('pkce:' \+ callback\.code/);
+  assert.match(source, /exchangeCodeForSession\(callback\.code\)/);
+  assert.match(source, /otp:' \+ callback\.type \+ ':' \+ callback\.tokenHash/);
+  assert.match(source, /verifyOtp\(\{/);
 });

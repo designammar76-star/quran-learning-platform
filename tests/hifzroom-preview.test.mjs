@@ -70,7 +70,10 @@ test('authentication uses Supabase email signup and native secure session storag
   assert.match(provider, /signInWithPassword/);
   assert.match(provider, /exchangeCodeForSession/);
   assert.match(provider, /verifyOtp/);
-  assert.match(provider, /hifzroom:\/\/auth\/callback/);
+  const callback = read('apps/mobile/src/auth/auth-callback-url.ts');
+  assert.ok(callback.includes("export const AUTH_CALLBACK_URL = 'hifzroom://auth/callback';"));
+  assert.match(provider, /parseAuthCallbackUrl\(url\)/);
+  assert.match(provider, /emailRedirectTo: AUTH_CALLBACK_URL/);
   assert.match(client, /flowType: 'pkce'/);
   assert.match(storage, /react-native-keychain/);
   assert.match(storage, /setGenericPassword/);
@@ -114,7 +117,9 @@ test('native Android deep link is registered for verified email confirmation', (
   const manifest = read('apps/mobile/android/app/src/main/AndroidManifest.xml');
   assert.match(manifest, /android:scheme="hifzroom"/);
   assert.match(manifest, /android:host="auth"/);
-  assert.match(manifest, /android:pathPrefix="\/callback"/);
+  assert.match(manifest, /android:path="\/callback"/);
+  assert.doesNotMatch(manifest, /android:pathPrefix="\/callback"/);
+  assert.match(manifest, /android:launchMode="singleTask"/);
   assert.match(manifest, /android:usesCleartextTraffic="false"/);
 });
 
