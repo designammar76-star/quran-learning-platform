@@ -26,7 +26,28 @@ export class DatabaseService implements OnModuleDestroy {
   constructor(
     @Inject(DATABASE_POOL) private readonly pool: Pool | null,
     @Inject(DATABASE_WORKER_POOL) private readonly workerPool: Pool | null,
-  ) {}
+  ) {
+    this.observeIdlePoolErrors(this.pool, 'API');
+    this.observeIdlePoolErrors(this.workerPool, 'worker');
+  }
+
+  private observeIdlePoolErrors(pool: Pool | null, poolName: 'API' | 'worker'): void {
+    pool?.on('error', () => {
+      // Do not log raw driver errors because they may contain internal connection details.
+      this.logger.error(`${poolName} PostgreSQL pool reported an idle-client error.`);
+    });
+  }
+
+  private observeCheckedOutClientErrors(client: PoolClient, role: DatabaseRole): () => void {
+    const poolName = role === 'hifzroom_worker' ? 'worker' : 'API';
+    const listener = (): void => {
+      // Keep checked-out connection diagnostics sanitized as well.
+      this.logger.error(`${poolName} PostgreSQL client reported a connection error.`);
+    };
+
+    client.on('error', listener);
+    return () => client.removeListener('error', listener);
+  }
 
   async query<Row extends QueryResultRow>(
     statement: string,
@@ -109,8 +130,10 @@ export class DatabaseService implements OnModuleDestroy {
     }
 
     let client: PoolClient | undefined;
+    let removeClientErrorListener: (() => void) | undefined;
     try {
       client = await pool.connect();
+      removeClientErrorListener = this.observeCheckedOutClientErrors(client, role);
       await client.query('BEGIN');
 
       if (role === 'hifzroom_runtime') {
@@ -151,6 +174,7 @@ export class DatabaseService implements OnModuleDestroy {
         message: 'The database operation is temporarily unavailable.',
       });
     } finally {
+      removeClientErrorListener?.();
       client?.release();
     }
   }

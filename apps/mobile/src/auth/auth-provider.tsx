@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { Linking } from 'react-native';
-import type { EmailOtpType, Session } from '@supabase/supabase-js';
+import type { Session } from '@supabase/supabase-js';
 import {
   createPlatformAccount,
   fetchCurrentPlatformAccount,
@@ -20,6 +20,9 @@ import type {
 } from '../api/platform-account';
 import { hasPlatformApiRuntimeConfig, hasSupabaseRuntimeConfig, MOBILE_RUNTIME_CONFIG } from '../config/runtime-config';
 import { bindSupabaseAppLifecycle, supabase } from './supabase-client';
+import { createAuthCallbackDeduplicator } from './auth-callback-deduplicator';
+import { createAuthProviderLifecycleGuard } from './auth-provider-lifecycle';
+import { AUTH_CALLBACK_URL, parseAuthCallbackUrl } from './auth-callback-url';
 
 export type AccountFlowState =
   | 'checking'
@@ -44,15 +47,7 @@ type AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-
-function allowedOtpType(value: string | null): value is EmailOtpType {
-  return value === 'signup' ||
-    value === 'invite' ||
-    value === 'magiclink' ||
-    value === 'recovery' ||
-    value === 'email_change' ||
-    value === 'email';
-}
+const authCallbackDeduplicator = createAuthCallbackDeduplicator(64);
 
 export function AuthProvider({ children }: React.PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
@@ -62,9 +57,15 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   );
   const [isLoading, setIsLoading] = useState(Boolean(supabase));
   const syncSequence = useRef(0);
+  const accountSubjectRef = useRef<string | null>(null);
 
   const syncAccount = useCallback(async (nextSession: Session | null) => {
     const sequence = ++syncSequence.current;
+    const nextSubject = nextSession?.user.id ?? null;
+    if (accountSubjectRef.current !== nextSubject) {
+      accountSubjectRef.current = nextSubject;
+      setAccount(null);
+    }
 
     if (!nextSession) {
       setAccount(null);
@@ -104,14 +105,19 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       return;
     }
 
+    const lifecycle = createAuthProviderLifecycleGuard();
+    const initialAuthEventRevision = lifecycle.captureAuthEventRevision();
     const stopLifecycle = bindSupabaseAppLifecycle();
     const { data: { subscription } } = supabaseClient.auth.onAuthStateChange((_event, nextSession) => {
+      if (!lifecycle.isActive()) return;
+      lifecycle.markAuthEvent();
       setSession(nextSession);
       setIsLoading(false);
       void syncAccount(nextSession);
     });
 
     void supabaseClient.auth.getSession().then(({ data, error }) => {
+      if (!lifecycle.isInitialSessionCurrent(initialAuthEventRevision)) return;
       if (error) {
         setSession(null);
         setAccountFlowState('unavailable');
@@ -121,48 +127,53 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       }
       setIsLoading(false);
     }).catch(() => {
+      if (!lifecycle.isInitialSessionCurrent(initialAuthEventRevision)) return;
       setSession(null);
       setAccountFlowState('unavailable');
       setIsLoading(false);
     });
 
     const handleAuthUrl = async (url: string) => {
+      if (!lifecycle.isActive()) return;
       try {
-        const parsed = new URL(url);
-        if (parsed.protocol !== 'hifzroom:' || parsed.hostname !== 'auth' || parsed.pathname !== '/callback') {
-          return;
-        }
+        const callback = parseAuthCallbackUrl(url);
+        if (!callback) return;
 
-        const code = parsed.searchParams.get('code');
-        if (code) {
-          const { error } = await supabaseClient.auth.exchangeCodeForSession(code);
-          if (error) throw error;
-          return;
-        }
-
-        const tokenHash = parsed.searchParams.get('token_hash');
-        const type = parsed.searchParams.get('type');
-        if (tokenHash && allowedOtpType(type)) {
-          const { error } = await supabaseClient.auth.verifyOtp({
-            token_hash: tokenHash,
-            type,
+        if (callback.kind === 'pkce') {
+          await authCallbackDeduplicator.run('pkce:' + callback.code, async () => {
+            const { error } = await supabaseClient.auth.exchangeCodeForSession(callback.code);
+            if (error) throw error;
           });
-          if (error) throw error;
+          return;
         }
+
+        await authCallbackDeduplicator.run(
+          'otp:' + callback.type + ':' + callback.tokenHash,
+          async () => {
+            const { error } = await supabaseClient.auth.verifyOtp({
+              token_hash: callback.tokenHash,
+              type: callback.type,
+            });
+            if (error) throw error;
+          },
+        );
       } catch {
-        setAccountFlowState('unavailable');
+        if (lifecycle.isActive()) setAccountFlowState('unavailable');
       }
     };
 
     void Linking.getInitialURL().then((url) => {
-      if (url) return handleAuthUrl(url);
-    }).catch(() => setAccountFlowState('unavailable'));
+      if (lifecycle.isActive() && url) return handleAuthUrl(url);
+    }).catch(() => {
+      if (lifecycle.isActive()) setAccountFlowState('unavailable');
+    });
 
     const linkSubscription = Linking.addEventListener('url', ({ url }) => {
-      void handleAuthUrl(url);
+      if (lifecycle.isActive()) void handleAuthUrl(url);
     });
 
     return () => {
+      lifecycle.dispose();
       syncSequence.current += 1;
       subscription.unsubscribe();
       linkSubscription.remove();
@@ -178,7 +189,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       email: email.trim().toLowerCase(),
       password,
       options: {
-        emailRedirectTo: 'hifzroom://auth/callback',
+        emailRedirectTo: AUTH_CALLBACK_URL,
       },
     });
     if (error) throw error;
