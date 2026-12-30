@@ -76,11 +76,11 @@ test('rejects missing, empty, duplicated, or ambiguous credentials', () => {
 
 test('Android intent filter matches the exact canonical callback and reuses the activity', () => {
   const manifest = read('apps/mobile/android/app/src/main/AndroidManifest.xml');
-  const viewFilter = [...manifest.matchAll(/<intent-filter\\b[^>]*>([\\s\\S]*?)<\\/intent-filter>/g)]
+  const viewFilter = [...manifest.matchAll(/<intent-filter\b[^>]*>([\s\S]*?)<\/intent-filter>/g)]
     .find(([, body]) => body.includes('android.intent.action.VIEW'));
 
   assert.ok(viewFilter, 'Android must declare a VIEW intent filter');
-  const dataTag = viewFilter[1].match(/<data\\b([^>]*)\\/>/);
+  const dataTag = viewFilter[1].match(/<data\b([^>]*)\/>/);
   assert.ok(dataTag, 'The callback intent filter must declare one data element');
 
   const attribute = (name) =>
@@ -96,9 +96,9 @@ test('Android intent filter matches the exact canonical callback and reuses the 
 
 test('AuthProvider and signup use the same validated callback contract', () => {
   const provider = read('apps/mobile/src/auth/auth-provider.tsx');
-  assert.match(provider, /parseAuthCallbackUrl\\(url\\)/);
-  assert.match(provider, /callback\\.kind === 'pkce'/);
+  assert.match(provider, /parseAuthCallbackUrl\(url\)/);
+  assert.match(provider, /callback\.kind === 'pkce'/);
   assert.match(provider, /emailRedirectTo: AUTH_CALLBACK_URL/);
-  assert.match(provider, /callback\\.tokenHash/);
-  assert.doesNotMatch(provider, /allowedOtpType|new URL\\(url\\)/);
+  assert.match(provider, /callback\.tokenHash/);
+  assert.doesNotMatch(provider, /allowedOtpType|new URL\(url\)/);
 });
