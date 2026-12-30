@@ -21,6 +21,7 @@ import type {
 import { hasPlatformApiRuntimeConfig, hasSupabaseRuntimeConfig, MOBILE_RUNTIME_CONFIG } from '../config/runtime-config';
 import { bindSupabaseAppLifecycle, supabase } from './supabase-client';
 import { createAuthCallbackDeduplicator } from './auth-callback-deduplicator';
+import { createAuthProviderLifecycleGuard } from './auth-provider-lifecycle';
 
 export type AccountFlowState =
   | 'checking'
@@ -64,9 +65,15 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
   );
   const [isLoading, setIsLoading] = useState(Boolean(supabase));
   const syncSequence = useRef(0);
+  const accountSubjectRef = useRef<string | null>(null);
 
   const syncAccount = useCallback(async (nextSession: Session | null) => {
     const sequence = ++syncSequence.current;
+    const nextSubject = nextSession?.user.id ?? null;
+    if (accountSubjectRef.current !== nextSubject) {
+      accountSubjectRef.current = nextSubject;
+      setAccount(null);
+    }
 
     if (!nextSession) {
       setAccount(null);
@@ -106,14 +113,19 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       return;
     }
 
+    const lifecycle = createAuthProviderLifecycleGuard();
+    const initialAuthEventRevision = lifecycle.captureAuthEventRevision();
     const stopLifecycle = bindSupabaseAppLifecycle();
     const { data: { subscription } } = supabaseClient.auth.onAuthStateChange((_event, nextSession) => {
+      if (!lifecycle.isActive()) return;
+      lifecycle.markAuthEvent();
       setSession(nextSession);
       setIsLoading(false);
       void syncAccount(nextSession);
     });
 
     void supabaseClient.auth.getSession().then(({ data, error }) => {
+      if (!lifecycle.isInitialSessionCurrent(initialAuthEventRevision)) return;
       if (error) {
         setSession(null);
         setAccountFlowState('unavailable');
@@ -123,12 +135,14 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       }
       setIsLoading(false);
     }).catch(() => {
+      if (!lifecycle.isInitialSessionCurrent(initialAuthEventRevision)) return;
       setSession(null);
       setAccountFlowState('unavailable');
       setIsLoading(false);
     });
 
     const handleAuthUrl = async (url: string) => {
+      if (!lifecycle.isActive()) return;
       try {
         const parsed = new URL(url);
         if (parsed.protocol !== 'hifzroom:' || parsed.hostname !== 'auth' || parsed.pathname !== '/callback') {
@@ -156,19 +170,22 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
           });
         }
       } catch {
-        setAccountFlowState('unavailable');
+        if (lifecycle.isActive()) setAccountFlowState('unavailable');
       }
     };
 
     void Linking.getInitialURL().then((url) => {
-      if (url) return handleAuthUrl(url);
-    }).catch(() => setAccountFlowState('unavailable'));
+      if (lifecycle.isActive() && url) return handleAuthUrl(url);
+    }).catch(() => {
+      if (lifecycle.isActive()) setAccountFlowState('unavailable');
+    });
 
     const linkSubscription = Linking.addEventListener('url', ({ url }) => {
-      void handleAuthUrl(url);
+      if (lifecycle.isActive()) void handleAuthUrl(url);
     });
 
     return () => {
+      lifecycle.dispose();
       syncSequence.current += 1;
       subscription.unsubscribe();
       linkSubscription.remove();
