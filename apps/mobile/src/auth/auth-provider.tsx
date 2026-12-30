@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { Linking } from 'react-native';
-import type { EmailOtpType, Session } from '@supabase/supabase-js';
+import type { Session } from '@supabase/supabase-js';
 import {
   createPlatformAccount,
   fetchCurrentPlatformAccount,
@@ -22,6 +22,7 @@ import { hasPlatformApiRuntimeConfig, hasSupabaseRuntimeConfig, MOBILE_RUNTIME_C
 import { bindSupabaseAppLifecycle, supabase } from './supabase-client';
 import { createAuthCallbackDeduplicator } from './auth-callback-deduplicator';
 import { createAuthProviderLifecycleGuard } from './auth-provider-lifecycle';
+import { AUTH_CALLBACK_URL, parseAuthCallbackUrl } from './auth-callback-url';
 
 export type AccountFlowState =
   | 'checking'
@@ -47,15 +48,6 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const authCallbackDeduplicator = createAuthCallbackDeduplicator(64);
-
-function allowedOtpType(value: string | null): value is EmailOtpType {
-  return value === 'signup' ||
-    value === 'invite' ||
-    value === 'magiclink' ||
-    value === 'recovery' ||
-    value === 'email_change' ||
-    value === 'email';
-}
 
 export function AuthProvider({ children }: React.PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
@@ -144,31 +136,27 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
     const handleAuthUrl = async (url: string) => {
       if (!lifecycle.isActive()) return;
       try {
-        const parsed = new URL(url);
-        if (parsed.protocol !== 'hifzroom:' || parsed.hostname !== 'auth' || parsed.pathname !== '/callback') {
-          return;
-        }
+        const callback = parseAuthCallbackUrl(url);
+        if (!callback) return;
 
-        const code = parsed.searchParams.get('code');
-        if (code) {
-          await authCallbackDeduplicator.run('pkce:' + code, async () => {
-            const { error } = await supabaseClient.auth.exchangeCodeForSession(code);
+        if (callback.kind === 'pkce') {
+          await authCallbackDeduplicator.run('pkce:' + callback.code, async () => {
+            const { error } = await supabaseClient.auth.exchangeCodeForSession(callback.code);
             if (error) throw error;
           });
           return;
         }
 
-        const tokenHash = parsed.searchParams.get('token_hash');
-        const type = parsed.searchParams.get('type');
-        if (tokenHash && allowedOtpType(type)) {
-          await authCallbackDeduplicator.run('otp:' + type + ':' + tokenHash, async () => {
+        await authCallbackDeduplicator.run(
+          'otp:' + callback.type + ':' + callback.tokenHash,
+          async () => {
             const { error } = await supabaseClient.auth.verifyOtp({
-              token_hash: tokenHash,
-              type,
+              token_hash: callback.tokenHash,
+              type: callback.type,
             });
             if (error) throw error;
-          });
-        }
+          },
+        );
       } catch {
         if (lifecycle.isActive()) setAccountFlowState('unavailable');
       }
@@ -201,7 +189,7 @@ export function AuthProvider({ children }: React.PropsWithChildren) {
       email: email.trim().toLowerCase(),
       password,
       options: {
-        emailRedirectTo: 'hifzroom://auth/callback',
+        emailRedirectTo: AUTH_CALLBACK_URL,
       },
     });
     if (error) throw error;
