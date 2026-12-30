@@ -30,7 +30,8 @@ export function createNativeAuthStorage(keychain: NativeAuthKeychain) {
     },
 
     async removeItem(key: string): Promise<void> {
-      await keychain.resetGenericPassword({ service: serviceName(key) });
+      const removed = await keychain.resetGenericPassword({ service: serviceName(key) });
+      if (!removed) throw new Error('SECURE_SESSION_STORAGE_FAILED');
     },
   };
 }

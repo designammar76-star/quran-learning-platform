@@ -144,3 +144,13 @@ test('native storage wires the adapter to react-native-keychain without a weaker
   assert.match(source, /createNativeAuthStorage\(Keychain\)/);
   assert.doesNotMatch(source, /AsyncStorage|localStorage|console\.(?:log|warn|error)/);
 });
+
+test('fails closed when the Keychain API reports an unsuccessful removal', async () => {
+  const { keychain } = createKeychain({ async resetGenericPassword() { return false; } });
+  const storage = createNativeAuthStorage(keychain);
+
+  await assert.rejects(
+    storage.removeItem('sb-project-auth-token'),
+    (error) => error.message === 'SECURE_SESSION_STORAGE_FAILED',
+  );
+});
